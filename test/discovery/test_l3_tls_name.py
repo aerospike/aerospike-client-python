@@ -97,4 +97,4 @@ def test_k6_shared_certificate_carries_tls_name_and_client_validates_against_it(
 
     with pytest.raises(aerospike.exception.AerospikeError):
         l3.connect(seed=(endpoint, seed_port, endpoint), tls=tls)
-    assert f"TLS name '{endpoint}' mismatch" in warnings
+    assert f"Invalid TLS name: {endpoint}" in warnings

@@ -108,7 +108,7 @@ def test_n6_tls_validates_against_node_tls_name(nodes: list[ToxiproxyTlsNode], w
     with pytest.raises(aerospike.exception.AerospikeError) as raised:
         connect(nodes, seed=first, tls_name=host)
     print(f"L2-N6-ERROR {raised.value}")
-    assert f"TLS name '{host}' mismatch" in warnings
+    assert f"Invalid TLS name: {host}" in warnings
 
 
 # N-17: a certificate that carries the tls-name only as its CN is rejected. The C client still
@@ -133,4 +133,4 @@ def test_n17_cn_only_certificate_is_rejected(nodes: list[ToxiproxyTlsNode], warn
         legacy = di.logged_legacy_matches(warnings)
         assert legacy, "Accepted a CN-only certificate without the legacy name check warning"
     print(f"L2-N17-ERROR {raised.value}")
-    assert f"TLS name '{first.tls_name}' mismatch" in warnings
+    assert f"Invalid TLS name: {first.tls_name}" in warnings

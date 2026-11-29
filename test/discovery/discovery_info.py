@@ -409,20 +409,29 @@ def logged_legacy_matches(messages: list[str]) -> list[str]:
     return [message for message in messages if "only through the legacy name check" in message]
 
 
+COLLISION_ADVICE = ". Give each node its own reachable address or mapping"
+
+
 def logged_collisions(messages: list[str], name: str) -> list[str]:
     """Return the messages that report the named peer as having no address of its own, which the C
     client logs on every tend for each peer that collides."""
-    prefix = f"Peer {name} has no address of its own: "
-    return [message for message in messages if message.startswith(prefix)]
+    marker = f" left node {name} with no address of its own: "
+    return [message for message in messages if message.startswith("Address translator ") and marker in message]
 
 
 def is_collision_message(message: str, translator: str, peer: str, owner: str, endpoint: str) -> bool:
-    """Return whether message is the C client's report that peer has no address of its own because
-    owner has endpoint. A peer that advertises several addresses lists each one that is shared, so
-    endpoint may be listed more than once."""
-    prefix = f"Peer {peer} has no address of its own: "
-    suffix = f" (address translator {translator}). Give each node its own reachable address or mapping"
-    return message.startswith(prefix) and f"{endpoint} is used by {owner}" in message and message.endswith(suffix)
+    """Return whether message is the C client's report that the address translator left peer with no
+    address of its own because owner has endpoint. A peer that advertises several addresses lists
+    each one that is shared, as "<address> is used by <owner>" entries that a list of more than a few
+    cuts to " and N more". An entry counts only as a whole, so a node whose name starts with owner's
+    does not match."""
+    prefix = f"Address translator {translator} left node {peer} with no address of its own: "
+    if not message.startswith(prefix) or not message.endswith(COLLISION_ADVICE):
+        return False
+    body = message.removeprefix(prefix).removesuffix(COLLISION_ADVICE)
+    shared = body.split(". Not tried: ")[0]
+    entry = re.escape(f"{endpoint} is used by {owner}")
+    return re.search(rf"(^|, ){entry}(, | and \d+ more$|$)", shared) is not None
 
 
 def assert_keys_on_masters_work(

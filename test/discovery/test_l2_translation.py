@@ -443,7 +443,7 @@ def test_n14_use_services_alternate_without_alternate_fails_init(nodes: list[di.
     message = raised.value.msg
     print(f"L2-N14-ERROR {message}")
     assert message.startswith(f"Node {seed.name} "), message
-    assert "has no alternate-access-address and use_services_alternate is true" in message
+    assert "has no alternate-access-address and use_services_alternate (useServicesAlternate) is true" in message
 
 
 # N-18 on port-map: two peers are mapped to the same listener. Seeded through the third node, neither
