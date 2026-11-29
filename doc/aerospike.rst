@@ -1081,8 +1081,9 @@ The **discovery** dict of the client config controls where the client gets its s
     * **port** (:class:`int`): the port of the hosts resolved from A and AAAA records. Default: ``3000``
     * **tls_name** (:class:`str`): the TLS name of every resolved host. Default: no TLS name.
     * **timeout_ms** (:class:`int`): the most time one refresh can take, in milliseconds. Must be at most
-      **refresh_timeout_ms** with ``"thread"``, or **tend_refresh_deadline_ms** with ``"tend"``.
-      Default: ``80``
+      **refresh_timeout_ms** with ``"thread"``, or **tend_refresh_deadline_ms** with ``"tend"``. ``0`` selects
+      the default of the **execution_mode**: ``2000`` with ``"thread"``, and ``80`` with ``"tend"``.
+      Default: ``0``
     * **servers** (:class:`list` [:class:`str`]): the DNS servers, as ``"ip"`` or ``"ip:port"``
       (``"[ipv6]:port"`` for IPv6). Default: the system's DNS servers.
 
