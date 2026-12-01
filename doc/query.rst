@@ -326,12 +326,13 @@ Assume this boilerplate code is run before all examples below:
 
         .. note::
             The client doesn't retry a Top-K query that fails with one of these errors, whatever the
-            ``max_retries`` policy is, since a retry would only run the scan again. Run the query again
-            yourself, for example later and with backoff.
+            ``max_retries`` policy is, since a retry would only repeat the work, or add load to a node
+            that refused it. Run the query again yourself, for example later and with backoff.
 
             * :exc:`~aerospike.exception.TimeoutError`: ``socket_timeout`` or ``total_timeout`` passed. A node
               sends no records until it has ranked every record it holds, so over a large set a socket timeout can
-              expire first. A query that isn't a Top-K query still retries this error within ``max_retries``.
+              expire first. A query that isn't a Top-K query still retries a socket timeout within
+              ``max_retries``, until ``total_timeout`` passes.
             * :exc:`~aerospike.exception.QueryTimeout`: the server stopped the query because it ran longer than
               its ``query-max-run-time-ms`` setting. A stopped Top-K query returns no partial result.
             * :exc:`~aerospike.exception.ForbiddenError`: a node is at its limit on Top-K queries that run at
