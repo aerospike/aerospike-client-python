@@ -174,7 +174,8 @@ def test_u1_empty_result_without_seeds() -> None:
     provider = SeedProvider(hosts=[])
     with pytest.raises(e.ClientError) as error:
         aerospike.client({"hosts": [], "discovery": {"provider": provider}})
-    # A refresh that succeeds is not a discovery failure, so this is not SeedDiscoveryFailed.
+    # The C client raises a plain ClientError for a refresh that succeeds with no host, not SeedDiscoveryFailed.
+    # If it starts raising SeedDiscoveryFailed here, update this test and the discovery section of aerospike.rst.
     assert type(error.value) is e.ClientError
     assert error.value.msg == "No seed host to connect to"
     gc.collect()
