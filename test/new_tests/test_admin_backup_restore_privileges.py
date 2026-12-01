@@ -77,9 +77,6 @@ class TestBackupRestorePrivileges(object):
 
         # The server must see the code we expect, not just whatever the constant happens to be
         expected_privileges = [{"code": priv_code, "ns": "", "set": ""}]
-        privileges = self.client.admin_query_role(self.ROLE_NAME)
-        assert privileges == expected_privileges
-
         role = self.client.admin_get_role(self.ROLE_NAME)
         assert role == {"privileges": expected_privileges, "whitelist": [], "read_quota": 0, "write_quota": 0}
 
@@ -96,11 +93,12 @@ class TestBackupRestorePrivileges(object):
         assert status == 0
         time.sleep(1)
 
-        # admin_query_role() always returns "ns" and "set", which are empty for global privileges
+        # admin_get_role() always returns "ns" and "set", which are empty for global privileges
         base_privilege = {"code": self.BASE_PRIVILEGE_CODE, "ns": "", "set": ""}
         granted_privilege = {"code": priv_code, "ns": "", "set": ""}
-        privileges = self.client.admin_query_role(self.ROLE_NAME)
-        # The docs don't promise an order for the privileges that admin_query_role() returns
+        role = self.client.admin_get_role(self.ROLE_NAME)
+        privileges = role["privileges"]
+        # The docs don't promise an order for the privileges in a role dict
         assert len(privileges) == 2
         assert base_privilege in privileges
         assert granted_privilege in privileges
@@ -109,8 +107,8 @@ class TestBackupRestorePrivileges(object):
         assert status == 0
         time.sleep(1)
 
-        privileges = self.client.admin_query_role(self.ROLE_NAME)
-        assert privileges == [base_privilege]
+        role = self.client.admin_get_role(self.ROLE_NAME)
+        assert role["privileges"] == [base_privilege]
 
     @pytest.mark.parametrize("priv_name, priv_code", BACKUP_RESTORE_PRIVILEGES)
     def test_grant_privilege_with_namespace_scope_negative(self, priv_name: str, priv_code: int) -> None:
