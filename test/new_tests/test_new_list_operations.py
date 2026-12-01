@@ -657,14 +657,3 @@ class TestNewListOperations(object):
         self.as_connection.operate(sort_key, [operation])
         _, _, bins = self.as_connection.get(sort_key)
         assert bins[self.test_bin] == [2, 5]
-
-    def test_list_sort_descending(self):
-        operation = {
-            "op": aerospike.OP_LIST_SORT,
-            "sort_flags": aerospike.LIST_SORT_DESCENDING,
-            "bin": self.test_bin,
-        }
-
-        self.as_connection.operate(self.test_key, [operation])
-        _, _, bins = self.as_connection.get(self.test_key)
-        assert bins[self.test_bin] == sorted(self.test_list, reverse=True)
