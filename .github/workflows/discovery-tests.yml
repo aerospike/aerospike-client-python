@@ -107,7 +107,7 @@ jobs:
       run: python3 -m pip install "$WHEEL_DIR"/*.whl -r test/discovery/requirements.txt
 
     - name: Run L0 tests
-      run: pytest test/discovery/test_l0_naming.py test/discovery/test_l0_discovery.py -p no:cacheprovider -rA
+      run: pytest test/discovery/test_l0_naming.py test/discovery/test_l0_discovery.py test/discovery/test_l0_l5_driver.py -p no:cacheprovider -rA
       env:
         DISCOVERY_FAIL_ON_SKIP: '1'
 

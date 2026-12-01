@@ -1,4 +1,4 @@
-"""Driver for the l5-aws harness in aerospike-client-conformance (l5-aws/DRIVER.md there, contract version 1).
+"""Driver for the l5-aws harness in aerospike-client-conformance (l5-aws/DRIVER.md there, contract version 3).
 
 Builds a client from the flags, runs a retrying load, and writes what the client sees to stdout as JSON
 lines while it answers the commands it reads from stdin. It measures and reports; the harness asserts.
@@ -11,9 +11,11 @@ client holds is reported active: the C client deactivates a node in the same ten
 """
 
 import argparse
+import errno
 import importlib.metadata
 import json
 import os
+import select
 import socket
 import sys
 import threading
@@ -23,7 +25,7 @@ from typing import Any, Callable, Optional, TextIO, Union
 import aerospike
 from aerospike import exception as e
 
-CONTRACT = 1
+CONTRACT = 3
 PARTITIONS = 4096
 POLL_MS = 10
 HEARTBEAT_MS = 100
@@ -31,6 +33,7 @@ REACH_INTERVAL_MS = 500
 REACH_TIMEOUT_MS = 1000
 PROBE_INTERVAL_MS = 10
 PROBE_CONNECT_MS = 50
+SERVING_ROUNDS = 3
 WATCH_BOUND_MS = 60000
 QUIT_MS = 30000
 KEY_SEARCH_LIMIT = 1000000
@@ -197,12 +200,14 @@ def client_config(options: argparse.Namespace) -> dict[str, Any]:
 
 class Load:
     """Each worker runs one command at a time, and issues a failed command again after one tend interval
-    until it succeeds."""
+    until it succeeds. Each failed attempt writes a failure with the time its attempt started, so the
+    harness can tell an attempt sent before a routing change from one sent after it."""
 
-    def __init__(self, client: aerospike.Client, options: argparse.Namespace,
+    def __init__(self, client: aerospike.Client, options: argparse.Namespace, out: "Output",
                  on_first_success: Callable[[], None]) -> None:
         self.client = client
         self.options = options
+        self.out = out
         self.on_first_success = on_first_success
         self.policy = command_policy(options)
         self.lock = threading.Lock()
@@ -228,6 +233,7 @@ class Load:
             key = (self.options.namespace, self.options.set, f"load-{k}")
             first_ns = time.monotonic_ns()
             while True:
+                started_at = now()
                 try:
                     if i % 2 == 0:
                         self.client.put(key, {"v": i}, policy=self.policy)
@@ -237,18 +243,19 @@ class Load:
                 except e.RecordNotFound:
                     break
                 except e.AerospikeError as error:
-                    self.record_failure(error)
+                    self.record_failure(error, started_at)
                 if self.stop_event.wait(self.options.tend_interval / 1000):
                     return
             end_ns = time.monotonic_ns()
             self.record_success(first_ns, end_ns)
             i += 1
 
-    def record_failure(self, error: e.AerospikeError) -> None:
+    def record_failure(self, error: e.AerospikeError, started_at: int) -> None:
         message = error_message(error)
         with self.lock:
             self.failed += 1
             self.last_error = message
+        self.out.write({"type": "failure", "startedAt": started_at, "message": message})
 
     def record_success(self, first_ns: int, end_ns: int) -> None:
         with self.lock:
@@ -284,8 +291,9 @@ class Load:
 
 
 class Watch:
-    """Probe HOST:PORT every PROBE_INTERVAL_MS until it accepts a connection, then check every
-    PROBE_INTERVAL_MS whether the node is usable, and reply."""
+    """Connect to every address HOST resolves to, at PORT, every PROBE_INTERVAL_MS until SERVING_ROUNDS
+    rounds in a row connect to all of them, then check every PROBE_INTERVAL_MS whether the node is usable,
+    and reply."""
 
     def __init__(self, driver: "Driver", address: str, host: str, port: int, node: str) -> None:
         self.driver = driver
@@ -296,8 +304,11 @@ class Watch:
         self.stop_event = threading.Event()
         self.thread = threading.Thread(target=every, args=(PROBE_INTERVAL_MS, self.stop_event, self.tick),
                                        name="l5-watch", daemon=True)
+        self.serving_rounds = 0
+        self.serving_start: Optional[int] = None
         self.serving_at = None
         self.last_closed_at = None
+        self.addresses: dict[str, Optional[int]] = {}
 
     def start(self) -> None:
         self.thread.start()
@@ -310,11 +321,9 @@ class Watch:
     def tick(self) -> None:
         try:
             if self.serving_at is None:
-                t = now()
-                if not self.connects():
-                    self.last_closed_at = t
+                self.probe_round()
+                if self.serving_at is None:
                     return
-                self.serving_at = t
             t = now()
             if self.driver.usable(self.node):
                 self.reply(t)
@@ -324,32 +333,79 @@ class Watch:
             self.driver.error(f"watch {self.address} {self.node}: {error_message(error)}")
             self.finish()
 
-    def connects(self) -> bool:
-        """Connect to the first address HOST resolves to, as a new listener serves on one endpoint address
-        before the others."""
+    def probe_round(self) -> None:
+        """Run one round. The listener serves from the start of the first of SERVING_ROUNDS rounds in a row
+        in which every address connected, and a round in which one did not restarts the count."""
+        t = now()
+        if not self.connect_all(t):
+            self.serving_rounds = 0
+            self.last_closed_at = t
+            return
+        if self.serving_rounds == 0:
+            self.serving_start = t
+        self.serving_rounds += 1
+        if self.serving_rounds == SERVING_ROUNDS:
+            self.serving_at = self.serving_start
+
+    def connect_all(self, t: int) -> bool:
+        """Resolve HOST and connect to every address at once, each within PROBE_CONNECT_MS, since the client
+        may connect to any of them, then close them. An address that connects for the first time is recorded
+        at t. Return whether every address connected."""
         try:
-            addresses = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
+            resolved = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
         except OSError:
             return False
-        family, kind, proto, _, address = addresses[0]
-        with socket.socket(family, kind, proto) as probe:
-            probe.settimeout(PROBE_CONNECT_MS / 1000)
-            try:
-                probe.connect(address)
-            except OSError:
-                return False
-        return True
+
+        probes: dict[str, socket.socket] = {}
+        waiting: dict[socket.socket, str] = {}
+        connected: set[str] = set()
+        try:
+            for family, kind, proto, _, sockaddr in resolved:
+                ip = sockaddr[0]
+                if ip in probes:
+                    continue
+                self.addresses.setdefault(ip, None)
+                probe = socket.socket(family, kind, proto)
+                probes[ip] = probe
+                probe.setblocking(False)
+                code = probe.connect_ex(sockaddr)
+                if code == 0:
+                    connected.add(ip)
+                elif code == errno.EINPROGRESS:
+                    waiting[probe] = ip
+
+            deadline = time.monotonic() + PROBE_CONNECT_MS / 1000
+            while waiting:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                sockets = list(waiting)
+                _, writable, _ = select.select([], sockets, [], remaining)
+                for probe in writable:
+                    ip = waiting.pop(probe)
+                    if probe.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0:
+                        connected.add(ip)
+        finally:
+            for probe in probes.values():
+                probe.close()
+
+        for ip in connected:
+            if self.addresses[ip] is None:
+                self.addresses[ip] = t
+        return len(probes) > 0 and len(connected) == len(probes)
 
     def reply(self, usable_at: Optional[int]) -> None:
         usable_ms = None
         if usable_at is not None:
             usable_ms = usable_at - self.serving_at
+        addresses = [{"address": ip, "firstConnectedAt": at} for ip, at in self.addresses.items()]
         self.driver.out.write({
             "type": "watch",
             "address": self.address,
             "node": self.node,
             "servingAt": self.serving_at,
             "lastClosedAt": self.last_closed_at,
+            "addresses": addresses,
             "usableAt": usable_at,
             "usableMs": usable_ms,
             "ownershipChecked": False,
@@ -366,7 +422,7 @@ class Driver:
         self.options = options
         self.out = out
         self.client = client
-        self.load = Load(client, options, self.ready)
+        self.load = Load(client, options, out, self.ready)
         self.stop_event = threading.Event()
         self.routing = threading.Thread(target=every, args=(POLL_MS, self.stop_event, self.poll), name="l5-routing",
                                         daemon=True)
