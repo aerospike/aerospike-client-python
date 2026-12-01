@@ -1,11 +1,10 @@
 #include <Python.h>
 
-#include "cdt_operation_utils.h"
+#include "dict_helpers.h"
 #include "client.h"
 #include "conversions.h"
 #include "exceptions.h"
 #include "policy.h"
-#include "conversions.h"
 
 as_status get_bool_from_pyargs(as_error *err, char *key, PyObject *op_dict,
                                bool *boolean)

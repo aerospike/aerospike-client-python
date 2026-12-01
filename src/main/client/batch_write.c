@@ -31,7 +31,6 @@
 #include "serializer.h"
 #include "exceptions.h"
 #include "policy.h"
-#include "cdt_operation_utils.h"
 #include "geo.h"
 #include "cdt_types.h"
 
