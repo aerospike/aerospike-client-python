@@ -16,7 +16,7 @@ BACKUP_RESTORE_PRIVILEGES: list[tuple[str, int]] = [
     ("PRIV_RESTORE_ADMIN", 6),
 ]
 
-# The server only lists these in the "help" info command if backup and restore are enabled
+# The info commands that skip_if_backup_restore_disabled() looks for in the "help" info command
 BACKUP_RESTORE_COMMANDS: set[str] = {"backup", "restore"}
 
 
@@ -56,6 +56,10 @@ class TestBackupRestorePrivileges(object):
             pass  # we are good, no such role exists
 
     def skip_if_backup_restore_disabled(self) -> None:
+        # The "help" info command isn't in the public info command reference. It returns the names of the info
+        # commands this node accepts, separated by semicolons, and needs no permission. The node leaves out commands
+        # whose feature is disabled, so it only lists the backup and restore commands if the node was started with
+        # --preview backup-restore. It also leaves out enterprise-only commands on community builds.
         help_responses = self.client.info_all("help")
         for error, response in help_responses.values():
             assert error is None
