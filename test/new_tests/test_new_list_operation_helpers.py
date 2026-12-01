@@ -487,7 +487,8 @@ class TestNewListOperationsHelpers(object):
 
     def test_list_sort_descending_ordered_list(self):
         """
-        A descending sort on an ordered list succeeds, but the list stays in ascending order
+        An ordered list is always kept in ascending order, so a descending sort is accepted but doesn't reorder it.
+        The list_set_order() call is what reorders the list here.
         """
         operations = [
             list_operations.list_set_order(self.test_bin, aerospike.LIST_ORDERED),
