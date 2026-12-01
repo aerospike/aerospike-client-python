@@ -34,11 +34,9 @@ class TestBackupRestorePrivileges(object):
     )
 
     ROLE_NAME: str = "backup-restore-priv-test"
-    # Codes below PRIV_READ are global, so they don't need a namespace or set
-    GLOBAL_PRIVILEGES: list[dict[str, Any]] = [
-        {"code": aerospike.PRIV_USER_ADMIN},
-        {"code": aerospike.PRIV_SYS_ADMIN},
-    ]
+    # The server doesn't create a role without privileges and removes a role when its last privilege is revoked, so the
+    # role needs a privilege other than the one under test. Codes below PRIV_READ are global.
+    BASE_PRIVILEGE_CODE: int = aerospike.PRIV_USER_ADMIN
 
     def setup_method(self, method: Any) -> None:
         self.client = aerospike.client(self.config)
@@ -91,7 +89,7 @@ class TestBackupRestorePrivileges(object):
         self.skip_if_backup_restore_disabled()
 
         priv_constant = getattr(aerospike, priv_name)
-        self.client.admin_create_role(self.ROLE_NAME, self.GLOBAL_PRIVILEGES)
+        self.client.admin_create_role(self.ROLE_NAME, [{"code": self.BASE_PRIVILEGE_CODE}])
         time.sleep(1)
 
         status = self.client.admin_grant_privileges(self.ROLE_NAME, [{"code": priv_constant}])
@@ -99,24 +97,22 @@ class TestBackupRestorePrivileges(object):
         time.sleep(1)
 
         # admin_query_role() always returns "ns" and "set", which are empty for global privileges
-        expected_global_privileges = [{**privilege, "ns": "", "set": ""} for privilege in self.GLOBAL_PRIVILEGES]
+        base_privilege = {"code": self.BASE_PRIVILEGE_CODE, "ns": "", "set": ""}
         granted_privilege = {"code": priv_code, "ns": "", "set": ""}
         privileges = self.client.admin_query_role(self.ROLE_NAME)
-        assert privileges == [*expected_global_privileges, granted_privilege]
+        assert privileges == [base_privilege, granted_privilege]
 
         status = self.client.admin_revoke_privileges(self.ROLE_NAME, [{"code": priv_constant}])
         assert status == 0
         time.sleep(1)
 
         privileges = self.client.admin_query_role(self.ROLE_NAME)
-        assert privileges == expected_global_privileges
+        assert privileges == [base_privilege]
 
     @pytest.mark.parametrize("priv_name, priv_code", BACKUP_RESTORE_PRIVILEGES)
     def test_grant_privilege_with_namespace_scope_negative(self, priv_name: str, priv_code: int) -> None:
-        # The client rejects this before it reaches the server, so this doesn't depend on the server's version
+        # The client rejects this before it reaches the server, so this doesn't depend on the server's version or on
+        # the role existing
         priv_constant = getattr(aerospike, priv_name)
-        self.client.admin_create_role(self.ROLE_NAME, self.GLOBAL_PRIVILEGES)
-        time.sleep(1)
-
         with pytest.raises(e.ParamError, match="namespace/set scope which is invalid"):
             self.client.admin_grant_privileges(self.ROLE_NAME, [{"code": priv_constant, "ns": "test"}])
