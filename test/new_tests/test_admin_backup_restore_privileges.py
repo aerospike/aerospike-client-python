@@ -15,6 +15,7 @@ BACKUP_RESTORE_PRIVILEGES: list[tuple[str, int]] = [
     ("PRIV_BACKUP_ADMIN", 5),
     ("PRIV_RESTORE_ADMIN", 6),
 ]
+BACKUP_RESTORE_PRIVILEGE_NAMES: list[str] = [priv_name for priv_name, _ in BACKUP_RESTORE_PRIVILEGES]
 
 # The info commands that skip_if_backup_restore_disabled() looks for in the "help" info command
 BACKUP_RESTORE_COMMANDS: set[str] = {"backup", "restore"}
@@ -110,10 +111,17 @@ class TestBackupRestorePrivileges(object):
         role = self.client.admin_get_role(self.ROLE_NAME)
         assert role["privileges"] == [base_privilege]
 
-    @pytest.mark.parametrize("priv_name, priv_code", BACKUP_RESTORE_PRIVILEGES)
-    def test_grant_privilege_with_namespace_scope_negative(self, priv_name: str, priv_code: int) -> None:
+    @pytest.mark.parametrize("priv_name", BACKUP_RESTORE_PRIVILEGE_NAMES)
+    @pytest.mark.parametrize(
+        "scope",
+        [
+            pytest.param({"ns": "test"}, id="ns"),
+            pytest.param({"set": "demo"}, id="set"),
+        ],
+    )
+    def test_grant_privilege_with_scope_negative(self, priv_name: str, scope: dict[str, str]) -> None:
         # The client rejects this before it reaches the server, so this doesn't depend on the server's version or on
         # the role existing
         priv_constant = getattr(aerospike, priv_name)
         with pytest.raises(e.ParamError, match="namespace/set scope which is invalid"):
-            self.client.admin_grant_privileges(self.ROLE_NAME, [{"code": priv_constant, "ns": "test"}])
+            self.client.admin_grant_privileges(self.ROLE_NAME, [{"code": priv_constant, **scope}])
