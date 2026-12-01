@@ -100,7 +100,10 @@ class TestBackupRestorePrivileges(object):
         base_privilege = {"code": self.BASE_PRIVILEGE_CODE, "ns": "", "set": ""}
         granted_privilege = {"code": priv_code, "ns": "", "set": ""}
         privileges = self.client.admin_query_role(self.ROLE_NAME)
-        assert privileges == [base_privilege, granted_privilege]
+        # The docs don't promise an order for the privileges that admin_query_role() returns
+        assert len(privileges) == 2
+        assert base_privilege in privileges
+        assert granted_privilege in privileges
 
         status = self.client.admin_revoke_privileges(self.ROLE_NAME, [{"code": priv_constant}])
         assert status == 0
