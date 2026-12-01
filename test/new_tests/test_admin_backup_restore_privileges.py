@@ -34,7 +34,9 @@ class TestBackupRestorePrivileges(object):
     )
 
     ROLE_NAME: str = "backup-restore-priv-test"
-    # Codes below PRIV_READ are global, so the server returns them with no namespace or set
+    # Used both to create the role and as the expected result of admin_query_role(). "ns" and "set" are optional when
+    # passing a privilege in, but the client always returns them. They are empty for global privileges, which are the
+    # codes below PRIV_READ.
     GLOBAL_PRIVILEGES: list[dict[str, Any]] = [
         {"code": aerospike.PRIV_USER_ADMIN, "ns": "", "set": ""},
         {"code": aerospike.PRIV_SYS_ADMIN, "ns": "", "set": ""},
