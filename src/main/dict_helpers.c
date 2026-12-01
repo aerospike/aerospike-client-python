@@ -5,7 +5,6 @@
 #include "conversions.h"
 #include "exceptions.h"
 #include "policy.h"
-#include "conversions.h"
 
 as_status get_bool_from_pyargs(as_error *err, char *key, PyObject *op_dict,
                                bool *boolean)
