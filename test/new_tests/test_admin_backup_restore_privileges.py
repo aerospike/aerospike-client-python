@@ -16,15 +16,15 @@ BACKUP_RESTORE_PRIVILEGES: list[tuple[str, int]] = [
     ("PRIV_RESTORE_ADMIN", 6),
 ]
 
-# The server only lists these in the "help" info command if it supports backup and restore
+# The server only lists these in the "help" info command if backup and restore are enabled
 BACKUP_RESTORE_COMMANDS: set[str] = {"backup", "restore"}
 
 
 class TestBackupRestorePrivileges(object):
     """
-    These privileges require server 8.2.1+. In server 8.2.1, the server only accepts them when it is started with
-    --preview backup-restore, so the tests that send them to the server skip if the server doesn't support backup
-    and restore.
+    These privileges require server 8.2.1+. Server 8.2.1 disables backup and restore by default and only accepts the
+    privileges when it is started with --preview backup-restore, so the tests that send them to the server skip if
+    backup and restore are disabled.
     """
 
     config = TestBaseClass.get_connection_config()
@@ -55,18 +55,19 @@ class TestBackupRestorePrivileges(object):
         except e.InvalidRole:
             pass  # we are good, no such role exists
 
-    def skip_unless_server_supports_backup_restore(self) -> None:
+    def skip_if_backup_restore_disabled(self) -> None:
         help_responses = self.client.info_all("help")
         for error, response in help_responses.values():
             assert error is None
             command_list = response.strip().split(";")
             listed_commands = set(command_list)
             if not BACKUP_RESTORE_COMMANDS.issubset(listed_commands):
-                pytest.skip(reason="Requires server 8.2.1+ started with --preview backup-restore")
+                pytest.skip(reason="Backup and restore are disabled. Start the server with --preview backup-restore")
 
+    @pytest.mark.usefixtures("skip_if_server_older_than_8_2_1")
     @pytest.mark.parametrize("priv_name, priv_code", BACKUP_RESTORE_PRIVILEGES)
     def test_create_role_positive(self, priv_name: str, priv_code: int) -> None:
-        self.skip_unless_server_supports_backup_restore()
+        self.skip_if_backup_restore_disabled()
 
         priv_constant = getattr(aerospike, priv_name)
         self.client.admin_create_role(self.ROLE_NAME, [{"code": priv_constant}])
@@ -80,9 +81,10 @@ class TestBackupRestorePrivileges(object):
         role = self.client.admin_get_role(self.ROLE_NAME)
         assert role == {"privileges": expected_privileges, "whitelist": [], "read_quota": 0, "write_quota": 0}
 
+    @pytest.mark.usefixtures("skip_if_server_older_than_8_2_1")
     @pytest.mark.parametrize("priv_name, priv_code", BACKUP_RESTORE_PRIVILEGES)
     def test_grant_and_revoke_privileges_positive(self, priv_name: str, priv_code: int) -> None:
-        self.skip_unless_server_supports_backup_restore()
+        self.skip_if_backup_restore_disabled()
 
         priv_constant = getattr(aerospike, priv_name)
         self.client.admin_create_role(self.ROLE_NAME, self.GLOBAL_PRIVILEGES)
