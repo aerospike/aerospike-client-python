@@ -28,7 +28,7 @@ This is a simple example on how to catch an exception thrown by the Aerospike cl
 
 .. testoutput::
 
-    Error: Failed to connect [-10]
+    Error: Failed to connect to [1] host(s): 127.0.0.1 5000 ... [-10]
 
 .. versionadded:: 1.0.44
 

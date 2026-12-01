@@ -121,7 +121,7 @@ Connection
 
         .. note::
             Python client 5.0.0 and up will fail to connect to Aerospike server 4.8.x or older.
-            If you see the error "-10, ‘Failed to connect’", please make sure you are using server 4.9 or later.
+            If you see the error "-10, ‘Failed to connect to ...’", please make sure you are using server 4.9 or later.
 
         .. seealso:: `Configure access control <https://aerospike.com/docs/database/manage/security/rbac/>`_.
 
