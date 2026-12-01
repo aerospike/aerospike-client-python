@@ -173,6 +173,6 @@ class TestSetWhitelist(TestBaseClass):
             new_client.connect("test_whitelist_user", "123")
         except e.NotWhitelisted as exception:
             assert exception.code == 82
-            assert exception.msg == "Failed to connect"
+            assert exception.msg.startswith("Failed to connect to [")
         finally:
             self.client.admin_drop_user("test_whitelist_user")
