@@ -211,6 +211,10 @@ Client Errors
     An address translator has no mapping for a node address, and the ``on_miss`` of the ``translation``
     client config is ``"strict"``. The message names the translator, the node and the address.
 
+    If **fail_if_not_connected** of the client config is ``True``, connecting raises this instead of the
+    generic connection error when no seed host is left because all addresses of every seed host missed, or
+    when connecting fails after the address of a peer missed.
+
     Error code: ``-25``
 
     Subclass of :py:exc:`~aerospike.exception.ClientError`.
@@ -220,15 +224,32 @@ Client Errors
     A peer has no address that another node does not also have, or two nodes answer at one transport
     endpoint. The message names the nodes, the shared address and the address translator.
 
+    Connecting raises this in the same cases as :py:exc:`~aerospike.exception.TranslationMiss` for a peer.
+
     Error code: ``-26``
 
     Subclass of :py:exc:`~aerospike.exception.ClientError`.
 
 .. py:exception:: SeedDiscoveryFailed
 
-    A seed provider failed and the client has no seed host left.
+    A seed provider failed or returned no host, and the client has no seed host left. The message names the
+    provider, the ``merge_policy`` and the number of configured ``hosts``.
 
     Error code: ``-27``
+
+    Subclass of :py:exc:`~aerospike.exception.ClientError`.
+
+.. py:exception:: AlternateAddressMissing
+
+    The ``use_services_alternate`` of the client config is ``True``, and a node has no alternate access
+    address. The message names the node.
+
+    If **fail_if_not_connected** of the client config is ``True``, connecting raises this instead of the
+    generic connection error when no seed host is usable, or when only a seed host was found because a peer
+    has no alternate service address. If a peer also missed or collided, this is raised first. A peer that is
+    missing from the alternate address list does not fail connecting.
+
+    Error code: ``-28``
 
     Subclass of :py:exc:`~aerospike.exception.ClientError`.
 

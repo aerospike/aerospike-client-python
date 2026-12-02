@@ -969,9 +969,11 @@ Only the `hosts` key is required; the rest of the keys are optional.
             - Peers addresses: ``peers-clear-alt``
             - Peers TLS addresses: ``peers-tls-alt``
 
-            If true, a node without an ``alternate-access-address`` is not added to the cluster. A seed node \
-            without one raises :exc:`~aerospike.exception.InvalidNodeError`, and a peer without one is logged \
-            as an error.
+            If true, a node without an ``alternate-access-address`` is not added to the cluster. If \
+            **fail_if_not_connected** is true, connecting raises :exc:`~aerospike.exception.AlternateAddressMissing` \
+            when no seed host is usable, or when only a seed host was found because a peer has no alternate \
+            service address. A peer that is missing from the alternate address list is logged as a warning on \
+            every tend, and does not fail connecting.
 
             Default: ``False``
         * **ip_map** (:class:`dict` [:class:`str`, :class:`str`])
@@ -1051,9 +1053,10 @@ The **discovery** dict of the client config controls where the client gets its s
 
     * ``"thread"``: on a background thread started by the client.
     * ``"tend"``: on the cluster tend thread, every **refresh_interval_ms**. A refresh that takes longer
-      than **tend_refresh_deadline_ms** is discarded, and after 3 such refreshes in a row the provider is
-      no longer refreshed. A :class:`~aerospike_helpers.discovery.SeedCandidateProvider` cannot be used
-      in this mode.
+      than **tend_refresh_deadline_ms** delays that tend and is logged as a warning. It is still used if it
+      succeeded, and a refresh that failed keeps the previous seeds. After 3 such refreshes in a row the
+      provider is no longer refreshed, and the last seeds it returned are kept. A
+      :class:`~aerospike_helpers.discovery.SeedCandidateProvider` cannot be used in this mode.
 
     Default: ``"thread"``
 * **refresh_interval_ms** (:class:`int`)
@@ -1106,9 +1109,9 @@ A refresh also fails, as if the provider raised an exception, when a host has an
 1 to 65535, or an address longer than 255 bytes. The length check skips a host that is one of **hosts**,
 returned as it is.
 
-If connecting finds no seed host because a refresh failed, :exc:`~aerospike.exception.SeedDiscoveryFailed` is
-raised. If a refresh succeeded but returned no host and **hosts** is empty, a plain
-:exc:`~aerospike.exception.ClientError` is raised, with the message ``No seed host to connect to``.
+If connecting finds no seed host, because the first refresh failed or returned no host and **hosts** is empty,
+:exc:`~aerospike.exception.SeedDiscoveryFailed` is raised. Its message names the provider, the **merge_policy**
+and the number of **hosts**.
 
 How a :class:`~aerospike_helpers.discovery.SeedCandidateProvider` is called, including its use of the GIL and
 when its :meth:`~aerospike_helpers.discovery.SeedCandidateProvider.close` method runs, is described in the
@@ -1132,7 +1135,8 @@ documentation of the class and its methods.
 
     * ``"pass_through"``: use the address as is.
     * ``"strict"``: don't connect to the node, and log a warning that names the node, its address and the
-      translator.
+      translator. A seed host whose own addresses all miss is not used. If no seed host is left and
+      **fail_if_not_connected** is true, connecting raises :exc:`~aerospike.exception.TranslationMiss`.
 
     Default: ``"pass_through"``
 * **static_map** (:class:`dict` [:class:`str`, :class:`str`])

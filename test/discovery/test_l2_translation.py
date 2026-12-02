@@ -438,7 +438,7 @@ def test_n14_use_services_alternate_without_alternate_fails_init(nodes: list[di.
     seed = nodes[0]
     assert seed.info("service-clear-alt") == "", f"{seed.name} advertises an alternate address"
 
-    with pytest.raises(aerospike.exception.InvalidNodeError) as raised:
+    with pytest.raises(aerospike.exception.AlternateAddressMissing) as raised:
         connect(seed, use_services_alternate=True)
     message = raised.value.msg
     print(f"L2-N14-ERROR {message}")

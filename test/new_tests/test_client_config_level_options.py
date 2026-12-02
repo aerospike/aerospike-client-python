@@ -149,7 +149,7 @@ def test_use_services_alternate() -> None:
         assert aerospike.client(config) is not None
         return
     message = r"has no alternate-access-address and use_services_alternate \(useServicesAlternate\) is true"
-    with pytest.raises(e.InvalidNodeError, match=message):
+    with pytest.raises(e.AlternateAddressMissing, match=message):
         aerospike.client(config)
 
 
