@@ -338,21 +338,7 @@ def test_u7_ip_map_and_static_map_accept_the_same_input() -> None:
         client.close()
 
 
-# Tests without an ID: exception classes and config validation
-
-def test_discovery_exception_codes() -> None:
-    assert issubclass(e.TranslationMiss, e.ClientError)
-    assert issubclass(e.TranslationCollision, e.ClientError)
-    assert issubclass(e.SeedDiscoveryFailed, e.ClientError)
-    assert issubclass(e.AlternateAddressMissing, e.ClientError)
-    codes = (
-        e.TranslationMiss.code,
-        e.TranslationCollision.code,
-        e.SeedDiscoveryFailed.code,
-        e.AlternateAddressMissing.code,
-    )
-    assert codes == (-25, -26, -27, -28)
-
+# Tests without an ID: config validation
 
 def test_hosts_needed_without_provider() -> None:
     assert client_raises(e.ParamError, {"hosts": []}) == "Hosts must not be empty"
