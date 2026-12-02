@@ -969,12 +969,9 @@ Only the `hosts` key is required; the rest of the keys are optional.
             - Peers addresses: ``peers-clear-alt``
             - Peers TLS addresses: ``peers-tls-alt``
 
-            If true, a node without an ``alternate-access-address`` is not added to the cluster. If \
-            **fail_if_not_connected** is true, connecting raises :exc:`~aerospike.exception.AlternateAddressMissing` \
-            when no seed host is usable, or when a peer that a seed host lists is rejected, after connecting to \
-            it, because it reports an empty ``service-clear-alt`` (``service-tls-alt`` with TLS), and the seed \
-            host is the only node found. A peer that the ``peers-clear-alt`` (``peers-tls-alt`` with TLS) of a \
-            seed host leaves out is logged as a warning on every tend, and does not fail connecting.
+            If true, a node without an ``alternate-access-address`` is not added to the cluster, and a warning \
+            is logged. :exc:`~aerospike.exception.AlternateAddressMissing` describes when connecting raises \
+            an error for it.
 
             Default: ``False``
         * **ip_map** (:class:`dict` [:class:`str`, :class:`str`])

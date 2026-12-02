@@ -249,11 +249,15 @@ Client Errors
     The ``use_services_alternate`` of the client config is ``True``, and a node has no alternate access
     address. The message names the node.
 
-    Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either no seed
-    host is usable, or a peer that a seed host lists is rejected, after connecting to it, because it reports
-    an empty ``service-clear-alt`` (``service-tls-alt`` with TLS), and the seed host is the only node found.
+    Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either:
+
+    * No seed host is usable, and a seed host was rejected because it reports an empty
+      ``service-clear-alt`` (``service-tls-alt`` with TLS).
+    * The seed host is the only node found, and a peer that it lists was rejected, after connecting to it,
+      because it reports an empty ``service-clear-alt`` (``service-tls-alt`` with TLS).
+
     A peer that the ``peers-clear-alt`` (``peers-tls-alt`` with TLS) of a seed host leaves out, because it has
-    no ``alternate-access-address``, only logs a warning.
+    no ``alternate-access-address``, never raises this. It only logs a warning.
 
     Error code: ``-28``
 
