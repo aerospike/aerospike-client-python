@@ -211,9 +211,11 @@ Client Errors
     An address translator has no mapping for a node address, and the ``on_miss`` of the ``translation``
     client config is ``"strict"``. The message names the translator, the node and the address.
 
-    Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either no seed
-    host is left because every address that each seed host advertises missed, or the seed host is the only
-    node found because peers are unreachable, and an address of a peer missed.
+    Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either:
+
+    * No seed host is left, because every address that each seed host reports for itself missed.
+    * The seed host is the only node found because its peers are unreachable, and an address that the seed
+      host reports for a peer missed.
 
     Error code: ``-25``
 

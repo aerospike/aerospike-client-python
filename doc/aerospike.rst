@@ -1144,7 +1144,7 @@ documentation of the class and its methods.
 
     * ``"pass_through"``: use the address as is.
     * ``"strict"``: don't connect to the node, and log a warning that names the node, its address and the
-      translator. A seed host is not used if every address that it advertises misses. If no seed host is
+      translator. A seed host is not used if every address that it reports for itself misses. If no seed host is
       left and **fail_if_not_connected** is true, connecting raises
       :exc:`~aerospike.exception.TranslationMiss`.
 
