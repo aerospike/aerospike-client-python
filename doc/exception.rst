@@ -223,8 +223,10 @@ Client Errors
 
 .. py:exception:: TranslationCollision
 
-    A peer has no address that another node does not also have, or two nodes answer at one transport
-    endpoint. The message names the nodes, the shared address and the address translator.
+    No two nodes use the same host and port. A peer is not added if every address of the peer, as advertised
+    or translated, is also used by another node, or if an address of the peer connects to a socket where
+    another node already is. In the second case, the other addresses of the peer are not tried. The message
+    names the nodes, the shared address and the address translator.
 
     If a peer collided, connecting raises this under the conditions that
     :py:exc:`~aerospike.exception.TranslationMiss` describes for a missed address of a peer.
