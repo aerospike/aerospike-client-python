@@ -212,8 +212,8 @@ Client Errors
     client config is ``"strict"``. The message names the translator, the node and the address.
 
     Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either no seed
-    host is left because all addresses of every seed host missed, or the seed host is the only node found
-    because peers are unreachable, and an address of a peer missed.
+    host is left because every address that each seed host advertises missed, or the seed host is the only
+    node found because peers are unreachable, and an address of a peer missed.
 
     Error code: ``-25``
 
