@@ -1114,6 +1114,14 @@ If connecting finds no seed host, because the first refresh failed or returned n
 :exc:`~aerospike.exception.SeedDiscoveryFailed` is raised. Its message names the provider, the **merge_policy**
 and the number of **hosts**.
 
+.. _aerospike_discovery_seed_addresses:
+
+The client connects to the seed hosts that discovery returns as given. The **translation** does not apply to
+them, only to the addresses that the nodes advertise after the client connects to a seed host. A provider must
+therefore return hosts that the client can reach. The ``"static-map"`` translator is the exception for **hosts**:
+it replaces the host of a seed host that has an entry, as **ip_map** describes, and a seed host without one is
+used as is, whatever **on_miss** is.
+
 How a :class:`~aerospike_helpers.discovery.SeedCandidateProvider` is called, including its use of the GIL and
 when its :meth:`~aerospike_helpers.discovery.SeedCandidateProvider.close` method runs, is described in the
 documentation of the class and its methods.

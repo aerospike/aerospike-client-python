@@ -62,6 +62,10 @@ class SeedCandidateProvider(ABC):
     def refresh_seed_candidates(self, context: SeedCandidateContext) -> List[SeedHost]:
         """Return the seed hosts to connect to, with the preferred host first.
 
+        The client connects to these hosts as given, so the client must be able to reach them. The address
+        translation does not apply to them; see
+        :ref:`seed host addresses <aerospike_discovery_seed_addresses>`.
+
         This method runs on the client's discovery thread, including the first call, which connecting
         waits for.
 
