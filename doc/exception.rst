@@ -246,11 +246,11 @@ Client Errors
     address. The message names the node.
 
     Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either no seed
-    host is usable, or a peer that a seed host lists is rejected because its own ``service-clear-alt``
-    (``service-tls-alt`` with TLS) is empty, and the seed host is the only node found. A peer that the
-    ``peers-clear-alt`` (``peers-tls-alt`` with TLS) of a seed host leaves out, because it has no
-    ``alternate-access-address``, only logs a warning. If connecting also fails because an address missed or
-    collided, this is raised first.
+    host is usable, or a peer that a seed host lists is rejected, after connecting to it, because it reports
+    an empty ``service-clear-alt`` (``service-tls-alt`` with TLS), and the seed host is the only node found.
+    A peer that the ``peers-clear-alt`` (``peers-tls-alt`` with TLS) of a seed host leaves out, because it has
+    no ``alternate-access-address``, only logs a warning. If connecting also fails because an address missed
+    or collided, this is raised first.
 
     Error code: ``-28``
 
