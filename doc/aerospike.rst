@@ -1393,11 +1393,21 @@ Flags used by list sort.
 
 .. data:: LIST_SORT_DEFAULT
 
-    Default. Preserve duplicates when sorting the list.
+    Default. Sort the list in ascending order and preserve duplicates.
+
+.. data:: LIST_SORT_DESCENDING
+
+    Sort the list in descending order and preserve duplicates.
+
+    This sorts the elements that are in the list at the time of the operation. It does not change the list order
+    (:data:`LIST_UNORDERED` or :data:`LIST_ORDERED`), so an unordered list stays unordered, and an ordered list stays in
+    ascending order.
+
+    Combining this flag with :data:`LIST_SORT_DROP_DUPLICATES` is not supported and fails on the server.
 
 .. data:: LIST_SORT_DROP_DUPLICATES
 
-    Drop duplicate values when sorting the list.
+    Sort the list in ascending order and drop duplicate values.
 
 Maps
 ----
