@@ -253,8 +253,9 @@ Client Errors
 
     * No seed host is usable, and a seed host was rejected because it reports an empty
       ``service-clear-alt`` (``service-tls-alt`` with TLS).
-    * The seed host is the only node found, and a peer that it lists was rejected, after connecting to it,
-      because it reports an empty ``service-clear-alt`` (``service-tls-alt`` with TLS).
+    * The seed host is the only node found, and a peer that the seed host lists in its ``peers-clear-alt``
+      (``peers-tls-alt`` with TLS) was rejected, after connecting to it, because the ``service-clear-alt``
+      (``service-tls-alt`` with TLS) of the peer is empty.
 
     A peer that the ``peers-clear-alt`` (``peers-tls-alt`` with TLS) of a seed host leaves out, because it has
     no ``alternate-access-address``, never raises this. It only logs a warning.
