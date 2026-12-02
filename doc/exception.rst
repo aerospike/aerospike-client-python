@@ -253,8 +253,7 @@ Client Errors
     host is usable, or a peer that a seed host lists is rejected, after connecting to it, because it reports
     an empty ``service-clear-alt`` (``service-tls-alt`` with TLS), and the seed host is the only node found.
     A peer that the ``peers-clear-alt`` (``peers-tls-alt`` with TLS) of a seed host leaves out, because it has
-    no ``alternate-access-address``, only logs a warning. If connecting also fails because an address missed
-    or collided, this is raised first.
+    no ``alternate-access-address``, only logs a warning.
 
     Error code: ``-28``
 
