@@ -211,9 +211,9 @@ Client Errors
     An address translator has no mapping for a node address, and the ``on_miss`` of the ``translation``
     client config is ``"strict"``. The message names the translator, the node and the address.
 
-    If **fail_if_not_connected** of the client config is ``True``, connecting raises this instead of the
-    generic connection error when no seed host is left because all addresses of every seed host missed, or
-    when connecting fails after the address of a peer missed.
+    Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either no seed
+    host is left because all addresses of every seed host missed, or the seed host is the only node found
+    because peers are unreachable, and an address of a peer missed.
 
     Error code: ``-25``
 
@@ -224,7 +224,8 @@ Client Errors
     A peer has no address that another node does not also have, or two nodes answer at one transport
     endpoint. The message names the nodes, the shared address and the address translator.
 
-    Connecting raises this in the same cases as :py:exc:`~aerospike.exception.TranslationMiss` for a peer.
+    If a peer collided, connecting raises this under the conditions that
+    :py:exc:`~aerospike.exception.TranslationMiss` describes for a missed address of a peer.
 
     Error code: ``-26``
 
@@ -244,10 +245,12 @@ Client Errors
     The ``use_services_alternate`` of the client config is ``True``, and a node has no alternate access
     address. The message names the node.
 
-    If **fail_if_not_connected** of the client config is ``True``, connecting raises this instead of the
-    generic connection error when no seed host is usable, or when only a seed host was found because a peer
-    has no alternate service address. If a peer also missed or collided, this is raised first. A peer that is
-    missing from the alternate address list does not fail connecting.
+    Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either no seed
+    host is usable, or a peer that a seed host lists is rejected because its own ``service-clear-alt``
+    (``service-tls-alt`` with TLS) is empty, and the seed host is the only node found. A peer that the
+    ``peers-clear-alt`` (``peers-tls-alt`` with TLS) of a seed host leaves out, because it has no
+    ``alternate-access-address``, only logs a warning. If connecting also fails because an address missed or
+    collided, this is raised first.
 
     Error code: ``-28``
 

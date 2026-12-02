@@ -971,9 +971,10 @@ Only the `hosts` key is required; the rest of the keys are optional.
 
             If true, a node without an ``alternate-access-address`` is not added to the cluster. If \
             **fail_if_not_connected** is true, connecting raises :exc:`~aerospike.exception.AlternateAddressMissing` \
-            when no seed host is usable, or when only a seed host was found because a peer has no alternate \
-            service address. A peer that is missing from the alternate address list is logged as a warning on \
-            every tend, and does not fail connecting.
+            when no seed host is usable, or when a peer that a seed host lists is rejected because its own \
+            ``service-clear-alt`` (``service-tls-alt`` with TLS) is empty, and the seed host is the only node \
+            found. A peer that the ``peers-clear-alt`` (``peers-tls-alt`` with TLS) of a seed host leaves out is \
+            logged as a warning on every tend, and does not fail connecting.
 
             Default: ``False``
         * **ip_map** (:class:`dict` [:class:`str`, :class:`str`])
