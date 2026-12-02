@@ -371,7 +371,8 @@ static struct module_constant_name_to_value module_constants[] = {
     {"LIST_SORT_DROP_DUPLICATES",
      .value.integer = AS_LIST_SORT_DROP_DUPLICATES},
     {"LIST_SORT_DEFAULT", .value.integer = AS_LIST_SORT_DEFAULT},
-    // as_list_sort_flags in the C client doesn't define a descending value
+    // TODO: replace this integer with the C client's constant once
+    // as_list_sort_flags defines a descending value
     {"LIST_SORT_DESCENDING", .value.integer = 1},
 
     {"LIST_WRITE_DEFAULT", .value.integer = AS_LIST_WRITE_DEFAULT},
