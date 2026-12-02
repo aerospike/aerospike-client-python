@@ -1056,7 +1056,7 @@ The **discovery** dict of the client config controls where the client gets its s
     * ``"tend"``: on the cluster tend thread, every **refresh_interval_ms**. A refresh that takes longer
       than **tend_refresh_deadline_ms** delays that tend and is logged as a warning. It is still used if it
       succeeded, and a refresh that failed keeps the previous seeds. After 3 such refreshes in a row the
-      provider is no longer refreshed, and the last seeds it returned are kept. A
+      provider is no longer refreshed, and the seeds stay as the last successful refresh left them. A
       :class:`~aerospike_helpers.discovery.SeedCandidateProvider` cannot be used in this mode.
 
     Default: ``"thread"``
