@@ -125,6 +125,8 @@ struct exception_def exception_defs[] = {
                   AEROSPIKE_ERR_TRANSLATION_COLLISION, NULL),
     EXCEPTION_DEF("SeedDiscoveryFailed", CLIENT_ERR_EXCEPTION_NAME,
                   AEROSPIKE_ERR_SEED_DISCOVERY_FAILED, NULL),
+    EXCEPTION_DEF("AlternateAddressMissing", CLIENT_ERR_EXCEPTION_NAME,
+                  AEROSPIKE_ERR_ALTERNATE_ADDRESS_MISSING, NULL),
 
     // Server errors
     EXCEPTION_DEF("InvalidRequest", SERVER_ERR_EXCEPTION_NAME,

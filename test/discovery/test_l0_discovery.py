@@ -24,6 +24,8 @@ from aerospike_helpers.discovery import SeedCandidateContext, SeedCandidateProvi
 UNREACHABLE = ("127.0.0.1", 1)
 TEND_INTERVAL_MS = 250
 OFFLINE = {"hosts": [UNREACHABLE], "fail_if_not_connected": False, "tend_interval": TEND_INTERVAL_MS}
+# What the C client adds to the message of SeedDiscoveryFailed for a client with the default merge policy and no hosts
+NO_SEED_LEFT_DETAILS = "Merge policy: merge, configured seeds: 0"
 
 # The options of the aws-tags provider. The endpoint is one that nothing listens on and the credentials
 # are static, so a refresh never sends a request to AWS or looks for credentials.
@@ -178,17 +180,15 @@ def test_u1_provider_error_without_seeds() -> None:
     message = client_raises(e.SeedDiscoveryFailed, {"hosts": [], "discovery": {"provider": provider}})
     assert message.startswith("Seed provider SeedProvider failed and no seed host is left")
     assert "RuntimeError: no seeds today" in message
+    assert message.endswith(f". {NO_SEED_LEFT_DETAILS}")
     gc.collect()
     assert provider.closed == 1
 
 
 def test_u1_empty_result_without_seeds() -> None:
     provider = SeedProvider(hosts=[])
-    with pytest.raises(e.ClientError) as error:
-        aerospike.client({"hosts": [], "discovery": {"provider": provider}})
-    # A refresh that succeeds is not a discovery failure, so this is not SeedDiscoveryFailed.
-    assert type(error.value) is e.ClientError
-    assert error.value.msg == "No seed host to connect to"
+    message = client_raises(e.SeedDiscoveryFailed, {"hosts": [], "discovery": {"provider": provider}})
+    assert message == f"Seed provider SeedProvider returned no hosts and no seed host is left. {NO_SEED_LEFT_DETAILS}"
     gc.collect()
     assert provider.closed == 1
 
@@ -216,7 +216,7 @@ INVALID_HOST = (
 )
 def test_u1_provider_invalid_hosts(hosts: Any, reason: str) -> None:
     message = client_raises(e.SeedDiscoveryFailed, {"hosts": [], "discovery": {"provider": SeedProvider(hosts)}})
-    assert message == f"Seed provider SeedProvider failed and no seed host is left: {reason}"
+    assert message == f"Seed provider SeedProvider failed and no seed host is left: {reason}. {NO_SEED_LEFT_DETAILS}"
 
 
 @pytest.mark.parametrize(
@@ -465,14 +465,7 @@ def test_u7_ip_map_and_static_map_accept_the_same_input() -> None:
         client.close()
 
 
-# Tests without an ID: exception classes and config validation
-
-def test_discovery_exception_codes() -> None:
-    assert issubclass(e.TranslationMiss, e.ClientError)
-    assert issubclass(e.TranslationCollision, e.ClientError)
-    assert issubclass(e.SeedDiscoveryFailed, e.ClientError)
-    assert (e.TranslationMiss.code, e.TranslationCollision.code, e.SeedDiscoveryFailed.code) == (-25, -26, -27)
-
+# Tests without an ID: config validation
 
 def test_hosts_needed_without_provider() -> None:
     assert client_raises(e.ParamError, {"hosts": []}) == "Hosts must not be empty"

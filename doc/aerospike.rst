@@ -969,9 +969,9 @@ Only the `hosts` key is required; the rest of the keys are optional.
             - Peers addresses: ``peers-clear-alt``
             - Peers TLS addresses: ``peers-tls-alt``
 
-            If true, a node without an ``alternate-access-address`` is not added to the cluster. A seed node \
-            without one raises :exc:`~aerospike.exception.InvalidNodeError`, and a peer without one is logged \
-            as an error.
+            If true, a node without an ``alternate-access-address`` is not added to the cluster, and a warning \
+            is logged. :exc:`~aerospike.exception.AlternateAddressMissing` describes when connecting raises \
+            an error for it.
 
             Default: ``False``
         * **ip_map** (:class:`dict` [:class:`str`, :class:`str`])
@@ -1053,9 +1053,11 @@ The **discovery** dict of the client config controls where the client gets its s
 
     * ``"thread"``: on a background thread started by the client.
     * ``"tend"``: on the cluster tend thread, every **refresh_interval_ms**. A refresh that takes longer
-      than **tend_refresh_deadline_ms** is discarded, and after 3 such refreshes in a row the provider is
-      no longer refreshed. A :class:`~aerospike_helpers.discovery.SeedCandidateProvider` and the
-      ``"aws-tags"`` provider cannot be used in this mode.
+      than **tend_refresh_deadline_ms** delays that tend and is logged as a warning. It is still used if it
+      succeeded, and a refresh that failed keeps the previous seeds. After 3 such refreshes in a row the
+      provider is no longer refreshed, and the seeds stay as the last successful refresh left them. A
+      :class:`~aerospike_helpers.discovery.SeedCandidateProvider` and the ``"aws-tags"`` provider cannot be used
+      in this mode.
 
     Default: ``"thread"``
 * **refresh_interval_ms** (:class:`int`)
@@ -1083,8 +1085,9 @@ The **discovery** dict of the client config controls where the client gets its s
     * **port** (:class:`int`): the port of the hosts resolved from A and AAAA records. Default: ``3000``
     * **tls_name** (:class:`str`): the TLS name of every resolved host. Default: no TLS name.
     * **timeout_ms** (:class:`int`): the most time one refresh can take, in milliseconds. Must be at most
-      **refresh_timeout_ms** with ``"thread"``, or **tend_refresh_deadline_ms** with ``"tend"``.
-      Default: ``80``
+      **refresh_timeout_ms** with ``"thread"``, or **tend_refresh_deadline_ms** with ``"tend"``. ``0`` selects
+      the default of the **execution_mode**: ``2000`` with ``"thread"``, and ``80`` with ``"tend"``.
+      Default: ``0``
     * **servers** (:class:`list` [:class:`str`]): the DNS servers, as ``"ip"`` or ``"ip:port"``
       (``"[ipv6]:port"`` for IPv6). Default: the system's DNS servers.
 * **aws** (:class:`dict`)
@@ -1133,9 +1136,17 @@ A refresh also fails, as if the provider raised an exception, when a host has an
 1 to 65535, or an address longer than 255 bytes. The length check skips a host that is one of **hosts**,
 returned as it is.
 
-If connecting finds no seed host because a refresh failed, :exc:`~aerospike.exception.SeedDiscoveryFailed` is
-raised. If a refresh succeeded but returned no host and **hosts** is empty, a plain
-:exc:`~aerospike.exception.ClientError` is raised, with the message ``No seed host to connect to``.
+If connecting finds no seed host, because the first refresh failed or returned no host and **hosts** is empty,
+:exc:`~aerospike.exception.SeedDiscoveryFailed` is raised. Its message names the provider, the **merge_policy**
+and the number of **hosts**.
+
+.. _aerospike_discovery_seed_addresses:
+
+The client connects to the seed hosts that discovery returns as given. The **translation** does not apply to
+them, only to the addresses that the nodes advertise after the client connects to a seed host. A provider must
+therefore return hosts that the client can reach. The ``"static-map"`` translator is the exception for **hosts**:
+it replaces the host of a seed host that has an entry, as **ip_map** describes, and a seed host without one is
+used as is, whatever **on_miss** is.
 
 How a :class:`~aerospike_helpers.discovery.SeedCandidateProvider` is called, including its use of the GIL and
 when its :meth:`~aerospike_helpers.discovery.SeedCandidateProvider.close` method runs, is described in the
@@ -1159,7 +1170,9 @@ documentation of the class and its methods.
 
     * ``"pass_through"``: use the address as is.
     * ``"strict"``: don't connect to the node, and log a warning that names the node, its address and the
-      translator.
+      translator. A seed host is not used if every address that it reports for itself misses. If no seed host is
+      left and **fail_if_not_connected** is true, connecting raises
+      :exc:`~aerospike.exception.TranslationMiss`.
 
     Default: ``"pass_through"``
 * **static_map** (:class:`dict` [:class:`str`, :class:`str`])
@@ -1665,11 +1678,21 @@ Flags used by list sort.
 
 .. data:: LIST_SORT_DEFAULT
 
-    Default. Preserve duplicates when sorting the list.
+    Default. Sort the list in ascending order and preserve duplicates.
+
+.. data:: LIST_SORT_DESCENDING
+
+    Sort the list in descending order and preserve duplicates.
+
+    This sorts the elements that are in the list at the time of the operation. It does not change the list order
+    (:data:`LIST_UNORDERED` or :data:`LIST_ORDERED`), so an unordered list stays unordered, and an ordered list stays in
+    ascending order.
+
+    Combining this flag with :data:`LIST_SORT_DROP_DUPLICATES` is not supported and fails on the server.
 
 .. data:: LIST_SORT_DROP_DUPLICATES
 
-    Drop duplicate values when sorting the list.
+    Sort the list in ascending order and drop duplicate values.
 
 Maps
 ----
@@ -2138,6 +2161,17 @@ Permission codes define the type of permission granted for a user's role.
 .. data:: PRIV_SINDEX_ADMIN
 
     User can perform secondary index administration actions. Examples include create/drop index. Global scope only. Requires server version 6.0+
+
+.. data:: PRIV_BACKUP_ADMIN
+
+    User can perform backup administration actions. Examples include starting and aborting a backup. Global scope only.
+    Requires server version 8.2.1+. In server version 8.2.1, the server only accepts this privilege when it is started
+    with ``--preview backup-restore``. Otherwise, it raises :exc:`~aerospike.exception.InvalidPrivilege`.
+
+.. data:: PRIV_RESTORE_ADMIN
+
+    User can perform restore administration actions. Examples include starting and aborting a restore. Global scope only.
+    See :data:`PRIV_BACKUP_ADMIN` for server version and preview requirements.
 
 
 .. _regex_constants:

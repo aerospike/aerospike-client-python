@@ -23,7 +23,7 @@ import uuid
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Collection, Iterable, Optional, Sequence, TypeVar
+from typing import Any, Callable, Collection, Iterable, Optional, TypeVar
 
 import aerospike
 
@@ -409,19 +409,29 @@ def logged_legacy_matches(messages: list[str]) -> list[str]:
     return [message for message in messages if "only through the legacy name check" in message]
 
 
+COLLISION_ADVICE = ". Give each node its own reachable address or mapping"
+
+
 def logged_collisions(messages: list[str], name: str) -> list[str]:
-    """Return the translation collision messages that name a node."""
-    return [message for message in messages if "translated nodes" in message and name in message]
+    """Return the messages that report the named peer as having no address of its own, which the C
+    client logs on every tend for each peer that collides."""
+    marker = f" left node {name} with no address of its own: "
+    return [message for message in messages if message.startswith("Address translator ") and marker in message]
 
 
-def expected_collision_messages(translator: str, endpoint: str, names: Sequence[str]) -> list[str]:
-    """Return the C client's collision message for two nodes translated to endpoint, in either order."""
-    first, second = names
-    return [
-        f"Address translator {translator} translated nodes {a} and {b} to the same address {endpoint}. "
-        "Give each node its own reachable address or mapping"
-        for a, b in ((first, second), (second, first))
-    ]
+def is_collision_message(message: str, translator: str, peer: str, owner: str, endpoint: str) -> bool:
+    """Return whether message is the C client's report that the address translator left peer with no
+    address of its own because owner has endpoint. A peer that advertises several addresses lists
+    each one that is shared, as "<address> is used by <owner>" entries that a list of more than a few
+    cuts to " and N more". An entry counts only as a whole, so a node whose name starts with owner's
+    does not match."""
+    prefix = f"Address translator {translator} left node {peer} with no address of its own: "
+    if not message.startswith(prefix) or not message.endswith(COLLISION_ADVICE):
+        return False
+    body = message.removeprefix(prefix).removesuffix(COLLISION_ADVICE)
+    shared = body.split(". Not tried: ")[0]
+    entry = re.escape(f"{endpoint} is used by {owner}")
+    return re.search(rf"(^|, ){entry}(, | and \d+ more$|$)", shared) is not None
 
 
 def assert_keys_on_masters_work(

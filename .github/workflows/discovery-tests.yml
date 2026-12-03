@@ -32,6 +32,17 @@ env:
   PYTHON_VERSION: '3.12'
   PLATFORM_TAG: manylinux_x86_64
   WHEEL_DIR: wheel
+  # The latest 8.2.1 release candidate, from the JFrog test repository. Servers from 8.2.1 on advertise their
+  # access addresses as written, so the L3 jobs run without the CoreDNS entry for the endpoint hostname.
+  L3_SERVER_IMAGE: ${{ vars.JF_EXTERNAL_URL }}/database-docker-test-local/aerospike-server-enterprise:8.2.1.0-70_20261202T181506Z
+  # TODO: AKO 4.7.0 has no config schema for server 8.2.1. AKO 4.8.0-dev1 accepts an 8.2.1 server by validating it
+  # with the 8.2.0 schema. Only the aerospike-kubernetes-operator Helm repository publishes it, not the repository
+  # the action defaults to, and it ships no aerospike-cluster chart, so the cluster chart stays on 4.7.0. Once AKO
+  # 4.8.0 is released, set the versions to 4.8.0 and drop the repository (or the whole block if the action's
+  # defaults have caught up).
+  L3_AKO_HELM_REPO: https://aerospike.github.io/aerospike-kubernetes-operator
+  L3_AKO_VERSION: 4.8.0-dev1
+  L3_CLUSTER_CHART_VERSION: 4.7.0
 
 jobs:
   skipped-layers:
@@ -55,7 +66,6 @@ jobs:
           {layer: "L0", tests: "U-12 idle-reaping default", reason: "max_socket_idle defaults to the C client constant, so the C client suite owns it"},
           {layer: "L1", tests: "shared conformance fixtures", reason: "discovery and translation are C client built-ins, so the C client runs the fixtures (testing strategy TG-4)"},
           {layer: "L2", tests: "N-13 map refresh", reason: "deferred: TranslationMapProvider is not in this release"},
-          {layer: "L2 proxy", tests: "rows that need driver contract 3 or 5", reason: "l5_driver.py speaks contract 1, so the harness skips them"},
           {layer: "L2b", tests: "M-1 to M-4 and M-6 to M-12 thread-model harness", reason: "the discovery scheduler is a C client built-in, so the C client suite owns them"},
           {layer: "TLS certificate matching", tests: "certificate name matching rules", reason: "TLS name matching is a C client built-in, so the C client suite owns it; N-6, N-17 and K-6 cover the handshake through the Python client"}
         ]')
@@ -107,7 +117,7 @@ jobs:
       run: python3 -m pip install "$WHEEL_DIR"/*.whl -r test/discovery/requirements.txt
 
     - name: Run L0 tests
-      run: pytest test/discovery/test_l0_naming.py test/discovery/test_l0_discovery.py -p no:cacheprovider -rA
+      run: pytest test/discovery/test_l0_naming.py test/discovery/test_l0_discovery.py test/discovery/test_l0_l5_driver.py -p no:cacheprovider -rA
       env:
         DISCOVERY_FAIL_ON_SKIP: '1'
 
@@ -197,13 +207,36 @@ jobs:
     - name: Install client and test dependencies
       run: python3 -m pip install "$WHEEL_DIR"/*.whl -r test/discovery/requirements.txt
 
+    - name: Set up JFrog CLI to pull the server image
+      id: setup-jf
+      uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+      env:
+        JF_URL: https://${{ vars.JF_EXTERNAL_URL }}
+      with:
+        oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
+        oidc-audience: ${{ vars.OIDC_AUDIENCE }}
+
+    - name: Log into the JFrog Docker registry
+      uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+      with:
+        registry: ${{ vars.JF_EXTERNAL_URL }}
+        username: ${{ steps.setup-jf.outputs.oidc-user }}
+        password: ${{ steps.setup-jf.outputs.oidc-token }}
+
     # K-10 needs at least two pods
+    # TODO: use the shared-workflows release that carries server-image from a private registry (#437) and
+    # enable-tls (#405). v5.1.0 has neither, so this is the commit of #437 on main.
     - name: Set up kind and AKO
       id: kind-ako
-      uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@308f37e0cd5c7a6386a99ea7afc379d5a4ea9256 # v5.1.0
+      uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@03e568d17a326a7e221db5fab8b3e8dfafdd1398 # main
       with:
         features-content: ${{ secrets.FEATURES_CONTENT }}
         cluster-size: 2
+        ako-helm-repo: ${{ env.L3_AKO_HELM_REPO }}
+        ako-version: ${{ env.L3_AKO_VERSION }}
+        cluster-chart-version: ${{ env.L3_CLUSTER_CHART_VERSION }}
+        server-image: ${{ env.L3_SERVER_IMAGE }}
+        cluster-endpoint-dns: false
 
     - name: Run L3 tests
       env:
@@ -240,15 +273,36 @@ jobs:
     - name: Install client and test dependencies
       run: python3 -m pip install "$WHEEL_DIR"/*.whl -r test/discovery/requirements.txt
 
+    - name: Set up JFrog CLI to pull the server image
+      id: setup-jf
+      uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
+      env:
+        JF_URL: https://${{ vars.JF_EXTERNAL_URL }}
+      with:
+        oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
+        oidc-audience: ${{ vars.OIDC_AUDIENCE }}
+
+    - name: Log into the JFrog Docker registry
+      uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+      with:
+        registry: ${{ vars.JF_EXTERNAL_URL }}
+        username: ${{ steps.setup-jf.outputs.oidc-user }}
+        password: ${{ steps.setup-jf.outputs.oidc-token }}
+
     # K-6 needs at least two pods
-    # enable-tls is in aerospike/shared-workflows#405; move to the release that carries it
+    # Pinned to the same shared-workflows commit as the l3 job above. See the TODO there.
     - name: Set up kind and AKO
       id: kind-ako
-      uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@d787123ff883f38a73dfad9534176e969c827b03 # jnguyen/setup-kind-ako-tls
+      uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@03e568d17a326a7e221db5fab8b3e8dfafdd1398 # main
       with:
         features-content: ${{ secrets.FEATURES_CONTENT }}
         cluster-size: 2
         enable-tls: true
+        ako-helm-repo: ${{ env.L3_AKO_HELM_REPO }}
+        ako-version: ${{ env.L3_AKO_VERSION }}
+        cluster-chart-version: ${{ env.L3_CLUSTER_CHART_VERSION }}
+        server-image: ${{ env.L3_SERVER_IMAGE }}
+        cluster-endpoint-dns: false
 
     - name: Run L3 TLS tests
       env:
