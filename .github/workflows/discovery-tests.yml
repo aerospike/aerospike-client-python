@@ -32,9 +32,6 @@ env:
   PYTHON_VERSION: '3.12'
   PLATFORM_TAG: manylinux_x86_64
   WHEEL_DIR: wheel
-  # The latest 8.2.1 release candidate, from the JFrog test repository. Servers from 8.2.1 on advertise their
-  # access addresses as written, so the L3 jobs run without the CoreDNS entry for the endpoint hostname.
-  L3_SERVER_IMAGE: ${{ vars.JF_EXTERNAL_URL }}/database-docker-test-local/aerospike-server-enterprise:8.2.1.0-70_20261202T181506Z
 
 jobs:
   skipped-layers:
@@ -199,33 +196,17 @@ jobs:
     - name: Install client and test dependencies
       run: python3 -m pip install "$WHEEL_DIR"/*.whl -r test/discovery/requirements.txt
 
-    - name: Set up JFrog CLI to pull the server image
-      id: setup-jf
-      uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
-      env:
-        JF_URL: https://${{ vars.JF_EXTERNAL_URL }}
-      with:
-        oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
-        oidc-audience: ${{ vars.OIDC_AUDIENCE }}
-
-    - name: Log into the JFrog Docker registry
-      uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
-      with:
-        registry: ${{ vars.JF_EXTERNAL_URL }}
-        username: ${{ steps.setup-jf.outputs.oidc-user }}
-        password: ${{ steps.setup-jf.outputs.oidc-token }}
-
     # K-10 needs at least two pods
-    # TODO: use the shared-workflows release that carries server-image from a private registry (#437) and
-    # enable-tls (#405). v5.1.0 has neither, so this is the commit of #437 on main.
+    # TODO: AKO 4.7.0 has no config schema for server 8.2.1, so this runs the action's default server image with
+    # the CoreDNS entry for the endpoint hostname. Once an AKO release has the schema, set server-image to the
+    # 8.2.1 release (shared-workflows#437, log in to its registry first) and cluster-endpoint-dns to false.
+    # This commit on main is the one the l3-tls job needs for enable-tls. See the TODO there.
     - name: Set up kind and AKO
       id: kind-ako
       uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@03e568d17a326a7e221db5fab8b3e8dfafdd1398 # main
       with:
         features-content: ${{ secrets.FEATURES_CONTENT }}
         cluster-size: 2
-        server-image: ${{ env.L3_SERVER_IMAGE }}
-        cluster-endpoint-dns: false
 
     - name: Run L3 tests
       env:
@@ -262,24 +243,9 @@ jobs:
     - name: Install client and test dependencies
       run: python3 -m pip install "$WHEEL_DIR"/*.whl -r test/discovery/requirements.txt
 
-    - name: Set up JFrog CLI to pull the server image
-      id: setup-jf
-      uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
-      env:
-        JF_URL: https://${{ vars.JF_EXTERNAL_URL }}
-      with:
-        oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
-        oidc-audience: ${{ vars.OIDC_AUDIENCE }}
-
-    - name: Log into the JFrog Docker registry
-      uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
-      with:
-        registry: ${{ vars.JF_EXTERNAL_URL }}
-        username: ${{ steps.setup-jf.outputs.oidc-user }}
-        password: ${{ steps.setup-jf.outputs.oidc-token }}
-
     # K-6 needs at least two pods
-    # Pinned to the same shared-workflows commit as the l3 job above. See the TODO there.
+    # TODO: use the shared-workflows release that carries enable-tls (#405) and server-image (#437). v5.1.0 has
+    # neither, so this is the commit of #437 on main.
     - name: Set up kind and AKO
       id: kind-ako
       uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@03e568d17a326a7e221db5fab8b3e8dfafdd1398 # main
@@ -287,8 +253,6 @@ jobs:
         features-content: ${{ secrets.FEATURES_CONTENT }}
         cluster-size: 2
         enable-tls: true
-        server-image: ${{ env.L3_SERVER_IMAGE }}
-        cluster-endpoint-dns: false
 
     - name: Run L3 TLS tests
       env:
