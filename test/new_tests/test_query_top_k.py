@@ -737,11 +737,11 @@ class TestQueryTopKServerLimits:
         return query
 
     # CLIENT-5845 test plan: PQ-20
-    # The server abandons a Top-K query with the result code of a projection that fails, since the top K would
-    # otherwise be missing that record. A query without Top-K leaves the record out and still succeeds.
+    # The server leaves a record whose projection fails out of a Top-K query, as it does for a query without
+    # Top-K, and the query still succeeds. Here that record would otherwise rank first.
     def test_record_with_failed_projection(self):
-        with pytest.raises(e.BinIncompatibleType):
-            self._query([list_operations.list_size("l")]).results()
+        records = self._query([list_operations.list_size("l")]).results()
+        assert [bins[BIN] for _, _, bins in records] == [2, 1, 0]
 
         query = self.as_connection.query("test", self.SET_NAME)
         query.add_ops([operations.read(BIN), list_operations.list_size("l")])
