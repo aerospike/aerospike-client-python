@@ -279,7 +279,7 @@ jobs:
         password: ${{ steps.setup-jf.outputs.oidc-token }}
 
     # K-6 needs at least two pods
-    # The shared-workflows commit and its TODO are the ones of the l3 job.
+    # Pinned to the same shared-workflows commit as the l3 job above. See the TODO there.
     - name: Set up kind and AKO
       id: kind-ako
       uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@03e568d17a326a7e221db5fab8b3e8dfafdd1398 # main
