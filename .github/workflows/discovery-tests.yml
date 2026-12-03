@@ -36,8 +36,11 @@ env:
   # access addresses as written, so the L3 jobs run without the CoreDNS entry for the endpoint hostname.
   L3_SERVER_IMAGE: ${{ vars.JF_EXTERNAL_URL }}/database-docker-test-local/aerospike-server-enterprise:8.2.1.0-70_20261202T181506Z
   # TODO: AKO 4.7.0 has no config schema for server 8.2.1. AKO 4.8.0-dev1 accepts an 8.2.1 server by validating it
-  # with the 8.2.0 schema, and it ships no aerospike-cluster chart, so the cluster chart stays on 4.7.0. Once AKO
-  # 4.8.0 is released, set both to 4.8.0 (or drop them if the action's default has caught up).
+  # with the 8.2.0 schema. Only the aerospike-kubernetes-operator Helm repository publishes it, not the repository
+  # the action defaults to, and it ships no aerospike-cluster chart, so the cluster chart stays on 4.7.0. Once AKO
+  # 4.8.0 is released, set the versions to 4.8.0 and drop the repository (or the whole block if the action's
+  # defaults have caught up).
+  L3_AKO_HELM_REPO: https://aerospike.github.io/aerospike-kubernetes-operator
   L3_AKO_VERSION: 4.8.0-dev1
   L3_CLUSTER_CHART_VERSION: 4.7.0
 
@@ -229,6 +232,7 @@ jobs:
       with:
         features-content: ${{ secrets.FEATURES_CONTENT }}
         cluster-size: 2
+        ako-helm-repo: ${{ env.L3_AKO_HELM_REPO }}
         ako-version: ${{ env.L3_AKO_VERSION }}
         cluster-chart-version: ${{ env.L3_CLUSTER_CHART_VERSION }}
         server-image: ${{ env.L3_SERVER_IMAGE }}
@@ -294,6 +298,7 @@ jobs:
         features-content: ${{ secrets.FEATURES_CONTENT }}
         cluster-size: 2
         enable-tls: true
+        ako-helm-repo: ${{ env.L3_AKO_HELM_REPO }}
         ako-version: ${{ env.L3_AKO_VERSION }}
         cluster-chart-version: ${{ env.L3_CLUSTER_CHART_VERSION }}
         server-image: ${{ env.L3_SERVER_IMAGE }}
