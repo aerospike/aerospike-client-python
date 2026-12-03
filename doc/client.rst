@@ -1917,6 +1917,11 @@ Key Tuple
                 and the digest used by the clients and cluster nodes to locate the record. \
                 A key tuple is also valid if it has the digest part filled and the primary key part set to :py:obj:`None`.
 
+                If both the primary key and the digest are given, the record is located by the given digest \
+                and the primary key is not hashed. The primary key is still sent and stored when the \
+                policy's ``key`` is :data:`aerospike.POLICY_KEY_SEND`. The digest must then be a 20-byte \
+                :class:`bytearray`, or :py:obj:`None` to hash the primary key as usual.
+
     The following code example shows:
 
     * How to use the key tuple in a `put` operation
