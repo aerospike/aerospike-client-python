@@ -1621,6 +1621,29 @@ CLEANUP:
     return err->code;
 }
 
+// Reads a caller-supplied digest. Returns NULL and sets err if it isn't a
+// 20-byte bytearray.
+static uint8_t *pyobject_to_digest(as_error *err, PyObject *py_digest)
+{
+    if (!PyByteArray_Check(py_digest)) {
+        as_error_update(err, AEROSPIKE_ERR_PARAM,
+                        "digest is invalid. expected a bytearray");
+        return NULL;
+    }
+
+    uint32_t sz = (uint32_t)PyByteArray_Size(py_digest);
+
+    if (sz != AS_DIGEST_VALUE_SIZE) {
+        as_error_update(err, AEROSPIKE_ERR_PARAM,
+                        "digest size is invalid. should be 20 bytes, "
+                        "but received %d",
+                        sz);
+        return NULL;
+    }
+
+    return (uint8_t *)PyByteArray_AsString(py_digest);
+}
+
 as_status pyobject_to_key(as_error *err, PyObject *py_keytuple, as_key *key)
 {
     as_error_reset(err);
@@ -1731,23 +1754,10 @@ as_status pyobject_to_key(as_error *err, PyObject *py_keytuple, as_key *key)
         }
     }
     else if (py_digest && py_digest != Py_None) {
-        if (PyByteArray_Check(py_digest)) {
-            uint32_t sz = (uint32_t)PyByteArray_Size(py_digest);
+        uint8_t *digest = pyobject_to_digest(err, py_digest);
 
-            if (sz != AS_DIGEST_VALUE_SIZE) {
-                as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                "digest size is invalid. should be 20 bytes, "
-                                "but received %d",
-                                sz);
-            }
-            else {
-                uint8_t *digest = (uint8_t *)PyByteArray_AsString(py_digest);
-                returnResult = as_key_init_digest(key, ns, set, digest);
-            }
-        }
-        else {
-            as_error_update(err, AEROSPIKE_ERR_PARAM,
-                            "digest is invalid. expected a bytearray");
+        if (digest) {
+            returnResult = as_key_init_digest(key, ns, set, digest);
         }
     }
     else {
@@ -1757,6 +1767,29 @@ as_status pyobject_to_key(as_error *err, PyObject *py_keytuple, as_key *key)
 
     if (!returnResult) {
         as_error_update(err, AEROSPIKE_ERR_PARAM, "key is invalid");
+    }
+    else if (err->code == AEROSPIKE_OK && py_key && py_key != Py_None &&
+             py_digest && py_digest != Py_None) {
+        // Both a key and a digest: keep the key, so it can be sent and stored,
+        // but locate the record by the caller's digest instead of hashing the
+        // key. This lets an application address a record whose digest it
+        // places itself, as the Java and Go clients allow.
+        uint8_t *digest = pyobject_to_digest(err, py_digest);
+
+        if (digest) {
+            // A string key's length is computed lazily, and the C client's
+            // send-key path relies on hashing the key to have done it. With
+            // the digest supplied the key is never hashed, so do it here.
+            if (as_val_type((as_val *)key->valuep) == AS_STRING) {
+                as_string_len((as_string *)key->valuep);
+            }
+
+            memcpy(key->digest.value, digest, AS_DIGEST_VALUE_SIZE);
+            key->digest.init = true;
+        }
+        else {
+            as_key_destroy(key);
+        }
     }
 
     return err->code;
