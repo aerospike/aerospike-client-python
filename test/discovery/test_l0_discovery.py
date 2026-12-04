@@ -7,7 +7,6 @@ without an ID are last.
 
 import gc
 import os
-import ssl
 import subprocess
 import sys
 import threading
@@ -36,6 +35,20 @@ AWS = {
     "access_key_id": "AKIAEXAMPLE",
     "secret_access_key": "secret",
 }
+# A self-signed certificate, because the C client parses the ca_file when it creates the provider. It is
+# only ever loaded, so the runner needs no CA bundle of its own.
+CA_CERTIFICATE = """\
+-----BEGIN CERTIFICATE-----
+MIIBfDCCASKgAwIBAgIUTPaZ4zgvErRbzQoZ7AxaCq9KxScwCgYIKoZIzj0EAwIw
+IzEhMB8GA1UEAwwYYWVyb3NwaWtlLXB5dGhvbi10ZXN0LWNhMCAXDTI2MTIwNDIx
+NTkzMFoYDzIxMjYxMTEwMjE1OTMwWjAjMSEwHwYDVQQDDBhhZXJvc3Bpa2UtcHl0
+aG9uLXRlc3QtY2EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATd+Aro8XOv8Y1a
+TyD7/KORzGIo/GEnNk0ktYB3g+Cn0sIiLZkTh7eeb2b/Yb/6XIZwWYDoBx+3vhpk
+H/0/1UknozIwMDAdBgNVHQ4EFgQUYSYBmj2SGX5GjNWbPwaX8TJfXSgwDwYDVR0T
+AQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiAOKAcdLfuE5tLJgvsRrwNGCnaB
+fDQNugDN/cG5SsAUZwIhAOolu6gIeh9u4j4MsqzyXGQ3zVeifNDyu+wKULygOcS1
+-----END CERTIFICATE-----
+"""
 
 
 class SeedProvider(SeedCandidateProvider):
@@ -350,11 +363,10 @@ def test_u4_aws_address_field_accepts_every_name(address_field: str) -> None:
     client.close()
 
 
-def test_u4_aws_ca_file_accepted() -> None:
-    ca_file = ssl.get_default_verify_paths().cafile
-    if not ca_file or not os.path.isfile(ca_file):
-        pytest.skip("Python has no default CA file")
-    client = aerospike.client({**OFFLINE, **aws_config(ca_file=ca_file)})
+def test_u4_aws_ca_file_accepted(tmp_path: Path) -> None:
+    ca_file = tmp_path / "ca.pem"
+    ca_file.write_text(CA_CERTIFICATE)
+    client = aerospike.client({**OFFLINE, **aws_config(ca_file=str(ca_file))})
     client.close()
 
 
