@@ -833,7 +833,7 @@ DEFINE_SET_OF_VALID_KEYS(
 DEFINE_SET_OF_VALID_KEYS(client_config_discovery, "provider", "merge_policy",
                          "execution_mode", "refresh_interval_ms",
                          "refresh_timeout_ms", "tend_refresh_deadline_ms",
-                         "dns", NULL)
+                         "dns", "registered_providers", NULL)
 
 DEFINE_SET_OF_VALID_KEYS(client_config_discovery_dns, "names", "record_type",
                          "port", "tls_name", "timeout_ms", "servers", NULL)
