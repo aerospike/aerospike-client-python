@@ -7,6 +7,8 @@ name: Discovery tests
 # test/discovery/l5-aws.manifest, runs its rows through test/discovery/l5_driver.py, then the Python L2 tests of
 # each profile through test/discovery/l2_run.sh. L3 runs through the l3-kind harness the same way, in a kind
 # cluster with the Aerospike Kubernetes Operator (AKO). L5 runs by hand on AWS through the same driver.
+# The aws-tags provider also runs against the aws-tags environment of aerospike-client-conformance, which has a stub
+# EC2 endpoint (test/discovery/test_env_aws_tags.py).
 
 permissions:
   contents: read
@@ -56,6 +58,7 @@ jobs:
           {layer: "L0", tests: "U-12 idle-reaping default", reason: "max_socket_idle defaults to the C client constant, so the C client suite owns it"},
           {layer: "L1", tests: "shared conformance fixtures", reason: "discovery and translation are C client built-ins, so the C client runs the fixtures (testing strategy TG-4)"},
           {layer: "L2", tests: "N-13 map refresh", reason: "deferred: TranslationMapProvider is not in this release"},
+          {layer: "L5", tests: "S-1 and S-2 aws-tags against real EC2 (aws-real)", reason: "billable and run by hand, and the Python client has no aws-real manifest or probe yet"},
           {layer: "L2b", tests: "M-1 to M-4 and M-6 to M-12 thread-model harness", reason: "the discovery scheduler is a C client built-in, so the C client suite owns them"},
           {layer: "TLS certificate matching", tests: "certificate name matching rules", reason: "TLS name matching is a C client built-in, so the C client suite owns it; N-6, N-17 and K-6 cover the handshake through the Python client"}
         ]')
@@ -123,6 +126,62 @@ jobs:
       profile: all
       edition: ce
       conformance-ref: a14ec6e68d7231815e1f60024e9121f4618a8850
+
+  # The aws-tags provider against the aws-tags environment of aerospike-client-conformance (envs/README.md there): a
+  # two node Community cluster and a stub EC2 endpoint. The job runs the environment's script itself, as the conformance
+  # test-envs workflow does, because that workflow builds nothing and this job installs the wheel of the build job.
+  env-aws-tags:
+    name: Env aws-tags
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      AEROSPIKE_IMAGE: aerospike/aerospike-server:latest
+      ENV_PREFIX: envs-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+    - name: Harden the runner (Audit all outbound calls)
+      uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
+      with:
+        egress-policy: audit
+
+    - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+
+    - name: Checkout aerospike-client-conformance
+      uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      with:
+        repository: aerospike/aerospike-client-conformance
+        ref: a14ec6e68d7231815e1f60024e9121f4618a8850 # main
+        path: .test-envs
+
+    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+
+    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      with:
+        name: ${{ vars.GH_ARTIFACT_NAME_PREFIX_FOR_BUILDS }}-${{ env.PYTHON_VERSION }}-${{ env.PLATFORM_TAG }}
+        path: ${{ env.WHEEL_DIR }}
+
+    - name: Install client and test dependencies
+      run: python3 -m pip install "$WHEEL_DIR"/*.whl -r test/discovery/requirements.txt
+
+    - name: Bring the environment up
+      run: |
+        values="$(.test-envs/envs/aws-tags.sh up)"
+        cat "$values"
+        cat "$values" >> "$GITHUB_ENV"
+
+    - name: Run the aws-tags tests
+      run: pytest test/discovery/test_env_aws_tags.py -p no:cacheprovider -rA
+      env:
+        DISCOVERY_FAIL_ON_SKIP: '1'
+
+    - name: Bring the environment down
+      if: always()
+      run: |
+        .test-envs/envs/aws-tags.sh down
+        left="$(docker ps -aq --filter "name=$ENV_PREFIX-"; docker network ls -q --filter "name=$ENV_PREFIX-")"
+        [ -z "$left" ] || { echo "::error::left behind: $left"; exit 1; }
 
   # Enterprise with server TLS, for N-6 and N-17
   l2-ee:
