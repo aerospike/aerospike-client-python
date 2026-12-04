@@ -853,8 +853,11 @@ class TestQueryTopKBytesWithVectorAndHll:
 class TestQueryTopKTimeout:
     SET_NAME = "demo-top-k-timeout"
     RECORD_COUNT = 20000
-    # A node sends nothing until it has read the whole set, and a socket timeout of 1 ms ends before that.
-    POLICY = {"socket_timeout": 1, "total_timeout": 5000, "max_retries": 2}
+    # A node sends nothing until it has read the whole set, and a socket timeout of 1 ms ends before that. That
+    # socket timeout also applies to opening a connection and logging in to a secured server, which an attempt has
+    # to do when no pooled connection is free, so connect_timeout keeps it from ending an attempt before the query
+    # is sent. An attempt that never sends its query leaves no job on the node for the tests to count.
+    POLICY = {"socket_timeout": 1, "connect_timeout": 1000, "total_timeout": 5000, "max_retries": 2}
     JOBS_END_TIMEOUT_SEC = 10
     EXTRA_JOBS_WAIT_SEC = 0.5
 
