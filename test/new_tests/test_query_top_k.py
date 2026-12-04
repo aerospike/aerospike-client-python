@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import math
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -9,6 +10,7 @@ import aerospike_helpers.expressions as exp
 from aerospike import exception as e
 from aerospike import predicates as p
 from aerospike_helpers import Vector
+from aerospike_helpers.batch import records as br
 from aerospike_helpers.operations import hll_operations, list_operations, operations
 
 from .index_helpers import ensure_dropped_index, wait_for_index
@@ -22,6 +24,31 @@ TYPE_REQUIRED_MSG = "orderBy requires a type declaration (INTEGER, DOUBLE, or BY
 
 def noop_callback(record):
     pass
+
+
+# A node counts each long query job it runs as exactly one of these namespace statistics when the job
+# ends, however it ended.
+LONG_QUERY_JOB_STATS = [
+    "pi_query_long_basic_complete",
+    "pi_query_long_basic_error",
+    "pi_query_long_basic_abort",
+    "pi_query_long_basic_timeout",
+]
+
+
+def sum_namespace_stats(client: aerospike.Client, namespace: str, names: list[str]) -> int:
+    """Return the sum of the named namespace statistics over every node."""
+    responses = client.info_all(command=f"namespace/{namespace}")
+    total = 0
+    for error, response in responses.values():
+        assert error is None, error
+        stats = {}
+        for item in response.strip().split(";"):
+            stat_name, _, stat_value = item.partition("=")
+            stats[stat_name] = stat_value
+        for name in names:
+            total += int(stats[name])
+    return total
 
 
 @pytest.mark.usefixtures("as_connection")
@@ -131,13 +158,15 @@ class TestQueryTopKValidation:
         query.order_by("other", aerospike.Query.BinDataType.DOUBLE, aerospike.Query.Order.DESC)
         assert query.top_k == 10
 
+    # Vector Phase 1 general test plan: AT-01
+    @pytest.mark.parametrize("top_k", [1001, 2**20, 2**30, 2**31, 2**32 - 1])
     @pytest.mark.parametrize("api_method, args", [("results", []), ("foreach", [noop_callback])])
-    def test_top_k_out_of_range(self, query, api_method, args):
+    def test_top_k_out_of_range(self, query, api_method, args, top_k: int):
         query.order_by(BIN, aerospike.Query.BinDataType.INTEGER, aerospike.Query.Order.ASC)
-        query.top_k = 1001
+        query.top_k = top_k
         with pytest.raises(e.ParamError) as excinfo:
             getattr(query, api_method)(*args)
-        assert excinfo.value.msg == "topK must be in [1, 1000]; got 1001"
+        assert excinfo.value.msg == f"topK must be in [1, 1000]; got {top_k}"
 
     @pytest.mark.parametrize("api_method, args", [("results", []), ("foreach", [noop_callback])])
     def test_top_k_zero(self, query, api_method, args):
@@ -214,8 +243,13 @@ class TestQueryTopKValidation:
             getattr(query, api_method)(*args)
         assert excinfo.value.msg == "Top-K is incompatible with maxRecords"
 
-    def test_top_k_on_background_query(self, query):
-        query.add_ops([operations.write("bin", 1)])
+    # Vector Phase 1 general test plan: AT-09
+    @pytest.mark.parametrize("background", ["operations", "udf"])
+    def test_top_k_on_background_query(self, query, background: str):
+        if background == "operations":
+            query.add_ops([operations.write("bin", 1)])
+        else:
+            query.apply("vector_udf", "write_bin", ["a", 1])
         query.order_by(BIN, aerospike.Query.BinDataType.INTEGER, aerospike.Query.Order.ASC)
         query.top_k = 10
         with pytest.raises(e.ParamError) as excinfo:
@@ -703,11 +737,12 @@ class TestQueryTopKServerLimits:
         return query
 
     # CLIENT-5845 test plan: PQ-20
-    # The server abandons a Top-K query with the result code of a projection that fails, since the top K would
-    # otherwise be missing that record. A query without Top-K leaves the record out and still succeeds.
+    # The server leaves a record whose projection fails out of a Top-K query, as it does for a query without
+    # Top-K, and the query still succeeds. So the records returned are the 3 that list_size() works on, and
+    # the record that setup() says would rank first is missing.
     def test_record_with_failed_projection(self):
-        with pytest.raises(e.BinIncompatibleType):
-            self._query([list_operations.list_size("l")]).results()
+        records = self._query([list_operations.list_size("l")]).results()
+        assert [bins[BIN] for _, _, bins in records] == [2, 1, 0]
 
         query = self.as_connection.query("test", self.SET_NAME)
         query.add_ops([operations.read(BIN), list_operations.list_size("l")])
@@ -813,3 +848,62 @@ class TestQueryTopKBytesWithVectorAndHll:
         query.top_k = len(self.BLOBS)
         values = [bins[BIN] for _, _, bins in query.results()]
         assert [type(value) for value in values] == [bytes] * len(self.BLOBS)
+
+
+class TestQueryTopKTimeout:
+    SET_NAME = "demo-top-k-timeout"
+    RECORD_COUNT = 20000
+    # A node sends nothing until it has read the whole set, and a socket timeout of 1 ms ends before that. That
+    # socket timeout also applies to opening a connection and logging in to a secured server, which an attempt has
+    # to do when no pooled connection is free, so connect_timeout keeps it from ending an attempt before the query
+    # is sent. An attempt that never sends its query leaves no job on the node for the tests to count.
+    POLICY = {"socket_timeout": 1, "connect_timeout": 1000, "total_timeout": 5000, "max_retries": 2}
+    JOBS_END_TIMEOUT_SEC = 10
+    EXTRA_JOBS_WAIT_SEC = 0.5
+
+    @pytest.fixture(autouse=True)
+    def setup(self, as_connection, skip_if_server_older_than_8_2_1):
+        self.keys = [("test", self.SET_NAME, i) for i in range(self.RECORD_COUNT)]
+        writes = [br.Write(key, [operations.write(BIN, key[2])]) for key in self.keys]
+        as_connection.batch_write(br.BatchRecords(writes))
+        yield
+        as_connection.batch_remove(self.keys)
+
+    def ended_jobs(self) -> int:
+        return sum_namespace_stats(self.as_connection, namespace="test", names=LONG_QUERY_JOB_STATS)
+
+    # Every attempt of a query runs one job on every node, and a node counts its job when it ends, which can
+    # be after the client has given up on it. So wait for the jobs of the expected attempts to end, then for
+    # the nodes to count the jobs of any attempt that was not expected. The C client's query guardrail tests
+    # count attempts the same way.
+    def assert_attempts_made(self, jobs_before: int, attempts: int) -> None:
+        node_names = self.as_connection.get_node_names()
+        expected_jobs = attempts * len(node_names)
+        deadline = time.monotonic() + self.JOBS_END_TIMEOUT_SEC
+        while self.ended_jobs() - jobs_before < expected_jobs and time.monotonic() < deadline:
+            time.sleep(0.1)
+        time.sleep(self.EXTRA_JOBS_WAIT_SEC)
+        jobs = self.ended_jobs() - jobs_before
+        assert jobs == expected_jobs, (
+            f"{jobs} jobs ended on {len(node_names)} nodes, expected {expected_jobs} for {attempts} attempt(s)"
+        )
+
+    # A retry would run the whole scan again, so the client stops a Top-K query at its first timeout.
+    def test_top_k_socket_timeout_is_not_retried(self):
+        query = self.as_connection.query("test", self.SET_NAME)
+        query.order_by(BIN, aerospike.Query.BinDataType.INTEGER, aerospike.Query.Order.DESC)
+        query.top_k = 10
+        jobs_before = self.ended_jobs()
+        with pytest.raises(e.TimeoutError):
+            query.results(self.POLICY)
+        self.assert_attempts_made(jobs_before, attempts=1)
+
+    # Any other long query retries a timeout until max_retries is used up.
+    def test_query_without_top_k_retries_socket_timeout(self):
+        # No record matches, so the node has nothing to send until it has read the whole set.
+        matches_no_record = exp.Eq(exp.IntBin(BIN), -1).compile()
+        query = self.as_connection.query("test", self.SET_NAME)
+        jobs_before = self.ended_jobs()
+        with pytest.raises(e.TimeoutError):
+            query.results({**self.POLICY, "expressions": matches_no_record})
+        self.assert_attempts_made(jobs_before, attempts=self.POLICY["max_retries"] + 1)

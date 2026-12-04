@@ -770,6 +770,15 @@ class TestExpressions(TestBaseClass):
             self.as_connection, self.test_ns, self.test_set, expr.compile(), bin, _NUM_RECORDS
         )
 
+    def test_list_sort_descending(self):
+        """
+        Invoke ListSort() with LIST_SORT_DESCENDING.
+        """
+        expr = Eq(ListSort(None, aerospike.LIST_SORT_DESCENDING, "ilist_bin"), [6, 2, 1])
+        verify_multiple_expression_result(
+            self.as_connection, self.test_ns, self.test_set, expr.compile(), "ilist_bin", _NUM_RECORDS
+        )
+
     def test_setting_end_param_to_none(self):
         expr = ListRemoveByValueRange(ctx=None, begin=6, end=None, bin="ilist_bin")
         ops = [

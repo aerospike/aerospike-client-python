@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,13 @@
  ******************************************************************************/
 
 #pragma once
+
+// Helpers that read values from a Python dict by key, such as
+// get_int_from_py_dict(), or an option made of several keys, such as
+// get_list_policy(). They use conversions.h to convert the values, and
+// conversions.c uses some of them to convert a Python dict to a C client struct.
+// To convert a Python object to or from a C type, see conversions.h.
+
 #include <Python.h>
 #include <stdbool.h>
 #include <aerospike/as_error.h>
