@@ -1,9 +1,8 @@
-"""Info and topology helpers shared by the L2 and L3 discovery tests.
+"""Info and topology helpers for the L2 discovery tests.
 
 The L2 tests talk to each node through its Toxiproxy listener, including nodes the client does not
-hold, so they send info requests over a raw socket. The L3 cluster has security enabled, so the L3
-tests go through the client's info_single_node() instead. Both pass a function that takes one
-info command and returns its value.
+hold, so they send info requests over a raw socket. Helpers that take an info function pass it one
+info command and get its value.
 
 The L2 tests also change the topology mid-test: they enable and disable Toxiproxy listeners, add
 toxics to them, and ask the discovery node server to start and stop nodes. Load runs commands on
@@ -68,16 +67,6 @@ def read_exactly(sock: socket.socket, size: int) -> bytes:
             raise ConnectionError(f"Connection closed after {len(data)} of {size} bytes")
         data += chunk
     return data
-
-
-def node_info(client: aerospike.Client, node_name: str) -> Callable[[str], str]:
-    """Return an info function that sends each command to one node through the client."""
-
-    def info(command: str) -> str:
-        reply = client.info_single_node(command, node_name)
-        return reply.partition("\t")[2].rstrip("\n")
-
-    return info
 
 
 def endpoints(reply: str) -> list[str]:

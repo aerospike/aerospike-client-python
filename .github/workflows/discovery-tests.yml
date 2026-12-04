@@ -5,7 +5,8 @@ name: Discovery tests
 # The skipped-layers job reports every layer and profile that does not run yet, and why.
 # L2 runs through the l2-proxy harness of aerospike-client-conformance: it builds the client from
 # test/discovery/l5-aws.manifest, runs its rows through test/discovery/l5_driver.py, then the Python L2 tests of
-# each profile through test/discovery/l2_run.sh. L5 runs by hand on AWS through the same driver.
+# each profile through test/discovery/l2_run.sh. L3 runs through the l3-kind harness the same way, in a kind
+# cluster with the Aerospike Kubernetes Operator (AKO). L5 runs by hand on AWS through the same driver.
 
 permissions:
   contents: read
@@ -32,17 +33,6 @@ env:
   PYTHON_VERSION: '3.12'
   PLATFORM_TAG: manylinux_x86_64
   WHEEL_DIR: wheel
-  # The latest 8.2.1 release candidate, from the JFrog test repository. Servers from 8.2.1 on advertise their
-  # access addresses as written, so the L3 jobs run without the CoreDNS entry for the endpoint hostname.
-  L3_SERVER_IMAGE: ${{ vars.JF_EXTERNAL_URL }}/database-docker-test-local/aerospike-server-enterprise:8.2.1.0-70_20261202T181506Z
-  # TODO: AKO 4.7.0 has no config schema for server 8.2.1. AKO 4.8.0-dev1 accepts an 8.2.1 server by validating it
-  # with the 8.2.0 schema. Only the aerospike-kubernetes-operator Helm repository publishes it, not the repository
-  # the action defaults to, and it ships no aerospike-cluster chart, so the cluster chart stays on 4.7.0. Once AKO
-  # 4.8.0 is released, set the versions to 4.8.0 and drop the repository (or the whole block if the action's
-  # defaults have caught up).
-  L3_AKO_HELM_REPO: https://aerospike.github.io/aerospike-kubernetes-operator
-  L3_AKO_VERSION: 4.8.0-dev1
-  L3_CLUSTER_CHART_VERSION: 4.7.0
 
 jobs:
   skipped-layers:
@@ -72,7 +62,7 @@ jobs:
         if [[ "$HAS_FEATURES" != true ]]; then
           layers=$(jq -c '. + [
             {layer: "L2 EE", tests: "N-6 and N-17 TLS through the proxy", reason: "the FEATURES_CONTENT secret is absent"},
-            {layer: "L3", tests: "K-2, K-3, K-6, K-9 and K-10", reason: "the FEATURES_CONTENT secret is absent"}
+            {layer: "L3", tests: "K-2, K-3, K-4, K-6, K-9 and K-10 through the l3-kind profiles", reason: "the FEATURES_CONTENT secret is absent"}
           ]' <<< "$layers")
         fi
         echo "has-features=$HAS_FEATURES" >> "$GITHUB_OUTPUT"
@@ -180,137 +170,88 @@ jobs:
       JFROG_OIDC_PROVIDER: ${{ vars.OIDC_PROVIDER_NAME }}
       JFROG_OIDC_AUDIENCE: ${{ vars.OIDC_AUDIENCE }}
 
+  # L3 through the l3-kind harness: one kind cluster with AKO per profile, each in its own job so that the
+  # profiles run side by side and each keeps its own results artifact. The rows are the testing strategy's
+  # K-2, K-3, K-4, K-6, K-9 and K-10 checks.
+  # AKO pins are the C client's (.github/workflows/discovery-l3.yml): default runs 4.7.0, per-node and tls 4.5.0,
+  # and the nlb profiles 4.8.0-dev1 from the operator's Helm repository with the aerospike-cluster chart 4.7.0.
+  # A profile that leaves a key out takes the harness's default for it.
+  # The nlb profiles must not be required checks while they run AKO 4.8.0-dev1, until AKO 4.8.0 is released.
+  # TODO: l3-kind takes no server image, so it runs the server of the setup action's default, where the custom L3
+  # job ran the 8.2.1 release candidate. Run it on the release candidate once the harness takes an image.
   l3:
-    name: L3 discovery (k8s)
-    needs: [skipped-layers, build]
+    name: L3 kind (${{ matrix.profile }})
+    needs: skipped-layers
     if: ${{ needs.skipped-layers.outputs.has-features == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - profile: default
+          ako-version: 4.7.0
+        - profile: per-node
+          ako-version: 4.5.0
+        - profile: tls
+          ako-version: 4.5.0
+        - profile: nlb
+          ako-version: 4.8.0-dev1
+          ako-helm-repo: https://aerospike.github.io/aerospike-kubernetes-operator
+          cluster-chart-version: 4.7.0
+        - profile: nlb-per-pod
+          ako-version: 4.8.0-dev1
+          ako-helm-repo: https://aerospike.github.io/aerospike-kubernetes-operator
+          cluster-chart-version: 4.7.0
+        - profile: nlb-tls
+          ako-version: 4.8.0-dev1
+          ako-helm-repo: https://aerospike.github.io/aerospike-kubernetes-operator
+          cluster-chart-version: 4.7.0
+    uses: aerospike/aerospike-client-conformance/.github/workflows/l3-kind.yaml@a14ec6e68d7231815e1f60024e9121f4618a8850 # main
+    with:
+      client-repository: ${{ github.repository }}
+      commit: ${{ github.sha }}
+      manifest: test/discovery/l5-aws.manifest
+      profile: ${{ matrix.profile }}
+      ako-version: ${{ matrix.ako-version }}
+      ako-helm-repo: ${{ matrix.ako-helm-repo || '' }}
+      cluster-chart-version: ${{ matrix.cluster-chart-version || '' }}
+      conformance-ref: a14ec6e68d7231815e1f60024e9121f4618a8850
+    secrets:
+      FEATURES_CONF: ${{ secrets.FEATURES_CONTENT }}
+
+  # The rows of every profile in the run summary, so that a failed row is readable without the artifacts
+  l3-summary:
+    name: L3 rows
+    needs: l3
+    if: ${{ !cancelled() && needs.l3.result != 'skipped' }}
     runs-on: ubuntu-22.04
-    # K-2, K-3 and K-9 wait for the operator to scale the cluster several times
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
     - name: Harden the runner (Audit all outbound calls)
       uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
       with:
         egress-policy: audit
 
-    - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-
-    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-      with:
-        python-version: ${{ env.PYTHON_VERSION }}
-
+    # A profile that stopped before it uploaded has no artifact, and its job shows the failure
     - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      continue-on-error: true
       with:
-        name: ${{ vars.GH_ARTIFACT_NAME_PREFIX_FOR_BUILDS }}-${{ env.PYTHON_VERSION }}-${{ env.PLATFORM_TAG }}
-        path: ${{ env.WHEEL_DIR }}
+        pattern: l3-kind-results-*-${{ github.run_id }}-${{ github.run_attempt }}
+        path: l3-kind-results
 
-    - name: Install client and test dependencies
-      run: python3 -m pip install "$WHEEL_DIR"/*.whl -r test/discovery/requirements.txt
-
-    - name: Set up JFrog CLI to pull the server image
-      id: setup-jf
-      uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
-      env:
-        JF_URL: https://${{ vars.JF_EXTERNAL_URL }}
-      with:
-        oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
-        oidc-audience: ${{ vars.OIDC_AUDIENCE }}
-
-    - name: Log into the JFrog Docker registry
-      uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
-      with:
-        registry: ${{ vars.JF_EXTERNAL_URL }}
-        username: ${{ steps.setup-jf.outputs.oidc-user }}
-        password: ${{ steps.setup-jf.outputs.oidc-token }}
-
-    # K-10 needs at least two pods
-    # TODO: use the shared-workflows release that carries server-image from a private registry (#437) and
-    # enable-tls (#405). v5.1.0 has neither, so this is the commit of #437 on main.
-    - name: Set up kind and AKO
-      id: kind-ako
-      uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@03e568d17a326a7e221db5fab8b3e8dfafdd1398 # main
-      with:
-        features-content: ${{ secrets.FEATURES_CONTENT }}
-        cluster-size: 2
-        ako-helm-repo: ${{ env.L3_AKO_HELM_REPO }}
-        ako-version: ${{ env.L3_AKO_VERSION }}
-        cluster-chart-version: ${{ env.L3_CLUSTER_CHART_VERSION }}
-        server-image: ${{ env.L3_SERVER_IMAGE }}
-        cluster-endpoint-dns: false
-
-    - name: Run L3 tests
-      env:
-        DISCOVERY_ENDPOINT_HOSTNAME: ${{ steps.kind-ako.outputs.endpoint-hostname }}
-        DISCOVERY_INGRESS_PORTS: ${{ steps.kind-ako.outputs.ingress-ports }}
-        DISCOVERY_KUBECONFIG: ${{ steps.kind-ako.outputs.kubeconfig }}
-        AEROSPIKE_ADMIN_PASSWORD: ${{ steps.kind-ako.outputs.admin-password }}
-        DISCOVERY_FAIL_ON_SKIP: '1'
-      run: pytest test/discovery/test_l3_*.py -p no:cacheprovider -rA
-
-  l3-tls:
-    name: L3 discovery (k8s, TLS)
-    needs: [skipped-layers, build]
-    if: ${{ needs.skipped-layers.outputs.has-features == 'true' }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
-    steps:
-    - name: Harden the runner (Audit all outbound calls)
-      uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
-      with:
-        egress-policy: audit
-
-    - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
-
-    - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-      with:
-        python-version: ${{ env.PYTHON_VERSION }}
-
-    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-      with:
-        name: ${{ vars.GH_ARTIFACT_NAME_PREFIX_FOR_BUILDS }}-${{ env.PYTHON_VERSION }}-${{ env.PLATFORM_TAG }}
-        path: ${{ env.WHEEL_DIR }}
-
-    - name: Install client and test dependencies
-      run: python3 -m pip install "$WHEEL_DIR"/*.whl -r test/discovery/requirements.txt
-
-    - name: Set up JFrog CLI to pull the server image
-      id: setup-jf
-      uses: step-security/setup-jfrog-cli@f67dd6dcfe5fab8d1ebd695c456631275009a39d # v5.2.0
-      env:
-        JF_URL: https://${{ vars.JF_EXTERNAL_URL }}
-      with:
-        oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
-        oidc-audience: ${{ vars.OIDC_AUDIENCE }}
-
-    - name: Log into the JFrog Docker registry
-      uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
-      with:
-        registry: ${{ vars.JF_EXTERNAL_URL }}
-        username: ${{ steps.setup-jf.outputs.oidc-user }}
-        password: ${{ steps.setup-jf.outputs.oidc-token }}
-
-    # K-6 needs at least two pods
-    # Pinned to the same shared-workflows commit as the l3 job above. See the TODO there.
-    - name: Set up kind and AKO
-      id: kind-ako
-      uses: aerospike/shared-workflows/.github/actions/setup-kind-ako@03e568d17a326a7e221db5fab8b3e8dfafdd1398 # main
-      with:
-        features-content: ${{ secrets.FEATURES_CONTENT }}
-        cluster-size: 2
-        enable-tls: true
-        ako-helm-repo: ${{ env.L3_AKO_HELM_REPO }}
-        ako-version: ${{ env.L3_AKO_VERSION }}
-        cluster-chart-version: ${{ env.L3_CLUSTER_CHART_VERSION }}
-        server-image: ${{ env.L3_SERVER_IMAGE }}
-        cluster-endpoint-dns: false
-
-    - name: Run L3 TLS tests
-      env:
-        DISCOVERY_ENDPOINT_HOSTNAME: ${{ steps.kind-ako.outputs.endpoint-hostname }}
-        DISCOVERY_INGRESS_PORTS: ${{ steps.kind-ako.outputs.ingress-ports }}
-        DISCOVERY_KUBECONFIG: ${{ steps.kind-ako.outputs.kubeconfig }}
-        DISCOVERY_TLS_CA_FILE: ${{ steps.kind-ako.outputs.tls-ca-file }}
-        DISCOVERY_TLS_NAME: ${{ steps.kind-ako.outputs.tls-name }}
-        AEROSPIKE_ADMIN_PASSWORD: ${{ steps.kind-ako.outputs.admin-password }}
-        DISCOVERY_FAIL_ON_SKIP: '1'
-      run: pytest test/discovery/test_l3_*.py -p no:cacheprovider -rA
+    - name: Summarize the rows
+      run: |
+        for dir in l3-kind-results/*/; do
+          profile=${dir#l3-kind-results/l3-kind-results-}
+          profile=${profile%-"$GITHUB_RUN_ID"-"$GITHUB_RUN_ATTEMPT"/}
+          {
+            echo "### L3 kind rows ($profile)"
+            echo '```'
+            if [[ -s "${dir}rows.txt" ]]; then
+              cat "${dir}rows.txt"
+            else
+              echo 'No rows.txt: the run stopped before the rows. Last lines of build.log:'
+              tail -n 40 "${dir}build.log" 2>/dev/null || echo 'No build.log either.'
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        done
