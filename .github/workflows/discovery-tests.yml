@@ -177,8 +177,6 @@ jobs:
   # the JFrog OIDC login and loads into the kind cluster. AKO 4.7.0 and 4.5.0 have no configuration schema for 8.2.1,
   # so every profile takes AKO 4.8.0-dev1 from the operator's Helm repository with the aerospike-cluster chart 4.7.0.
   # No L3 job must be a required check while it runs AKO 4.8.0-dev1, until AKO 4.8.0 is released.
-  # TODO: the l3-kind pin is a commit of aerospike-client-conformance#71, which adds the server-image and registry
-  # inputs. Pin it to the commit that merges #71 into main.
   l3:
     name: L3 kind (${{ matrix.profile }})
     needs: skipped-layers
@@ -187,7 +185,7 @@ jobs:
       fail-fast: false
       matrix:
         profile: [default, per-node, tls, nlb, nlb-per-pod, nlb-tls]
-    uses: aerospike/aerospike-client-conformance/.github/workflows/l3-kind.yaml@2ed5a87dac58b1e0eac50f6ab3f0ab4120c5361b # aerospike-client-conformance#71
+    uses: aerospike/aerospike-client-conformance/.github/workflows/l3-kind.yaml@82fcfacb4083007d8a6fcad49e8ec39bb62681d2 # main
     with:
       client-repository: ${{ github.repository }}
       commit: ${{ github.sha }}
@@ -199,7 +197,7 @@ jobs:
       server-image: artifact.aerospike.io/database-docker-test-local/aerospike-server-enterprise:8.2.1.0-77_20261203T163636Z
       registry: artifact.aerospike.io
       jfrog-platform-url: https://artifact.aerospike.io
-      conformance-ref: 2ed5a87dac58b1e0eac50f6ab3f0ab4120c5361b
+      conformance-ref: 82fcfacb4083007d8a6fcad49e8ec39bb62681d2
     secrets:
       FEATURES_CONF: ${{ secrets.FEATURES_CONTENT }}
       JFROG_OIDC_PROVIDER: ${{ vars.OIDC_PROVIDER_NAME }}
