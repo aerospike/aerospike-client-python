@@ -28,7 +28,7 @@ This is a simple example on how to catch an exception thrown by the Aerospike cl
 
 .. testoutput::
 
-    Error: Failed to connect [-10]
+    Error: Failed to connect to [1] host(s): 127.0.0.1 5000 ... [-10]
 
 .. versionadded:: 1.0.44
 
@@ -203,6 +203,64 @@ Client Errors
     Transaction commit called, but the transaction was already aborted.
 
     Error code: ``-19``
+
+    Subclass of :py:exc:`~aerospike.exception.ClientError`.
+
+.. py:exception:: TranslationMiss
+
+    An address translator has no mapping for a node address, and the ``on_miss`` of the ``translation``
+    client config is ``"strict"``. The message names the translator, the node and the address.
+
+    Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either:
+
+    * No seed host is left, because every address that each seed host reports for itself missed.
+    * The seed host is the only node found because its peers are unreachable, and an address that the seed
+      host reports for a peer missed.
+
+    Error code: ``-25``
+
+    Subclass of :py:exc:`~aerospike.exception.ClientError`.
+
+.. py:exception:: TranslationCollision
+
+    No two nodes use the same host and port. A peer is not added if every address of the peer, as advertised
+    or translated, is also used by another node, or if an address of the peer connects to a socket where
+    another node already is. In the second case, the other addresses of the peer are not tried. The message
+    names the nodes, the shared address and the address translator.
+
+    If a peer collided, connecting raises this under the conditions that
+    :py:exc:`~aerospike.exception.TranslationMiss` describes for a missed address of a peer.
+
+    Error code: ``-26``
+
+    Subclass of :py:exc:`~aerospike.exception.ClientError`.
+
+.. py:exception:: SeedDiscoveryFailed
+
+    A seed provider failed or returned no host, and the client has no seed host left. The message names the
+    provider, the ``merge_policy`` and the number of configured ``hosts``.
+
+    Error code: ``-27``
+
+    Subclass of :py:exc:`~aerospike.exception.ClientError`.
+
+.. py:exception:: AlternateAddressMissing
+
+    The ``use_services_alternate`` of the client config is ``True``, and a node has no alternate access
+    address. The message names the node.
+
+    Connecting raises this if **fail_if_not_connected** of the client config is ``True`` and either:
+
+    * No seed host is usable, and a seed host was rejected because it reports an empty
+      ``service-clear-alt`` (``service-tls-alt`` with TLS).
+    * The seed host is the only node found, and a peer that the seed host lists in its ``peers-clear-alt``
+      (``peers-tls-alt`` with TLS) was rejected, after connecting to it, because the ``service-clear-alt``
+      (``service-tls-alt`` with TLS) of the peer is empty.
+
+    A peer that the ``peers-clear-alt`` (``peers-tls-alt`` with TLS) of a seed host leaves out, because it has
+    no ``alternate-access-address``, never raises this. It only logs a warning.
+
+    Error code: ``-28``
 
     Subclass of :py:exc:`~aerospike.exception.ClientError`.
 
