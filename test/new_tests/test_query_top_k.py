@@ -738,7 +738,8 @@ class TestQueryTopKServerLimits:
 
     # CLIENT-5845 test plan: PQ-20
     # The server leaves a record whose projection fails out of a Top-K query, as it does for a query without
-    # Top-K, and the query still succeeds. Here that record would otherwise rank first.
+    # Top-K, and the query still succeeds. So the records returned are the 3 that list_size() works on, and
+    # the record that setup() says would rank first is missing.
     def test_record_with_failed_projection(self):
         records = self._query([list_operations.list_size("l")]).results()
         assert [bins[BIN] for _, _, bins in records] == [2, 1, 0]
