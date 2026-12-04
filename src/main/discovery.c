@@ -534,33 +534,33 @@ create_py_seed_candidate_context(as_error *err,
 
     PyObject *py_seeds = PyTuple_New(seeds_size);
     if (!py_seeds) {
-        goto ERROR;
+        goto error;
     }
     for (uint32_t i = 0; i < seeds_size; i++) {
         const as_host *host =
             (const as_host *)as_vector_get((as_vector *)seeds, i);
         PyObject *py_host = create_py_tuple_from_as_host(host);
         if (!py_host) {
-            goto ERROR;
+            goto error;
         }
         PyTuple_SET_ITEM(py_seeds, i, py_host);
     }
 
     PyObject *py_module = PyImport_ImportModule(HELPERS_DISCOVERY_MODULE);
     if (!py_module) {
-        goto ERROR;
+        goto error;
     }
     PyObject *py_context = PyObject_CallMethod(
         py_module, CONTEXT_CLASS, "zOK", context->cluster_name, py_seeds,
         (unsigned long long)context->tend_iteration);
     Py_DECREF(py_module);
     if (!py_context) {
-        goto ERROR;
+        goto error;
     }
     Py_DECREF(py_seeds);
     return py_context;
 
-ERROR:
+error:
     Py_XDECREF(py_seeds);
     as_error_update_from_raised_exc(err, AEROSPIKE_ERR_SEED_DISCOVERY_FAILED,
                                     "Unable to create the " CONTEXT_CLASS);
