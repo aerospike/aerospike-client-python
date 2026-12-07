@@ -794,7 +794,7 @@ static void destroy_python_seed_provider_instance(void *udata)
 
 // Fills provider with an instance of seed_provider. The instance owns one of
 // the references to seed_provider, which the caller must count once this
-// returns.
+// returns. The GIL must be held, because this reads the type of the provider.
 static as_status
 init_python_seed_provider_instance(as_error *err, as_seed_provider *provider,
                                    PySeedProvider *seed_provider)
@@ -835,16 +835,14 @@ static as_status build_python_seed_provider(as_error *err,
     }
 
     PySeedProvider *seed_provider = (PySeedProvider *)udata;
+    PyGILState_STATE gil_state = PyGILState_Ensure();
     as_status status =
         init_python_seed_provider_instance(err, provider, seed_provider);
-    if (status != AEROSPIKE_OK) {
-        return status;
+    if (status == AEROSPIKE_OK) {
+        seed_provider->references++;
     }
-
-    PyGILState_STATE gil_state = PyGILState_Ensure();
-    seed_provider->references++;
     PyGILState_Release(gil_state);
-    return AEROSPIKE_OK;
+    return status;
 }
 
 // Frees a seed provider that was never given to the C client, without calling
