@@ -326,7 +326,7 @@ CLEANUP:
     return items;
 }
 
-static void free_aws_filters(as_aws_filter *filters, uint32_t size)
+static void as_aws_filters_destroy(as_aws_filter *filters, uint32_t size)
 {
     if (!filters) {
         return;
@@ -340,7 +340,7 @@ static void free_aws_filters(as_aws_filter *filters, uint32_t size)
 
 // Copy the filters option, a list of dicts with a name and a list of values.
 // Return NULL if it is not set or on error (with err set). Otherwise free the
-// returned array with free_aws_filters().
+// returned array with as_aws_filters_destroy().
 static as_aws_filter *get_aws_filters_from_py_dict(as_error *err,
                                                    PyObject *py_aws,
                                                    bool validate_keys,
@@ -371,7 +371,8 @@ static as_aws_filter *get_aws_filters_from_py_dict(as_error *err,
     }
 
     // +1 so an empty list never calls calloc(0), which may return NULL. The
-    // entries start zeroed, so free_aws_filters() can free a partial copy.
+    // entries start zeroed, so as_aws_filters_destroy() can free a partial
+    // copy.
     filters = (as_aws_filter *)calloc(list_size + 1, sizeof(as_aws_filter));
     if (!filters) {
         as_error_update(err, AEROSPIKE_ERR_CLIENT,
@@ -413,7 +414,7 @@ static as_aws_filter *get_aws_filters_from_py_dict(as_error *err,
         }
     }
     if (err->code != AEROSPIKE_OK) {
-        free_aws_filters(filters, (uint32_t)list_size);
+        as_aws_filters_destroy(filters, (uint32_t)list_size);
         filters = NULL;
         goto CLEANUP;
     }
@@ -1061,7 +1062,7 @@ static as_status register_aws_seed_provider(as_error *err, as_config *config,
     as_config_set_aws_seed_provider(config, &aws, err);
 
 CLEANUP:
-    free_aws_filters(filters, aws.filters_size);
+    as_aws_filters_destroy(filters, aws.filters_size);
     for (size_t i = 0; i < str_options_size; i++) {
         free(str_options[i].value);
     }
