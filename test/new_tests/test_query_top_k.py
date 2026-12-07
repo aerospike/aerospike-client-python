@@ -737,11 +737,12 @@ class TestQueryTopKServerLimits:
         return query
 
     # CLIENT-5845 test plan: PQ-20
-    # The server abandons a Top-K query with the result code of a projection that fails, since the top K would
-    # otherwise be missing that record. A query without Top-K leaves the record out and still succeeds.
+    # The server leaves a record whose projection fails out of a Top-K query, as it does for a query without
+    # Top-K, and the query still succeeds. So the records returned are the 3 that list_size() works on, and
+    # the record that setup() says would rank first is missing.
     def test_record_with_failed_projection(self):
-        with pytest.raises(e.BinIncompatibleType):
-            self._query([list_operations.list_size("l")]).results()
+        records = self._query([list_operations.list_size("l")]).results()
+        assert [bins[BIN] for _, _, bins in records] == [2, 1, 0]
 
         query = self.as_connection.query("test", self.SET_NAME)
         query.add_ops([operations.read(BIN), list_operations.list_size("l")])
@@ -852,8 +853,11 @@ class TestQueryTopKBytesWithVectorAndHll:
 class TestQueryTopKTimeout:
     SET_NAME = "demo-top-k-timeout"
     RECORD_COUNT = 20000
-    # A node sends nothing until it has read the whole set, and a socket timeout of 1 ms ends before that.
-    POLICY = {"socket_timeout": 1, "total_timeout": 5000, "max_retries": 2}
+    # A node sends nothing until it has read the whole set, and a socket timeout of 1 ms ends before that. That
+    # socket timeout also applies to opening a connection and logging in to a secured server, which an attempt has
+    # to do when no pooled connection is free, so connect_timeout keeps it from ending an attempt before the query
+    # is sent. An attempt that never sends its query leaves no job on the node for the tests to count.
+    POLICY = {"socket_timeout": 1, "connect_timeout": 1000, "total_timeout": 5000, "max_retries": 2}
     JOBS_END_TIMEOUT_SEC = 10
     EXTRA_JOBS_WAIT_SEC = 0.5
 
