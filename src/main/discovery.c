@@ -855,7 +855,7 @@ static void free_python_seed_provider(PySeedProvider *seed_provider)
 
 // Sets *is_provider to whether py_provider is a SeedCandidateProvider
 static as_status is_python_seed_provider(as_error *err, PyObject *py_provider,
-                                         int *is_provider)
+                                         bool *is_provider)
 {
     PyObject *py_module = PyImport_ImportModule(HELPERS_DISCOVERY_MODULE);
     if (!py_module) {
@@ -871,12 +871,13 @@ static as_status is_python_seed_provider(as_error *err, PyObject *py_provider,
             err, AEROSPIKE_ERR_CLIENT,
             "Unable to get " HELPERS_DISCOVERY_MODULE "." PROVIDER_CLASS);
     }
-    *is_provider = PyObject_IsInstance(py_provider, py_provider_class);
+    int is_instance = PyObject_IsInstance(py_provider, py_provider_class);
     Py_DECREF(py_provider_class);
-    if (*is_provider == -1) {
+    if (is_instance == -1) {
         return as_error_update_from_raised_exc(err, AEROSPIKE_ERR_CLIENT,
                                                "discovery.provider");
     }
+    *is_provider = is_instance == 1;
     return AEROSPIKE_OK;
 }
 
@@ -918,12 +919,12 @@ static as_status new_python_seed_provider(as_error *err, PyObject *py_provider,
 static as_status register_python_seed_provider(as_error *err, as_config *config,
                                                PyObject *py_provider)
 {
-    int is_provider;
+    bool is_provider;
     if (is_python_seed_provider(err, py_provider, &is_provider) !=
         AEROSPIKE_OK) {
         return err->code;
     }
-    if (is_provider == 0) {
+    if (!is_provider) {
         char names[NAMED_ENUM_NAMES_SIZE];
         join_named_enum_names(&seed_providers, names);
         return as_error_update(err, AEROSPIKE_ERR_PARAM,
@@ -999,13 +1000,13 @@ build_python_seed_provider_from_factory(as_error *err, const as_map *options,
         goto CLEANUP;
     }
 
-    int is_provider;
+    bool is_provider;
     if (is_python_seed_provider(err, py_provider, &is_provider) !=
         AEROSPIKE_OK) {
         status = err->code;
         goto DECREF_PROVIDER;
     }
-    if (is_provider == 0) {
+    if (!is_provider) {
         status = as_error_update(
             err, AEROSPIKE_ERR_PARAM,
             "The seed provider factory must return an " HELPERS_DISCOVERY_MODULE
