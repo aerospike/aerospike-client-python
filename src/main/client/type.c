@@ -1508,7 +1508,11 @@ RAISE_EXCEPTION_WITH_AS_ERROR:
     raise_exception(&constructor_err);
 RAISE_EXCEPTION_WITHOUT_AS_ERROR:
     destroy_ip_map(&config.ip_map, &config.ip_map_size);
+    // as_config.h: Python releases the GIL around aerospike_destroy(), and
+    // as_config_destroy() ends the registrations the same way
+    Py_BEGIN_ALLOW_THREADS
     as_config_destroy(&config);
+    Py_END_ALLOW_THREADS
     return -1;
 }
 
@@ -1620,7 +1624,10 @@ static void AerospikeClient_Type_Dealloc(PyObject *self)
     if (client->as) {
         if (!client->has_connected) {
             destroy_ip_map(&client->ip_map, &client->ip_map_size);
+            // as_config.h: Python releases the GIL around aerospike_destroy()
+            Py_BEGIN_ALLOW_THREADS
             aerospike_destroy(client->as);
+            Py_END_ALLOW_THREADS
         }
         else {
 
@@ -1652,7 +1659,10 @@ static void AerospikeClient_Type_Dealloc(PyObject *self)
                     Py_END_ALLOW_THREADS
                 }
                 destroy_ip_map(&client->ip_map, &client->ip_map_size);
+                // as_config.h: Python releases the GIL around aerospike_destroy()
+                Py_BEGIN_ALLOW_THREADS
                 aerospike_destroy(client->as);
+                Py_END_ALLOW_THREADS
             }
         }
     }
