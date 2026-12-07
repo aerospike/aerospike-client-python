@@ -375,16 +375,21 @@ def test_u4_aws_ca_file_unreadable(tmp_path: Path) -> None:
     assert "ca_file" in message
 
 
-# A refresh that fails keeps the configured seeds. Without any, the failure names the provider and the
-# endpoint, which shows the refresh ran with the options of the config.
+# The refresh of aws_config() fails because the endpoint of AWS is unreachable. A refresh that fails keeps
+# the configured seeds. Without any, the failure names the provider and the endpoint, which shows the
+# refresh ran with the options of the config.
 def test_u4_aws_failed_refresh_without_seeds() -> None:
     message = client_raises(e.SeedDiscoveryFailed, {"hosts": [], **aws_config()})
     assert "AWS EC2 seed provider:" in message
 
 
+# With a configured seed, the warning of the failed refresh shows the refresh ran, and the warning for the
+# seed shows the client then used it.
 def test_u4_aws_failed_refresh_keeps_configured_seeds(warnings: list[str]) -> None:
     client = aerospike.client({**OFFLINE, **aws_config()})
     client.close()
+    refresh_failed = "Seed provider aws-tags failed:"
+    assert any(message.startswith(refresh_failed) for message in warnings), warnings
     assert any(message.startswith(SEED_CONNECT_WARNING) for message in warnings), warnings
 
 
