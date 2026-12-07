@@ -660,6 +660,11 @@ Only the `hosts` key is required; the rest of the keys are optional.
             * **login_timeout_ms** (:class:`int`)
                 Representing the node login timeout in milliseconds.
 
+                Only the login of a seed node keeps this timeout. The login of a new peer also has to finish within
+                **tend_interval**, so a cluster whose logins take longer than that, such as one with slow LDAP logins,
+                can fail to connect when **fail_if_not_connected** is ``True``. Raise **tend_interval** for such a
+                cluster.
+
                 Default: ``5000``.
             * **key**
                 **Deprecated**: set this individually in the :ref:`aerospike_policies` dictionaries.
