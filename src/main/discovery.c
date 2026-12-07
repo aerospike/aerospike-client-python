@@ -818,11 +818,13 @@ static as_status build_python_seed_provider(as_error *err,
     instance->seed_provider = seed_provider;
     PyGILState_STATE gil_state = PyGILState_Ensure();
     seed_provider->references++;
+    // Reading the type of an object needs the GIL
+    const char *name = Py_TYPE(seed_provider->py_callback)->tp_name;
     PyGILState_Release(gil_state);
 
     provider->size = sizeof(as_seed_provider);
     provider->api_version = AS_DISCOVERY_API_VERSION;
-    provider->name = Py_TYPE(seed_provider->py_callback)->tp_name;
+    provider->name = name;
     provider->refresh = refresh_python_seed_provider;
     provider->needs_periodic_refresh = is_python_seed_provider_periodic;
     provider->supports_deadline = NULL;
