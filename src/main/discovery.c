@@ -946,12 +946,19 @@ static as_status register_python_seed_provider(as_error *err, as_config *config,
  * Registered Python seed providers
  ******************************************************************************/
 
-// Runs when the registration of a factory ends, in aerospike_destroy() or
-// as_config_destroy(), which hold the GIL (see release_python_seed_provider())
+// Runs when the registration of a factory ends, on a thread without the GIL.
+// See release_python_seed_provider(), which also explains why this returns
+// while Python is finalizing, without releasing the reference to the factory
 static void release_python_seed_provider_factory(void *udata)
 {
     PyObject *py_factory = (PyObject *)udata;
+    if (Py_IsFinalizing()) {
+        return;
+    }
+
+    PyGILState_STATE gil_state = PyGILState_Ensure();
     Py_DECREF(py_factory);
+    PyGILState_Release(gil_state);
 }
 
 // Builds an instance of the seed provider that the factory in udata returns for
