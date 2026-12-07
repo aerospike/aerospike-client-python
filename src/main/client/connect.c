@@ -60,19 +60,26 @@ int AerospikeClientConnect(AerospikeClient *self)
             //Destroy the initial aerospike object as it has to point to the one in
             //the persistent list now
             if (as != self->as) {
-                // If the client has previously connected
-                // Other clients may share its aerospike* pointer
-                // So it is not safe to destroy it
-                if (!self->has_connected) {
-                    destroy_ip_map(&self->ip_map, &self->ip_map_size);
-                    aerospike_destroy(self->as);
-                }
+                aerospike *initial_as = self->as;
                 self->as = as;
                 self->as->config.shm_key =
                     ((AerospikeGlobalHosts *)py_persistent_item)->shm_key;
 
                 //Increase ref count of global host entry
                 ((AerospikeGlobalHosts *)py_persistent_item)->ref_cnt++;
+
+                // If the client has previously connected
+                // Other clients may share its aerospike* pointer
+                // So it is not safe to destroy it
+                if (!self->has_connected) {
+                    destroy_ip_map(&self->ip_map, &self->ip_map_size);
+                    // as_config.h: Python releases the GIL around
+                    // aerospike_destroy(). Another thread cannot close the
+                    // global host entry meanwhile, as it is counted above.
+                    Py_BEGIN_ALLOW_THREADS
+                    aerospike_destroy(initial_as);
+                    Py_END_ALLOW_THREADS
+                }
             }
             else {
                 // If there is a matching global host entry,
