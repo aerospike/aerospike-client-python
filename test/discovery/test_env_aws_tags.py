@@ -188,12 +188,15 @@ def test_refused_refresh_without_seeds_fails_naming_the_error(nodes: list[Node])
 def test_unanswered_refresh_without_seeds_fails_within_its_timeout(nodes: list[Node]) -> None:
     stub_post("/settings", {"mode": "hang"})
     start = time.monotonic()
-    with pytest.raises(e.SeedDiscoveryFailed):
+    with pytest.raises(e.SeedDiscoveryFailed) as raised:
         aerospike.client(client_config(nodes, aws={"timeout_ms": 1000}))
     elapsed = time.monotonic() - start
 
     assert stub_requests(), "The stub received no request"
-    assert elapsed < 5, f"The client took {elapsed:.1f} s to fail with a timeout of 1 s"
+    # The default timeout_ms of the provider is 5000, so this shows the option reached it
+    message = raised.value.msg
+    assert "timed out after 1000ms" in message, message
+    assert elapsed < 3, f"The client took {elapsed:.1f} s to fail with a timeout of 1 s"
 
 
 def test_failed_periodic_refresh_keeps_the_nodes(nodes: list[Node], warnings: list[str]) -> None:
