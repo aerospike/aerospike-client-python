@@ -1310,26 +1310,39 @@ changing the file. The application registers the providers that the file can cho
 ``static.client.discovery.provider``. The file is the one of the **config_provider** client config, or the one
 that ``AEROSPIKE_CLIENT_CONFIG_URL`` names; see :class:`aerospike.ConfigProvider`.
 
-.. code-block:: python
+.. testcode:: registered_providers
+
+    import json
+    import urllib.request
 
     import aerospike
-    from aerospike_helpers.discovery import SeedCandidateProvider
+    from aerospike_helpers.discovery import SeedCandidateContext, SeedCandidateProvider, SeedHost
 
     class ConsulSeeds(SeedCandidateProvider):
         def __init__(self, options: dict) -> None:
-            self.service = options["service"]
+            self.service: str = options["service"]
 
-        def refresh_seed_candidates(self, context):
-            return lookup_in_consul(self.service)
+        def refresh_seed_candidates(self, context: SeedCandidateContext) -> list[SeedHost]:
+            # The health endpoint of the Consul agent on this host, for the instances that pass their checks
+            url = f"http://127.0.0.1:8500/v1/health/service/{self.service}?passing"
+            with urllib.request.urlopen(url, timeout=2) as response:
+                entries = json.load(response)
+            seeds: list[SeedHost] = []
+            for entry in entries:
+                # A service without an address of its own uses the address of its node
+                address = entry["Service"]["Address"] or entry["Node"]["Address"]
+                seeds.append((address, entry["Service"]["Port"]))
+            return seeds
 
-        def needs_periodic_refresh(self):
+        def needs_periodic_refresh(self) -> bool:
             return True
 
     config = {
         "config_provider": aerospike.ConfigProvider("/etc/aerospike/client.yml"),
         "discovery": {"registered_providers": {"consul": ConsulSeeds}},
     }
-    client = aerospike.client(config)
+
+Pass **config** to :func:`aerospike.client`, with the file below at the path of the **config_provider**:
 
 .. code-block:: yaml
 
