@@ -786,19 +786,21 @@ static void destroy_python_seed_provider_instance(void *udata)
 
 // Creates the udata of an instance of shared_udata. The instance owns one of
 // the references to shared_udata, which the caller must count once this
-// returns.
-static as_status new_python_seed_provider_instance_udata(
-    as_error *err, PySeedProviderSharedUdata *shared_udata,
-    PySeedProviderInstanceUdata **instance_udata)
+// returns. Returns NULL with err set when memory runs out.
+static PySeedProviderInstanceUdata *
+new_python_seed_provider_instance_udata(as_error *err,
+                                        PySeedProviderSharedUdata *shared_udata)
 {
-    *instance_udata = malloc(sizeof(**instance_udata));
-    if (!*instance_udata) {
-        return as_error_update(err, AEROSPIKE_ERR_CLIENT,
-                               "Unable to allocate the seed provider");
+    PySeedProviderInstanceUdata *instance_udata =
+        malloc(sizeof(*instance_udata));
+    if (!instance_udata) {
+        as_error_update(err, AEROSPIKE_ERR_CLIENT,
+                        "Unable to allocate the seed provider");
+        return NULL;
     }
 
-    (*instance_udata)->shared_udata = shared_udata;
-    return AEROSPIKE_OK;
+    instance_udata->shared_udata = shared_udata;
+    return instance_udata;
 }
 
 // Fills provider with an instance that has instance_udata. The GIL must be
@@ -835,16 +837,17 @@ static as_status as_seed_provider_build_python(as_error *err,
 
     PySeedProviderSharedUdata *shared_udata =
         (PySeedProviderSharedUdata *)udata;
-    PyGILState_STATE gil_state = PyGILState_Ensure();
-    PySeedProviderInstanceUdata *instance_udata = NULL;
-    as_status status = new_python_seed_provider_instance_udata(
-        err, shared_udata, &instance_udata);
-    if (status == AEROSPIKE_OK) {
-        as_seed_provider_init_python_instance(provider, instance_udata);
-        shared_udata->references++;
+    PySeedProviderInstanceUdata *instance_udata =
+        new_python_seed_provider_instance_udata(err, shared_udata);
+    if (!instance_udata) {
+        return err->code;
     }
+
+    PyGILState_STATE gil_state = PyGILState_Ensure();
+    as_seed_provider_init_python_instance(provider, instance_udata);
+    shared_udata->references++;
     PyGILState_Release(gil_state);
-    return status;
+    return AEROSPIKE_OK;
 }
 
 // Frees a seed provider that was never given to the C client, without calling
@@ -886,38 +889,41 @@ static as_status is_python_seed_provider(as_error *err, PyObject *py_provider,
 
 // Wraps py_provider, a SeedCandidateProvider, in a seed provider that has one
 // reference. The caller gives it to the registration or to an instance, or
-// frees it with free_python_seed_provider_shared_udata().
-static as_status
-new_python_seed_provider_shared_udata(as_error *err, PyObject *py_provider,
-                                      PySeedProviderSharedUdata **shared_udata)
+// frees it with free_python_seed_provider_shared_udata(). Returns NULL with err
+// set when it fails.
+static PySeedProviderSharedUdata *
+new_python_seed_provider_shared_udata(as_error *err, PyObject *py_provider)
 {
     PyObject *py_periodic =
         PyObject_CallMethod(py_provider, "needs_periodic_refresh", NULL);
     if (!py_periodic) {
-        return as_error_update_from_raised_exc(
+        as_error_update_from_raised_exc(
             err, AEROSPIKE_ERR_PARAM,
             "discovery.provider.needs_periodic_refresh() raised");
+        return NULL;
     }
     bool is_bool = PyBool_Check(py_periodic);
     bool periodic = Py_IsTrue(py_periodic);
     Py_DECREF(py_periodic);
     if (!is_bool) {
-        return as_error_update(
+        as_error_update(
             err, AEROSPIKE_ERR_PARAM,
             "discovery.provider.needs_periodic_refresh() must return a bool");
+        return NULL;
     }
 
-    *shared_udata = malloc(sizeof(**shared_udata));
-    if (!*shared_udata) {
-        return as_error_update(err, AEROSPIKE_ERR_CLIENT,
-                               "Unable to allocate the seed provider");
+    PySeedProviderSharedUdata *shared_udata = malloc(sizeof(*shared_udata));
+    if (!shared_udata) {
+        as_error_update(err, AEROSPIKE_ERR_CLIENT,
+                        "Unable to allocate the seed provider");
+        return NULL;
     }
 
     Py_INCREF(py_provider);
-    (*shared_udata)->py_callback = py_provider;
-    (*shared_udata)->periodic = periodic;
-    (*shared_udata)->references = 1;
-    return AEROSPIKE_OK;
+    shared_udata->py_callback = py_provider;
+    shared_udata->periodic = periodic;
+    shared_udata->references = 1;
+    return shared_udata;
 }
 
 static as_status as_config_set_python_seed_provider_from_pyobject(
@@ -938,9 +944,9 @@ static as_status as_config_set_python_seed_provider_from_pyobject(
                                names, Py_TYPE(py_provider)->tp_name);
     }
 
-    PySeedProviderSharedUdata *shared_udata = NULL;
-    if (new_python_seed_provider_shared_udata(err, py_provider,
-                                              &shared_udata) != AEROSPIKE_OK) {
+    PySeedProviderSharedUdata *shared_udata =
+        new_python_seed_provider_shared_udata(err, py_provider);
+    if (!shared_udata) {
         return err->code;
     }
 
@@ -1028,17 +1034,17 @@ as_seed_provider_build_python_from_factory(as_error *err, const as_map *options,
         goto DECREF_PROVIDER;
     }
 
-    PySeedProviderSharedUdata *shared_udata = NULL;
-    status =
-        new_python_seed_provider_shared_udata(err, py_provider, &shared_udata);
-    if (status != AEROSPIKE_OK) {
+    PySeedProviderSharedUdata *shared_udata =
+        new_python_seed_provider_shared_udata(err, py_provider);
+    if (!shared_udata) {
+        status = err->code;
         goto DECREF_PROVIDER;
     }
 
-    PySeedProviderInstanceUdata *instance_udata = NULL;
-    status = new_python_seed_provider_instance_udata(err, shared_udata,
-                                                     &instance_udata);
-    if (status != AEROSPIKE_OK) {
+    PySeedProviderInstanceUdata *instance_udata =
+        new_python_seed_provider_instance_udata(err, shared_udata);
+    if (!instance_udata) {
+        status = err->code;
         free_python_seed_provider_shared_udata(shared_udata);
         goto DECREF_PROVIDER;
     }
