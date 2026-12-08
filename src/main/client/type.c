@@ -1291,6 +1291,7 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         }
     }
 
+    bool has_registered_providers = false;
     PyObject *py_discovery = NULL;
     retval = PyDict_GetItemStringRef(py_config, "discovery", &py_discovery);
     if (retval == -1) {
@@ -1298,7 +1299,8 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
     }
     else if (retval == 1) {
         as_status status = as_discovery_config_init_from_pyobject(
-            &constructor_err, &config, py_discovery, validate_keys);
+            &constructor_err, &config, py_discovery, validate_keys,
+            &has_registered_providers);
         Py_DECREF(py_discovery);
         if (status != AEROSPIKE_OK) {
             goto RAISE_EXCEPTION_WITH_AS_ERROR;
@@ -1320,9 +1322,12 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         }
     }
 
-    // A seed provider can supply every seed
+    // A seed provider can supply every seed, and so can one that the config
+    // file selects from the registered providers. aerospike_connect() fails
+    // if the file selects none.
     bool has_hosts = config.hosts && config.hosts->size > 0;
-    if (!has_hosts && !config.discovery.provider_registered) {
+    if (!has_hosts && !config.discovery.provider_registered &&
+        !has_registered_providers) {
         if (py_hosts) {
             error_code = INIT_EMPTY_HOSTS_ERR;
         }

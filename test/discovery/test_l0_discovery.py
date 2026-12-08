@@ -563,3 +563,239 @@ for fail_if_not_connected in (False, True):
     env = {**os.environ, "AEROSPIKE_CLIENT_CONFIG_URL": f"file://{config_file}"}
     result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
+
+
+# Tests without an ID: registered seed providers, which the config file selects by name
+
+
+class RecordingFactory:
+    """A seed provider factory that records the options it is called with and the providers it builds."""
+
+    def __init__(self) -> None:
+        self.options: list[dict[str, Any]] = []
+        self.providers: list[SeedProvider] = []
+
+    def __call__(self, options: dict[str, Any]) -> SeedProvider:
+        self.options.append(options)
+        provider = SeedProvider([UNREACHABLE])
+        self.providers.append(provider)
+        return provider
+
+
+def selecting_config_provider(tmp_path: Any, discovery: str) -> aerospike.ConfigProvider:
+    """Write a config file whose static.client.discovery block is discovery, and return its provider."""
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(f"version: 1.2.0\nstatic:\n  client:\n    discovery:\n{discovery}")
+    return aerospike.ConfigProvider(str(config_file))
+
+
+def registered_config(config_provider: Optional[aerospike.ConfigProvider], factories: dict[str, Any]) -> dict[str, Any]:
+    """Return the config of a client with no hosts that can only get seeds from a registered provider."""
+    config = {**OFFLINE, "hosts": [], "discovery": {"registered_providers": factories}}
+    if config_provider:
+        config["config_provider"] = config_provider
+    return config
+
+
+def raising_factory(options: dict[str, Any]) -> SeedProvider:
+    raise RuntimeError("consul is down")
+
+
+CONSUL_FILE = "      provider: consul\n"
+
+
+def test_config_file_selects_registered_provider(tmp_path: Any) -> None:
+    discovery = CONSUL_FILE + (
+        "      merge_policy: discovery_only\n"
+        "      service: aerospike\n"
+        "      endpoints:\n"
+        "        - 10.0.0.1:8500\n"
+        "      retries: 3\n"
+        "      timeout: 0.5\n"
+        "      secure: true\n"
+        "      tags:\n"
+        "        zone: a\n"
+    )
+    consul = RecordingFactory()
+    config = registered_config(selecting_config_provider(tmp_path, discovery), {"consul": consul})
+    client = aerospike.client({**config, "validate_keys": True})
+    client.close()
+
+    assert len(consul.options) == 1
+    options = consul.options[0]
+    assert type(options) is aerospike.KeyOrderedDict
+    assert options == {
+        "merge_policy": "discovery_only",
+        "service": "aerospike",
+        "endpoints": ["10.0.0.1:8500"],
+        "retries": 3,
+        "timeout": 0.5,
+        "secure": True,
+        "tags": {"zone": "a"},
+    }
+    (provider,) = consul.providers
+    assert provider.contexts == [SeedCandidateContext(cluster_name=None, configured_seeds=(), tend_iteration=0)]
+
+
+@pytest.mark.parametrize("selected", ["first", "second"])
+def test_config_file_toggles_between_registered_providers(tmp_path: Any, selected: str) -> None:
+    factories = {"first": RecordingFactory(), "second": RecordingFactory()}
+    config_provider = selecting_config_provider(tmp_path, f"      provider: {selected}\n")
+    client = aerospike.client(registered_config(config_provider, factories))
+    client.close()
+
+    built = {name: len(factory.providers) for name, factory in factories.items()}
+    assert built == {name: int(name == selected) for name in factories}
+
+
+@pytest.mark.parametrize("selected", [None, "static"])
+def test_registered_provider_is_not_built_unless_selected(tmp_path: Any, selected: Optional[str]) -> None:
+    config_provider = None
+    if selected:
+        config_provider = selecting_config_provider(tmp_path, f"      provider: {selected}\n")
+    consul = RecordingFactory()
+    config = registered_config(config_provider, {"consul": consul})
+    client = aerospike.client({**config, "hosts": [UNREACHABLE]})
+    client.close()
+    assert consul.providers == []
+
+
+# Client.close() closes a provider that a factory built, because the factory builds a new one when
+# connect() follows. close() of a provider that the config passes in runs when the client is destroyed.
+def test_registered_provider_is_closed_with_client_and_rebuilt_on_connect(tmp_path: Any) -> None:
+    consul = RecordingFactory()
+    config_provider = selecting_config_provider(tmp_path, CONSUL_FILE + "      service: aerospike\n")
+    client = aerospike.client(registered_config(config_provider, {"consul": consul}))
+    first = consul.providers[0]
+    client.close()
+    assert first.closed == 1
+
+    client.connect()
+    assert len(consul.providers) == 2
+    second = consul.providers[1]
+    assert second is not first
+    assert len(second.contexts) == 1
+    assert consul.options[1] == consul.options[0]
+    assert second.closed == 0
+
+    client.close()
+    del client
+    gc.collect()
+    assert [provider.closed for provider in consul.providers] == [1, 1]
+
+
+def test_factory_is_released_when_client_is_destroyed(tmp_path: Any) -> None:
+    consul = RecordingFactory()
+    references = sys.getrefcount(consul)
+    config_provider = selecting_config_provider(tmp_path, CONSUL_FILE)
+    client = aerospike.client(registered_config(config_provider, {"consul": consul}))
+    client.close()
+    del client
+    gc.collect()
+    assert sys.getrefcount(consul) == references
+
+
+def test_config_file_provider_replaces_provider_in_config(tmp_path: Any, warnings: list[str]) -> None:
+    code_provider = SeedProvider([UNREACHABLE])
+    consul = RecordingFactory()
+    config = registered_config(selecting_config_provider(tmp_path, CONSUL_FILE), {"consul": consul})
+    config["discovery"]["provider"] = code_provider
+    client = aerospike.client(config)
+    client.close()
+
+    assert code_provider.contexts == []
+    assert code_provider.closed == 1
+    assert len(consul.providers[0].contexts) == 1
+    assert any("replaced" in message for message in warnings), warnings
+
+
+# A file that selects a provider that cannot be built is rejected as a whole, so the client runs on
+# the config in code
+@pytest.mark.parametrize(
+    "factory, reason",
+    [
+        (raising_factory, "Seed provider factory: RuntimeError: consul is down"),
+        (
+            lambda options: 5,
+            "The seed provider factory must return an aerospike_helpers.discovery.SeedCandidateProvider instance, "
+            "but returned a int",
+        ),
+        (
+            lambda options: SeedProvider([UNREACHABLE], periodic_error=RuntimeError("unsure")),
+            "needs_periodic_refresh() raised: RuntimeError: unsure",
+        ),
+        (
+            lambda options: SeedProvider([UNREACHABLE], periodic=1),
+            "needs_periodic_refresh() must return a bool",
+        ),
+    ],
+    ids=["raises", "wrong-type", "periodic-raises", "periodic-not-bool"],
+)
+def test_config_file_with_failing_factory_is_rejected(
+    tmp_path: Any, warnings: list[str], factory: Any, reason: str
+) -> None:
+    config_provider = selecting_config_provider(tmp_path, CONSUL_FILE)
+    config = registered_config(config_provider, {"consul": factory})
+    client = aerospike.client({**config, "hosts": [UNREACHABLE]})
+    client.close()
+    expected = "Invalid static.client.discovery.provider: consul. factory failed: "
+    assert any(expected in message and reason in message for message in warnings), warnings
+
+
+def test_config_file_selecting_unregistered_provider_is_rejected(tmp_path: Any, warnings: list[str]) -> None:
+    consul = RecordingFactory()
+    config_provider = selecting_config_provider(tmp_path, "      provider: nope\n")
+    config = registered_config(config_provider, {"consul": consul})
+    client = aerospike.client({**config, "hosts": [UNREACHABLE]})
+    client.close()
+    assert consul.providers == []
+    assert any("Invalid static.client.discovery.provider: nope" in message for message in warnings), warnings
+
+
+def test_factory_failing_on_connect_raises(tmp_path: Any) -> None:
+    consul = RecordingFactory()
+
+    def factory(options: dict[str, Any]) -> SeedProvider:
+        if consul.providers:
+            raise RuntimeError("consul is down")
+        return consul(options)
+
+    config_provider = selecting_config_provider(tmp_path, CONSUL_FILE)
+    client = aerospike.client(registered_config(config_provider, {"consul": factory}))
+    client.close()
+    with pytest.raises(e.SeedDiscoveryFailed) as error:
+        client.connect()
+    assert "Seed provider factory: RuntimeError: consul is down" in error.value.msg
+
+
+def test_registered_provider_needs_thread_execution_mode(tmp_path: Any) -> None:
+    consul = RecordingFactory()
+    config_provider = selecting_config_provider(tmp_path, CONSUL_FILE + "      execution_mode: tend\n")
+    config = registered_config(config_provider, {"consul": consul})
+    assert client_raises(e.ParamError, config) == "Binding seed provider requires thread execution mode"
+    assert consul.providers == []
+
+
+def test_registered_providers_need_selection_when_there_are_no_hosts() -> None:
+    consul = RecordingFactory()
+    assert client_raises(e.ParamError, registered_config(None, {"consul": consul})) == "No hosts provided"
+    assert consul.providers == []
+
+
+@pytest.mark.parametrize(
+    "factories, message",
+    [
+        ([], "discovery.registered_providers must be a dict"),
+        ({1: RecordingFactory()}, "discovery.registered_providers names must be str"),
+        ({"consul": "consul"}, 'discovery.registered_providers["consul"] must be callable'),
+        ({"": RecordingFactory()}, "Invalid seed provider name"),
+        ({"static": RecordingFactory()}, "Invalid seed provider name 'static': built-in name"),
+        ({"dns": RecordingFactory()}, "Invalid seed provider name 'dns': built-in name"),
+        ({"aws-tags": RecordingFactory()}, "Invalid seed provider name 'aws-tags': built-in name"),
+    ],
+    ids=["not-dict", "name-not-str", "not-callable", "empty-name", "static", "dns", "aws-tags"],
+)
+def test_invalid_registered_providers(factories: Any, message: str) -> None:
+    config = registered_config(None, factories)
+    actual = client_raises(e.ParamError, {**config, "hosts": [UNREACHABLE], "validate_keys": True})
+    assert message in actual

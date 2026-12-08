@@ -527,7 +527,8 @@ Only the `hosts` key is required; the rest of the keys are optional.
             A list identifying a node (or multiple nodes) in the cluster. Each entry may be
             either a tuple or a string.
 
-            May be empty or omitted when a seed provider is set in **discovery**.
+            May be empty or omitted when a seed provider is set in **discovery**, or when the dynamic config file
+            selects one of the **registered_providers** of **discovery**.
 
             The tuple is in this format: ``(address, port, [tls-name])``
 
@@ -1081,6 +1082,13 @@ The **discovery** dict of the client config controls where the client gets its s
     **tend_interval** of the client config.
 
     Default: ``100``
+* **registered_providers** (:class:`dict` [:class:`str`, :class:`~collections.abc.Callable`])
+    The seed providers that the dynamic config file can select by name. Each key is a name, and each value is a
+    factory that is called with a :class:`dict` of options and returns a
+    :class:`~aerospike_helpers.discovery.SeedCandidateProvider`. The names ``"static"``, ``"dns"`` and
+    ``"aws-tags"`` are reserved. See :ref:`aerospike_discovery_registered_providers`.
+
+    Default: no registered provider
 * **dns** (:class:`dict`)
     Settings of the ``"dns"`` provider:
 
@@ -1290,6 +1298,82 @@ describes:
     that is an IP address and matches a ``dNSName`` entry or the CN as text. It logs a warning once per TLS name
     per process. This fallback will be removed in the next major release, so issue certificates with a matching
     ``dNSName`` or ``iPAddress`` entry.
+
+.. _aerospike_discovery_registered_providers:
+
+Registered Seed Providers
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The dynamic config file can select the seed provider by name, so an application can switch to another provider by
+changing the file. The application registers the providers that the file can choose from in
+**registered_providers** of the **discovery** dict, and the file selects one with
+``static.client.discovery.provider``. The file is the one of the **config_provider** client config, or the one
+that ``AEROSPIKE_CLIENT_CONFIG_URL`` names; see :class:`aerospike.ConfigProvider`.
+
+.. testcode:: registered_providers
+
+    import json
+    import urllib.request
+
+    import aerospike
+    from aerospike_helpers.discovery import SeedCandidateContext, SeedCandidateProvider, SeedHost
+
+    class ConsulSeeds(SeedCandidateProvider):
+        def __init__(self, options: dict) -> None:
+            self.service: str = options["service"]
+
+        def refresh_seed_candidates(self, context: SeedCandidateContext) -> list[SeedHost]:
+            # The health endpoint of the Consul agent on this host, for the instances that pass their checks
+            url = f"http://127.0.0.1:8500/v1/health/service/{self.service}?passing"
+            with urllib.request.urlopen(url, timeout=2) as response:
+                entries = json.load(response)
+            seeds: list[SeedHost] = []
+            for entry in entries:
+                # A service without an address of its own uses the address of its node
+                address = entry["Service"]["Address"] or entry["Node"]["Address"]
+                seeds.append((address, entry["Service"]["Port"]))
+            return seeds
+
+        def needs_periodic_refresh(self) -> bool:
+            return True
+
+    config = {
+        "config_provider": aerospike.ConfigProvider("/etc/aerospike/client.yml"),
+        "discovery": {"registered_providers": {"consul": ConsulSeeds}},
+    }
+
+Pass **config** to :func:`aerospike.client`, with the file below at the path of the **config_provider**:
+
+.. code-block:: yaml
+
+    version: 1.2.0
+    static:
+      client:
+        discovery:
+          provider: consul
+          merge_policy: discovery_only
+          service: aerospike
+
+* The factory receives every other key of the ``discovery`` block of the file as an option, **merge_policy** and
+  the other **discovery** keys included. The values are typed as YAML types them: :py:obj:`None`, :class:`bool`,
+  :class:`int`, :class:`float`, :class:`str`, :class:`list`, and :class:`dict` for a map.
+* The factory is called when the client is created, and again when :meth:`Client.connect` follows
+  :meth:`Client.close`, with the same options. Each call must return a new provider. :meth:`Client.close` closes
+  the provider that the factory built, unlike a provider that **provider** sets, which is closed when the client
+  object is destroyed. If the factory fails when :meth:`Client.connect` calls it, connecting raises
+  :exc:`~aerospike.exception.SeedDiscoveryFailed`.
+* The provider follows the rules of a :class:`~aerospike_helpers.discovery.SeedCandidateProvider` that
+  **provider** sets, including that **execution_mode** must be ``"thread"``. If the file sets it to ``"tend"``,
+  connecting raises :exc:`~aerospike.exception.ParamError`.
+* A provider that the file selects replaces the **provider** of the client config, and the client logs a warning.
+  If the file selects none, the client config applies.
+* The file is read when the client is created, so a change to the selected name or its options applies to a
+  client that is created afterwards.
+* **hosts** can be empty if the file selects a provider. If it does not, connecting raises
+  :exc:`~aerospike.exception.ParamError`.
+* When the client is created, a file that selects a name that is not registered, or whose factory raises an
+  exception or does not return a :class:`~aerospike_helpers.discovery.SeedCandidateProvider`, is rejected as a
+  whole: the client logs the error, and uses the client config without the file.
 
 Constants
 =========

@@ -32,11 +32,12 @@ as_status as_addr_map_new_from_pyobject(as_error *err, PyObject *py_map,
 void as_addr_map_destroy(as_addr_map *entries, uint32_t size);
 
 // Set config->discovery from the client config's "discovery" dict and
-// register its seed provider.
-as_status as_discovery_config_init_from_pyobject(as_error *err,
-                                                 as_config *config,
-                                                 PyObject *py_discovery,
-                                                 bool validate_keys);
+// register its seed provider and the seed provider factories that the config
+// file can select by name. *has_registered_providers is set to whether the dict
+// registers any factory.
+as_status as_discovery_config_init_from_pyobject(
+    as_error *err, as_config *config, PyObject *py_discovery,
+    bool validate_keys, bool *has_registered_providers);
 
 // Set config->translation from the client config's "translation" dict and
 // register its address translator. Must run after ip_map is set.
