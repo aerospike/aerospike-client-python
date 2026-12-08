@@ -669,10 +669,10 @@ static void destroy_python_seed_provider_instance(void *udata)
 // Builds an instance of the seed provider. The C client calls it when the
 // provider is registered, and again in aerospike_connect() after a sync
 // Client.close(), which runs without the GIL.
-static as_status build_python_seed_provider(as_error *err,
-                                            const as_map *options,
-                                            as_seed_provider *provider,
-                                            void *udata)
+static as_status as_seed_provider_build_python(as_error *err,
+                                               const as_map *options,
+                                               as_seed_provider *provider,
+                                               void *udata)
 {
     (void)options;
 
@@ -769,7 +769,7 @@ static as_status register_python_seed_provider(as_error *err, as_config *config,
     seed_provider->periodic = periodic;
     seed_provider->references = 1;
     as_status status = as_config_set_binding_seed_provider(
-        config, build_python_seed_provider, release_python_seed_provider,
+        config, as_seed_provider_build_python, release_python_seed_provider,
         seed_provider, err);
     if (status != AEROSPIKE_OK) {
         Py_DECREF(py_provider);
