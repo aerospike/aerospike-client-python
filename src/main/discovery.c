@@ -664,7 +664,7 @@ call_python_seed_provider(as_error *err, PyObject *py_provider,
 // The Python seed provider of one client, shared by the registration and its
 // instances. It is the udata of the registration
 // (as_config_set_binding_seed_provider()), which the C client passes to
-// as_seed_provider_build_python() and release_python_seed_provider(). The
+// as_seed_provider_build_python() and release_python_seed_provider_udata(). The
 // registration holds a reference, and so does each instance the C client
 // builds from it: Client.close() destroys the current instance and
 // Client.connect() builds a new one. The provider's close() method runs when
@@ -684,7 +684,7 @@ typedef struct {
 // differ from the registration's. So each instance has its own udata, which
 // only points to the shared provider and counts as one reference to it.
 typedef struct {
-    PySeedProviderUdata *seed_provider;
+    PySeedProviderUdata *seed_provider_udata;
 } PySeedProviderInstance;
 
 // Runs on the C client's discovery thread, which holds no Python thread state
@@ -702,7 +702,7 @@ refresh_python_seed_provider(as_error *err,
     PySeedProviderInstance *instance = (PySeedProviderInstance *)udata;
     PyGILState_STATE gil_state = PyGILState_Ensure();
     as_status status = call_python_seed_provider(
-        err, instance->seed_provider->py_callback, context, candidates);
+        err, instance->seed_provider_udata->py_callback, context, candidates);
     PyGILState_Release(gil_state);
     return status;
 }
@@ -712,11 +712,11 @@ refresh_python_seed_provider(as_error *err,
 static bool is_python_seed_provider_periodic(void *udata)
 {
     PySeedProviderInstance *instance = (PySeedProviderInstance *)udata;
-    return instance->seed_provider->periodic;
+    return instance->seed_provider_udata->periodic;
 }
 
-static void
-close_and_destroy_python_seed_provider(PySeedProviderUdata *seed_provider)
+static void close_and_destroy_python_seed_provider_udata(
+    PySeedProviderUdata *seed_provider_udata)
 {
     // The client may release the provider while an exception is pending
 #if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 12
@@ -729,15 +729,15 @@ close_and_destroy_python_seed_provider(PySeedProviderUdata *seed_provider)
 #endif
 
     PyObject *py_result =
-        PyObject_CallMethod(seed_provider->py_callback, "close", NULL);
+        PyObject_CallMethod(seed_provider_udata->py_callback, "close", NULL);
     if (py_result) {
         Py_DECREF(py_result);
     }
     else {
-        PyErr_WriteUnraisable(seed_provider->py_callback);
+        PyErr_WriteUnraisable(seed_provider_udata->py_callback);
     }
-    Py_DECREF(seed_provider->py_callback);
-    free(seed_provider);
+    Py_DECREF(seed_provider_udata->py_callback);
+    free(seed_provider_udata);
 
 #if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 12
     PyErr_SetRaisedException(py_pending);
@@ -747,12 +747,12 @@ close_and_destroy_python_seed_provider(PySeedProviderUdata *seed_provider)
 }
 
 // The GIL must be held
-static void
-release_python_seed_provider_reference(PySeedProviderUdata *seed_provider)
+static void release_python_seed_provider_udata_reference(
+    PySeedProviderUdata *seed_provider_udata)
 {
-    seed_provider->references--;
-    if (seed_provider->references == 0) {
-        close_and_destroy_python_seed_provider(seed_provider);
+    seed_provider_udata->references--;
+    if (seed_provider_udata->references == 0) {
+        close_and_destroy_python_seed_provider_udata(seed_provider_udata);
     }
 }
 
@@ -761,9 +761,9 @@ release_python_seed_provider_reference(PySeedProviderUdata *seed_provider)
 // aerospike_close(), aerospike_destroy() and as_config_destroy(). It is the
 // discovery thread, which holds no Python thread state, when a refresh outlived
 // the destroy.
-static void release_python_seed_provider(void *udata)
+static void release_python_seed_provider_udata(void *udata)
 {
-    PySeedProviderUdata *seed_provider = (PySeedProviderUdata *)udata;
+    PySeedProviderUdata *seed_provider_udata = (PySeedProviderUdata *)udata;
     // PyGILState_Ensure() never returns once Python is finalizing, so the seed
     // provider's close() method does not run then
     if (Py_IsFinalizing()) {
@@ -771,7 +771,7 @@ static void release_python_seed_provider(void *udata)
     }
 
     PyGILState_STATE gil_state = PyGILState_Ensure();
-    release_python_seed_provider_reference(seed_provider);
+    release_python_seed_provider_udata_reference(seed_provider_udata);
     PyGILState_Release(gil_state);
 }
 
@@ -780,9 +780,9 @@ static void release_python_seed_provider(void *udata)
 static void destroy_python_seed_provider_instance(void *udata)
 {
     PySeedProviderInstance *instance = (PySeedProviderInstance *)udata;
-    PySeedProviderUdata *seed_provider = instance->seed_provider;
+    PySeedProviderUdata *seed_provider_udata = instance->seed_provider_udata;
     free(instance);
-    release_python_seed_provider(seed_provider);
+    release_python_seed_provider_udata(seed_provider_udata);
 }
 
 // Builds an instance of the seed provider. The C client calls it when the
@@ -807,12 +807,12 @@ static as_status as_seed_provider_build_python(as_error *err,
                                "Unable to allocate the seed provider");
     }
 
-    PySeedProviderUdata *seed_provider = (PySeedProviderUdata *)udata;
-    instance->seed_provider = seed_provider;
+    PySeedProviderUdata *seed_provider_udata = (PySeedProviderUdata *)udata;
+    instance->seed_provider_udata = seed_provider_udata;
     PyGILState_STATE gil_state = PyGILState_Ensure();
-    seed_provider->references++;
+    seed_provider_udata->references++;
     // Reading the type of an object needs the GIL
-    const char *name = Py_TYPE(seed_provider->py_callback)->tp_name;
+    const char *name = Py_TYPE(seed_provider_udata->py_callback)->tp_name;
     PyGILState_Release(gil_state);
 
     provider->size = sizeof(as_seed_provider);
@@ -875,8 +875,9 @@ static as_status as_config_set_python_seed_provider_from_pyobject(
             "discovery.provider.needs_periodic_refresh() must return a bool");
     }
 
-    PySeedProviderUdata *seed_provider = malloc(sizeof(*seed_provider));
-    if (!seed_provider) {
+    PySeedProviderUdata *seed_provider_udata =
+        malloc(sizeof(*seed_provider_udata));
+    if (!seed_provider_udata) {
         return as_error_update(err, AEROSPIKE_ERR_CLIENT,
                                "Unable to allocate the seed provider");
     }
@@ -884,15 +885,15 @@ static as_status as_config_set_python_seed_provider_from_pyobject(
     // The registration holds the first reference. When registering fails, the
     // provider is freed here without calling its close() method.
     Py_INCREF(py_provider);
-    seed_provider->py_callback = py_provider;
-    seed_provider->periodic = periodic;
-    seed_provider->references = 1;
+    seed_provider_udata->py_callback = py_provider;
+    seed_provider_udata->periodic = periodic;
+    seed_provider_udata->references = 1;
     as_status status = as_config_set_binding_seed_provider(
-        config, as_seed_provider_build_python, release_python_seed_provider,
-        seed_provider, err);
+        config, as_seed_provider_build_python,
+        release_python_seed_provider_udata, seed_provider_udata, err);
     if (status != AEROSPIKE_OK) {
         Py_DECREF(py_provider);
-        free(seed_provider);
+        free(seed_provider_udata);
     }
     return status;
 }
