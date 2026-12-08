@@ -784,31 +784,37 @@ static void destroy_python_seed_provider_instance(void *udata)
     release_python_seed_provider_shared_udata(shared_udata);
 }
 
-// Fills provider with an instance of shared_udata. The instance owns one of the
-// references to shared_udata, which the caller must count once this returns.
-// The GIL must be held, because this reads the type of the provider.
-static as_status
-as_seed_provider_init_python_instance(as_error *err, as_seed_provider *provider,
-                                      PySeedProviderSharedUdata *shared_udata)
+// Creates the udata of an instance of shared_udata. The instance owns one of
+// the references to shared_udata, which the caller must count once this
+// returns.
+static as_status new_python_seed_provider_instance_udata(
+    as_error *err, PySeedProviderSharedUdata *shared_udata,
+    PySeedProviderInstanceUdata **instance_udata)
 {
-    PySeedProviderInstanceUdata *instance_udata =
-        malloc(sizeof(*instance_udata));
-    if (!instance_udata) {
+    *instance_udata = malloc(sizeof(**instance_udata));
+    if (!*instance_udata) {
         return as_error_update(err, AEROSPIKE_ERR_CLIENT,
                                "Unable to allocate the seed provider");
     }
 
-    instance_udata->shared_udata = shared_udata;
+    (*instance_udata)->shared_udata = shared_udata;
+    return AEROSPIKE_OK;
+}
 
+// Fills provider with an instance that has instance_udata. The GIL must be
+// held, because this reads the type of the provider.
+static void as_seed_provider_init_python_instance(
+    as_seed_provider *provider, PySeedProviderInstanceUdata *instance_udata)
+{
     provider->size = sizeof(as_seed_provider);
     provider->api_version = AS_DISCOVERY_API_VERSION;
-    provider->name = Py_TYPE(shared_udata->py_callback)->tp_name;
+    provider->name =
+        Py_TYPE(instance_udata->shared_udata->py_callback)->tp_name;
     provider->refresh = refresh_python_seed_provider;
     provider->needs_periodic_refresh = is_python_seed_provider_periodic;
     provider->supports_deadline = NULL;
     provider->destroy = destroy_python_seed_provider_instance;
     provider->udata = instance_udata;
-    return AEROSPIKE_OK;
 }
 
 // Builds an instance of the seed provider. The C client calls it when the
@@ -830,9 +836,11 @@ static as_status as_seed_provider_build_python(as_error *err,
     PySeedProviderSharedUdata *shared_udata =
         (PySeedProviderSharedUdata *)udata;
     PyGILState_STATE gil_state = PyGILState_Ensure();
-    as_status status =
-        as_seed_provider_init_python_instance(err, provider, shared_udata);
+    PySeedProviderInstanceUdata *instance_udata = NULL;
+    as_status status = new_python_seed_provider_instance_udata(
+        err, shared_udata, &instance_udata);
     if (status == AEROSPIKE_OK) {
+        as_seed_provider_init_python_instance(provider, instance_udata);
         shared_udata->references++;
     }
     PyGILState_Release(gil_state);
@@ -1027,11 +1035,16 @@ as_seed_provider_build_python_from_factory(as_error *err, const as_map *options,
         goto DECREF_PROVIDER;
     }
 
-    // The instance owns the only reference
-    status = as_seed_provider_init_python_instance(err, provider, shared_udata);
+    PySeedProviderInstanceUdata *instance_udata = NULL;
+    status = new_python_seed_provider_instance_udata(err, shared_udata,
+                                                     &instance_udata);
     if (status != AEROSPIKE_OK) {
         free_python_seed_provider_shared_udata(shared_udata);
+        goto DECREF_PROVIDER;
     }
+
+    // The instance owns the only reference
+    as_seed_provider_init_python_instance(provider, instance_udata);
 
 DECREF_PROVIDER:
     Py_DECREF(py_provider);
