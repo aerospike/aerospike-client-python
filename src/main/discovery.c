@@ -824,8 +824,9 @@ static as_status as_seed_provider_build_python(as_error *err,
     return AEROSPIKE_OK;
 }
 
-static as_status register_python_seed_provider(as_error *err, as_config *config,
-                                               PyObject *py_provider)
+static as_status as_config_register_python_seed_provider(as_error *err,
+                                                         as_config *config,
+                                                         PyObject *py_provider)
 {
     PyObject *py_module = PyImport_ImportModule(HELPERS_DISCOVERY_MODULE);
     if (!py_module) {
@@ -899,9 +900,10 @@ static as_status register_python_seed_provider(as_error *err, as_config *config,
  * DNS seed provider
  ******************************************************************************/
 
-static as_status register_dns_seed_provider(as_error *err, as_config *config,
-                                            PyObject *py_dns,
-                                            bool validate_keys)
+static as_status as_config_register_dns_seed_provider(as_error *err,
+                                                      as_config *config,
+                                                      PyObject *py_dns,
+                                                      bool validate_keys)
 {
     as_dns_seed_provider_config dns;
     as_dns_seed_provider_config_init(&dns);
@@ -1066,9 +1068,9 @@ CLEANUP:
  * Public functions
  ******************************************************************************/
 
-static as_status register_seed_provider(as_error *err, as_config *config,
-                                        PyObject *py_provider, PyObject *py_dns,
-                                        PyObject *py_aws, bool validate_keys)
+static as_status as_config_register_discovery_seed_provider(
+    as_error *err, as_config *config, PyObject *py_provider, PyObject *py_dns,
+    PyObject *py_aws, bool validate_keys)
 {
     bool is_python_provider = py_provider && !PyUnicode_Check(py_provider);
     int provider = SEED_PROVIDER_STATIC;
@@ -1090,10 +1092,12 @@ static as_status register_seed_provider(as_error *err, as_config *config,
             "discovery.aws needs discovery.provider \"aws-tags\"");
     }
     if (is_python_provider) {
-        return register_python_seed_provider(err, config, py_provider);
+        return as_config_register_python_seed_provider(err, config,
+                                                       py_provider);
     }
     if (provider == SEED_PROVIDER_DNS) {
-        return register_dns_seed_provider(err, config, py_dns, validate_keys);
+        return as_config_register_dns_seed_provider(err, config, py_dns,
+                                                    validate_keys);
     }
     if (provider == SEED_PROVIDER_AWS) {
         return register_aws_seed_provider(err, config, py_aws, validate_keys);
@@ -1171,18 +1175,18 @@ as_status as_discovery_config_init_from_pyobject(as_error *err,
         return err->code;
     }
 
-    as_status status = register_seed_provider(err, config, py_provider, py_dns,
-                                              py_aws, validate_keys);
+    as_status status = as_config_register_discovery_seed_provider(
+        err, config, py_provider, py_dns, py_aws, validate_keys);
     Py_XDECREF(py_provider);
     Py_XDECREF(py_dns);
     Py_XDECREF(py_aws);
     return status;
 }
 
-static as_status register_translator(as_error *err, as_config *config,
-                                     as_translator_kind translator,
-                                     PyObject *py_static_map,
-                                     PyObject *py_port_map)
+static as_status as_config_register_translator(as_error *err, as_config *config,
+                                               as_translator_kind translator,
+                                               PyObject *py_static_map,
+                                               PyObject *py_port_map)
 {
     if (py_static_map && translator != AS_TRANSLATOR_STATIC_MAP) {
         return as_error_update(
@@ -1271,9 +1275,9 @@ as_status as_translation_config_init_from_pyobject(as_error *err,
         return err->code;
     }
 
-    as_status status =
-        register_translator(err, config, (as_translator_kind)translator,
-                            py_static_map, py_port_map);
+    as_status status = as_config_register_translator(
+        err, config, (as_translator_kind)translator, py_static_map,
+        py_port_map);
     Py_XDECREF(py_static_map);
     Py_XDECREF(py_port_map);
     return status;
