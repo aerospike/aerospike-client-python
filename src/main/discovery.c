@@ -749,16 +749,6 @@ static void close_and_destroy_python_seed_provider_shared_udata(
 #endif
 }
 
-// The GIL must be held
-static void release_python_seed_provider_shared_udata_reference(
-    PySeedProviderSharedUdata *shared_udata)
-{
-    shared_udata->references--;
-    if (shared_udata->references == 0) {
-        close_and_destroy_python_seed_provider_shared_udata(shared_udata);
-    }
-}
-
 // Runs on the thread that ends the registration or an instance. As as_config.h
 // requires of Python, that thread has released the GIL in aerospike_connect(),
 // aerospike_close(), aerospike_destroy() and as_config_destroy(). It is the
@@ -775,7 +765,10 @@ static void release_python_seed_provider_shared_udata(void *udata)
     }
 
     PyGILState_STATE gil_state = PyGILState_Ensure();
-    release_python_seed_provider_shared_udata_reference(shared_udata);
+    shared_udata->references--;
+    if (shared_udata->references == 0) {
+        close_and_destroy_python_seed_provider_shared_udata(shared_udata);
+    }
     PyGILState_Release(gil_state);
 }
 
