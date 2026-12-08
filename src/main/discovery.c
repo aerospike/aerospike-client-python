@@ -787,8 +787,8 @@ static void destroy_python_seed_provider_instance(void *udata)
 // the references to seed_provider, which the caller must count once this
 // returns. The GIL must be held, because this reads the type of the provider.
 static as_status
-init_python_seed_provider_instance(as_error *err, as_seed_provider *provider,
-                                   PySeedProvider *seed_provider)
+as_seed_provider_init_python_instance(as_error *err, as_seed_provider *provider,
+                                      PySeedProvider *seed_provider)
 {
     PySeedProviderInstance *instance = malloc(sizeof(*instance));
     if (!instance) {
@@ -828,7 +828,7 @@ static as_status as_seed_provider_build_python(as_error *err,
     PySeedProvider *seed_provider = (PySeedProvider *)udata;
     PyGILState_STATE gil_state = PyGILState_Ensure();
     as_status status =
-        init_python_seed_provider_instance(err, provider, seed_provider);
+        as_seed_provider_init_python_instance(err, provider, seed_provider);
     if (status == AEROSPIKE_OK) {
         seed_provider->references++;
     }
@@ -968,8 +968,9 @@ static void release_python_seed_provider_factory(void *udata)
 // instance has a provider of its own, which the instance closes when the C
 // client destroys it.
 static as_status
-build_python_seed_provider_from_factory(as_error *err, const as_map *options,
-                                        as_seed_provider *provider, void *udata)
+as_seed_provider_build_python_from_factory(as_error *err, const as_map *options,
+                                           as_seed_provider *provider,
+                                           void *udata)
 {
     // PyGILState_Ensure() never returns once Python is finalizing
     if (Py_IsFinalizing()) {
@@ -1020,7 +1021,8 @@ build_python_seed_provider_from_factory(as_error *err, const as_map *options,
     }
 
     // The instance owns the only reference
-    status = init_python_seed_provider_instance(err, provider, seed_provider);
+    status =
+        as_seed_provider_init_python_instance(err, provider, seed_provider);
     if (status != AEROSPIKE_OK) {
         free_python_seed_provider(seed_provider);
     }
@@ -1070,7 +1072,7 @@ static as_status register_python_seed_provider_factories(as_error *err,
         // The registration owns the reference, unless registering fails
         Py_INCREF(py_factory);
         if (as_config_register_binding_seed_provider(
-                config, name, build_python_seed_provider_from_factory,
+                config, name, as_seed_provider_build_python_from_factory,
                 release_python_seed_provider_factory, py_factory,
                 err) != AEROSPIKE_OK) {
             Py_DECREF(py_factory);
