@@ -568,7 +568,7 @@ typedef struct {
 // only points to the shared provider and counts as one reference to it.
 typedef struct {
     PySeedProviderUdata *seed_provider_udata;
-} PySeedProviderInstance;
+} PySeedProviderInstanceUdata;
 
 // Runs on the C client's discovery thread, which holds no Python thread state
 static as_status
@@ -582,10 +582,12 @@ refresh_python_seed_provider(as_error *err,
                                "Python is finalizing");
     }
 
-    PySeedProviderInstance *instance = (PySeedProviderInstance *)udata;
+    PySeedProviderInstanceUdata *instance_udata =
+        (PySeedProviderInstanceUdata *)udata;
     PyGILState_STATE gil_state = PyGILState_Ensure();
     as_status status = call_python_seed_provider(
-        err, instance->seed_provider_udata->py_callback, context, candidates);
+        err, instance_udata->seed_provider_udata->py_callback, context,
+        candidates);
     PyGILState_Release(gil_state);
     return status;
 }
@@ -594,8 +596,9 @@ refresh_python_seed_provider(as_error *err,
 // GIL, so it must not enter Python
 static bool is_python_seed_provider_periodic(void *udata)
 {
-    PySeedProviderInstance *instance = (PySeedProviderInstance *)udata;
-    return instance->seed_provider_udata->periodic;
+    PySeedProviderInstanceUdata *instance_udata =
+        (PySeedProviderInstanceUdata *)udata;
+    return instance_udata->seed_provider_udata->periodic;
 }
 
 static void close_and_destroy_python_seed_provider_udata(
@@ -662,9 +665,11 @@ static void release_python_seed_provider_udata(void *udata)
 // destroy above
 static void destroy_python_seed_provider_instance(void *udata)
 {
-    PySeedProviderInstance *instance = (PySeedProviderInstance *)udata;
-    PySeedProviderUdata *seed_provider_udata = instance->seed_provider_udata;
-    free(instance);
+    PySeedProviderInstanceUdata *instance_udata =
+        (PySeedProviderInstanceUdata *)udata;
+    PySeedProviderUdata *seed_provider_udata =
+        instance_udata->seed_provider_udata;
+    free(instance_udata);
     release_python_seed_provider_udata(seed_provider_udata);
 }
 
@@ -684,14 +689,15 @@ static as_status as_seed_provider_build_python(as_error *err,
                                "Python is finalizing");
     }
 
-    PySeedProviderInstance *instance = malloc(sizeof(*instance));
-    if (!instance) {
+    PySeedProviderInstanceUdata *instance_udata =
+        malloc(sizeof(*instance_udata));
+    if (!instance_udata) {
         return as_error_update(err, AEROSPIKE_ERR_CLIENT,
                                "Unable to allocate the seed provider");
     }
 
     PySeedProviderUdata *seed_provider_udata = (PySeedProviderUdata *)udata;
-    instance->seed_provider_udata = seed_provider_udata;
+    instance_udata->seed_provider_udata = seed_provider_udata;
     PyGILState_STATE gil_state = PyGILState_Ensure();
     seed_provider_udata->references++;
     // Reading the type of an object needs the GIL
@@ -705,7 +711,7 @@ static as_status as_seed_provider_build_python(as_error *err,
     provider->needs_periodic_refresh = is_python_seed_provider_periodic;
     provider->supports_deadline = NULL;
     provider->destroy = destroy_python_seed_provider_instance;
-    provider->udata = instance;
+    provider->udata = instance_udata;
     return AEROSPIKE_OK;
 }
 
