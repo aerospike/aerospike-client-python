@@ -984,9 +984,10 @@ struct aws_str_option {
     char *value;
 };
 
-static as_status register_aws_seed_provider(as_error *err, as_config *config,
-                                            PyObject *py_aws,
-                                            bool validate_keys)
+static as_status as_config_register_aws_seed_provider(as_error *err,
+                                                      as_config *config,
+                                                      PyObject *py_aws,
+                                                      bool validate_keys)
 {
     as_aws_seed_provider_config aws;
     as_aws_seed_provider_config_init(&aws);
@@ -1100,7 +1101,8 @@ static as_status as_config_register_discovery_seed_provider(
                                                     validate_keys);
     }
     if (provider == SEED_PROVIDER_AWS) {
-        return register_aws_seed_provider(err, config, py_aws, validate_keys);
+        return as_config_register_aws_seed_provider(err, config, py_aws,
+                                                    validate_keys);
     }
     return AEROSPIKE_OK;
 }
