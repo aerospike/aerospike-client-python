@@ -22,7 +22,9 @@ Annotated repository map
     |   |__ examples/         doc-embedded snippets
     |__ aerospike-stubs/      type stubs (.pyi)
     |__ aerospike_helpers/    Python-level API surface, NOT in src/
+    |   |__ __init__.py       HyperLogLog and Vector data types
     |   |__ batch/            batch record types
+    |   |__ discovery/        base class for a custom seed provider
     |   |__ expressions/      filter and operation expressions
     |   |__ operations/       list, map, bit, HLL, string, expression operations
     |   |__ metrics/          extended client-side metrics
@@ -33,6 +35,7 @@ Annotated repository map
     |   |__ run_all_examples.py     used to validate all the canonical code examples
     |__ test/                 see test/README.md
     |   |__ new_tests/        primary suite
+    |   |__ discovery/        seed provider and address translation tests
     |   |__ standalone/       manual tests; see test/standalone/README.md
     |   |__ misc/             unmaintained tests
     |__ src/                  C extension for the aerospike module
@@ -65,8 +68,8 @@ C extension, so it can drift. Use the stubs as the cross-check.
 1. ``doc/`` for signatures and parameter semantics — it is the API reference.
    How to build it locally: ``doc/README.md``.
 2. ``aerospike-stubs/*.pyi`` as the cross-check against the C extension.
-3. ``test/new_tests/`` for actual behavior, including edge cases.
-   How to run the suite: ``test/README.md``.
+3. ``test/new_tests/`` for actual behavior, including edge cases; ``test/discovery/`` for seed providers and
+   address translation. How to run the suite: ``test/README.md``.
 4. ``examples/client/`` for single-call usage.
 5. https://aerospike.com/docs for server-side semantics and version gates.
 
@@ -102,6 +105,9 @@ From the repository root::
 Aerospike Enterprise::
 
     python3 -m examples.run_all_examples EE
+
+Seed provider and address translation changes are tested separately in ``test/discovery/``, which has its own
+``requirements.txt``. ``.github/workflows/discovery-tests.yml`` shows how each of its layers is run.
 
 Optional, language-specific: many snippets in ``doc/`` are executable.
 From ``doc/``::

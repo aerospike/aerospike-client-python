@@ -11,7 +11,7 @@ Aerospike Python Client
 AI coding agent entry point
 ---------------------------
 
-PyPI package ``aerospike``, version in the root ``VERSION`` file. Python 3.10-3.14.
+PyPI package ``aerospike``, version in the root ``VERSION`` file. Supported Pythons and OSes: `Compatibility`_.
 Requires Aerospike server 4.9+. Ops in ``aerospike_helpers`` are functions, not client methods.
 
 What to read, by task (task → read first → authoritative for):
@@ -30,7 +30,7 @@ Repository map::
 
     doc/                  API reference; see doc/README.md, doc/for-ai-agents.rst
     aerospike-stubs/      type stubs (.pyi)
-    aerospike_helpers/    data structures to be passed to client API methods: batch, expressions, operations, metrics, cdt_ctx
+    aerospike_helpers/    data structures to be passed to client API methods: batch, expressions, operations, metrics, cdt_ctx, discovery
     examples/             client/ (incl. admin/), string_ops/, run_all_examples.py
     test/new_tests/       actual behavior; see test/README.md
     src/                  CPython extension that wraps around the C client; aerospike-client-c/ is not the Python API
