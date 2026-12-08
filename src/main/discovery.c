@@ -1036,7 +1036,8 @@ CLEANUP:
 
 // Register the factories of the "registered_providers" dict under their names,
 // so that the config file can select them
-static as_status as_config_register_python_seed_provider_factories(
+static as_status
+as_config_register_python_seed_provider_factories_from_pyobject(
     as_error *err, as_config *config, PyObject *py_factories)
 {
     if (check_dict(err, py_factories, "discovery.registered_providers") !=
@@ -1349,8 +1350,9 @@ as_status as_discovery_config_init_from_pyobject(as_error *err,
         return err->code;
     }
     if (retval == 1) {
-        as_status status = as_config_register_python_seed_provider_factories(
-            err, config, py_registered_providers);
+        as_status status =
+            as_config_register_python_seed_provider_factories_from_pyobject(
+                err, config, py_registered_providers);
         if (status == AEROSPIKE_OK) {
             *has_registered_providers =
                 PyDict_GET_SIZE(py_registered_providers) > 0;
