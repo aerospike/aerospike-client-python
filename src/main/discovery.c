@@ -661,15 +661,17 @@ call_python_seed_provider(as_error *err, PyObject *py_provider,
     return status;
 }
 
-// The Python seed provider of one client, shared by the registration and its
-// instances. It is the udata of the registration
+// The Python seed provider of one client, shared by its instances. A provider
+// registered as an instance is also the udata of the registration
 // (as_config_set_binding_seed_provider()), which the C client passes to
 // as_seed_provider_build_python() and release_python_seed_provider(). The
 // registration holds a reference, and so does each instance the C client
 // builds from it: Client.close() destroys the current instance and
-// Client.connect() builds a new one. The provider's close() method runs when
-// the last reference is released, which is when the client is destroyed, or
-// later if a refresh is still running then.
+// Client.connect() builds a new one. A factory registered by name builds a
+// provider of its own for each instance, see
+// as_seed_provider_build_python_from_factory(). The provider's close() method
+// runs when the last reference is released, which is when the client is
+// destroyed, or later if a refresh is still running then.
 // references is only accessed with the GIL held. py_callback and periodic never
 // change after registration, so the C client's threads read them without it.
 typedef struct {
