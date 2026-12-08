@@ -969,7 +969,7 @@ static as_status as_config_set_python_seed_provider_from_pyobject(
 // See release_python_seed_provider_shared_udata(), which also explains why this
 // returns while Python is finalizing, without releasing the reference to the
 // factory
-static void release_python_seed_provider_factory(void *udata)
+static void decref_python_seed_provider_factory(void *udata)
 {
     PyObject *py_factory = (PyObject *)udata;
     if (Py_IsFinalizing()) {
@@ -1098,7 +1098,7 @@ as_config_register_python_seed_provider_factories_from_pyobject(
         Py_INCREF(py_factory);
         if (as_config_register_binding_seed_provider(
                 config, name, as_seed_provider_build_python_from_factory,
-                release_python_seed_provider_factory, py_factory,
+                decref_python_seed_provider_factory, py_factory,
                 err) != AEROSPIKE_OK) {
             Py_DECREF(py_factory);
             return err->code;
