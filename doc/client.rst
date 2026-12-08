@@ -121,7 +121,7 @@ Connection
 
         .. note::
             Python client 5.0.0 and up will fail to connect to Aerospike server 4.8.x or older.
-            If you see the error "-10, ‘Failed to connect’", please make sure you are using server 4.9 or later.
+            If you see the error "-10, ‘Failed to connect to ...’", please make sure you are using server 4.9 or later.
 
         .. seealso:: `Configure access control <https://aerospike.com/docs/database/manage/security/rbac/>`_.
 
@@ -2165,6 +2165,9 @@ Base Policies
             NOTE: this policy does not work for config level policies.
 
             Transaction command identifier.
+
+            A query or scan doesn't run inside a transaction, so its policy ignores this field:
+            it reads the committed records, not a transaction's uncommitted writes.
 
             Default: :py:obj:`None`
 

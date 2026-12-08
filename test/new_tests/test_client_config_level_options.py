@@ -122,7 +122,6 @@ def test_neg_setting_rack_ids(rack_ids):
 @pytest.mark.parametrize(
     "setting",
     [
-        "use_services_alternate",
         "force_single_node",
         "fail_if_not_connected"
      ]
@@ -132,6 +131,26 @@ def test_bool_settings(setting):
     config[setting] = True
     client = aerospike.client(config)
     assert client is not None
+
+
+def test_use_services_alternate() -> None:
+    """
+    A node without an alternate-access-address is rejected
+    """
+    config = copy.deepcopy(gconfig)
+    client = aerospike.client(config)
+    command = "service-tls-alt" if TestBaseClass.using_tls else "service-clear-alt"
+    response = client.info_random_node(command)
+    client.close()
+    alternate = response.partition("\t")[2].strip()
+
+    config["use_services_alternate"] = True
+    if alternate:
+        assert aerospike.client(config) is not None
+        return
+    message = r"has no alternate-access-address and use_services_alternate \(useServicesAlternate\) is true"
+    with pytest.raises(e.AlternateAddressMissing, match=message):
+        aerospike.client(config)
 
 
 def test_setting_rack_aware_non_bool():
@@ -163,6 +182,43 @@ def test_setting_wrong_type_services_alternate():
     """
     config = copy.deepcopy(gconfig)
     config["use_services_alternate"] = "True"
+    with pytest.raises(e.ParamError):
+        aerospike.client(config)
+
+
+@pytest.mark.parametrize("ip_map", [{}, {"192.0.2.1": "192.0.2.2"}])
+def test_setting_ip_map(ip_map):
+    config = copy.deepcopy(gconfig)
+    config["ip_map"] = ip_map
+    client = aerospike.client(config)
+    assert client.is_connected()
+    client.close()
+
+
+def test_ip_map_translates_seed_host():
+    config = copy.deepcopy(gconfig)
+    seed = config["hosts"][0]
+    unresolvable_seed = "ip-map-seed.invalid"
+    config["hosts"] = [(unresolvable_seed, *seed[1:])]
+    config["ip_map"] = {unresolvable_seed: seed[0]}
+    client = aerospike.client(config)
+    assert client.is_connected()
+    client.close()
+
+
+@pytest.mark.parametrize(
+    "ip_map",
+    [
+        [("192.0.2.1", "192.0.2.2")],  # Not a dict
+        {1: "192.0.2.2"},  # Non-str key
+        {"192.0.2.1": 2},  # Non-str value
+        {"\udc00": "192.0.2.2"},  # Key not encodable as UTF-8
+        {"192.0.2.1": "\udc00"},  # Value not encodable as UTF-8
+    ],
+)
+def test_neg_setting_ip_map(ip_map):
+    config = copy.deepcopy(gconfig)
+    config["ip_map"] = ip_map
     with pytest.raises(e.ParamError):
         aerospike.client(config)
 
@@ -437,7 +493,7 @@ def test_setting_metrics_policy():
                 # Second line has data
                 f.readline()
                 data = f.readline()
-            regex = re.search(pattern=r"conn\[([0-9]|,)+\]", string=data)
+            regex = re.search(pattern=r"write\[([0-9]|,)+\]", string=data)
             buckets = regex.group(0)
             # <bucket>,<bucket>,...
             bucket_count = len(buckets.split(','))
