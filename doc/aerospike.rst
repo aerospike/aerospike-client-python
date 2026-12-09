@@ -1074,12 +1074,12 @@ The **discovery** dict of the client config controls where the client gets its s
 * **refresh_timeout_ms** (:class:`int`)
     With ``"thread"``, in milliseconds, how long connecting waits for the first refresh before using **hosts**,
     and how long :meth:`Client.close` waits for a refresh in progress. A refresh that takes longer is logged as
-    a warning.
+    a warning. Must be greater than 0 with ``"thread"``, unless **provider** is ``"static"``.
 
     Default: ``10000``
 * **tend_refresh_deadline_ms** (:class:`int`)
-    With ``"tend"``, the most time one refresh can take, in milliseconds. Must be at most half of the
-    **tend_interval** of the client config.
+    With ``"tend"``, the most time one refresh can take, in milliseconds. Must be greater than 0 and at most half
+    of the **tend_interval** of the client config, unless **provider** is ``"static"``.
 
     Default: ``100``
 * **registered_providers** (:class:`dict` [:class:`str`, :class:`~collections.abc.Callable`])
@@ -1173,6 +1173,9 @@ documentation of the class and its methods.
     * ``"static-map"``: replace the host of an address with its entry in **static_map** or **ip_map**.
     * ``"port-map"``: replace an address with its entry in **port_map**.
     * ``"pass-through"``: use every address as is. No address is a miss.
+
+    A translator written in Python isn't supported, so any other value raises
+    :exc:`~aerospike.exception.ParamError`.
 
     A translator changes only the host and port of an address, never the TLS name; see
     :ref:`aerospike_discovery_tls`.
