@@ -58,7 +58,7 @@ jobs:
           {layer: "L0", tests: "U-12 idle-reaping default", reason: "max_socket_idle defaults to the C client constant, so the C client suite owns it"},
           {layer: "L1", tests: "shared conformance fixtures", reason: "discovery and translation are C client built-ins, so the C client runs the fixtures (testing strategy TG-4)"},
           {layer: "L2", tests: "N-13 map refresh", reason: "deferred: TranslationMapProvider is not in this release"},
-          {layer: "L5", tests: "S-1 and S-2 aws-tags against real EC2 (aws-real)", reason: "billable and run by hand, and the Python client has no aws-real manifest or probe yet"},
+          {layer: "L5", tests: "S-1 and S-2 aws-tags against real EC2 (aws-real)", reason: "billable and run by hand, not in CI; PW-06 runs it with test/discovery/aws-real.manifest and aws_real_probe.py"},
           {layer: "L2b", tests: "M-1 to M-4 and M-6 to M-12 thread-model harness", reason: "the discovery scheduler is a C client built-in, so the C client suite owns them"},
           {layer: "TLS certificate matching", tests: "certificate name matching rules", reason: "TLS name matching is a C client built-in, so the C client suite owns it; N-6, N-17 and K-6 cover the handshake through the Python client"}
         ]')
