@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import pytest
 
@@ -130,6 +130,14 @@ def client_raises(exception: type[e.AerospikeError], config: dict[str, Any]) -> 
     with pytest.raises(exception) as error:
         aerospike.client(config)
     return error.value.msg
+
+
+def wait_until(condition: Callable[[], bool], timeout_seconds: float) -> bool:
+    """Return whether condition is true within timeout_seconds."""
+    deadline = time.monotonic() + timeout_seconds
+    while not condition() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return condition()
 
 
 # U-1: the SeedCandidateProvider contract through the binding
@@ -306,21 +314,28 @@ def test_u1_provider_closed_after_refresh_outlives_client() -> None:
 
 
 # A provider object that several clients are given is closed by each of them, as in the other clients:
-# close() runs once for each client, when that client object is destroyed
+# close() runs once for each client, when that client object is destroyed, while the other client
+# still refreshes through the provider
 def test_u1_shared_provider_closed_once_per_client() -> None:
-    provider = SeedProvider([UNREACHABLE])
-    config = {**OFFLINE, "hosts": [], "discovery": {"provider": provider}}
+    provider = SeedProvider([UNREACHABLE], periodic=True)
+    config = {**OFFLINE, "hosts": [], "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS}}
     first = aerospike.client(config)
     second = aerospike.client(config)
     first.close()
-    second.close()
     assert provider.closed == 0
     del first
     gc.collect()
-    assert provider.closed == 1
+    assert wait_until(lambda: provider.closed == 1, timeout_seconds=2), "The first client did not close the provider"
+
+    refreshes_after_first_closed = len(provider.contexts)
+    assert wait_until(
+        lambda: len(provider.contexts) >= refreshes_after_first_closed + 2, timeout_seconds=10 * TEND_INTERVAL_MS / 1000
+    ), "The second client stopped refreshing"
+
+    second.close()
     del second
     gc.collect()
-    assert provider.closed == 2
+    assert wait_until(lambda: provider.closed == 2, timeout_seconds=2), "The second client did not close the provider"
 
 
 # U-3: the default config is the static provider and the static-map translator, which run no
