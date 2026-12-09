@@ -613,3 +613,58 @@ def test_m5_close_during_blocked_refresh_returns(nodes: list[di.ToxiproxyNode], 
     del client
     # The discovery thread calls close() once the blocked refresh returns
     assert di.wait_for(provider.closed.is_set, JOIN_TIMEOUT_SEC, interval=0.05), "The provider was never closed"
+
+
+# Tests with an ID in the test plan only, in the order of their IDs there
+
+
+# PE-03: with on_miss strict and no mapping for any address of the seed, no seed host is left, so
+# connecting raises TranslationMiss, which names the translator, the node and the address. With
+# fail_if_not_connected false the client is created and no exception is raised.
+@pytest.mark.l2("default")
+def test_pe03_strict_miss_of_every_seed_address_raises(nodes: list[di.ToxiproxyNode]) -> None:
+    seed, others = nodes[0], nodes[1:]
+    assert others, f"PE-03 needs a node that has a mapping: {nodes}"
+    port_map = di.port_map_keyed_by_advertised(others)
+    translation = {"provider": "port-map", "port_map": port_map, "on_miss": "strict"}
+
+    with pytest.raises(aerospike.exception.TranslationMiss) as raised:
+        connect(seed, translation=translation, fail_if_not_connected=True)
+    message = raised.value.msg
+    print(f"L2-PE03-ERROR {raised.value.code} {message}")
+    assert raised.value.code == -25
+    assert "port-map" in message
+    assert seed.name in message
+    assert any(advertised in message for advertised in seed.advertised), message
+
+    client = connect(seed, translation=translation, fail_if_not_connected=False)
+    client.close()
+
+
+# PE-04: peers whose every address is another node's, spelled as the seed's listener or as an address
+# that reaches the same socket, leave the seed as the only node, so connecting raises
+# TranslationCollision, which names the nodes, the shared address and the translator
+@pytest.mark.l2("default")
+@pytest.mark.parametrize("spelling", ["listener", "ip-address-of-listener"])
+def test_pe04_peers_that_collide_with_the_seed_raise(nodes: list[di.ToxiproxyNode], spelling: str) -> None:
+    seed, peers = nodes[0], nodes[1:]
+    assert peers, f"PE-04 needs a peer: {nodes}"
+    shared = seed.listener
+    if spelling == "ip-address-of-listener":
+        host, _, port = seed.listener.rpartition(":")
+        shared = f"{socket.gethostbyname(host)}:{port}"
+        assert shared != seed.listener
+    port_map = di.port_map_keyed_by_advertised([seed])
+    for peer in peers:
+        for advertised in peer.advertised:
+            port_map[advertised] = shared
+
+    with pytest.raises(aerospike.exception.TranslationCollision) as raised:
+        connect(seed, translation={"provider": "port-map", "port_map": port_map})
+    message = raised.value.msg
+    print(f"L2-PE04-ERROR {spelling} {raised.value.code} {message}")
+    assert raised.value.code == -26
+    assert "port-map" in message
+    assert shared in message, message
+    for node in nodes:
+        assert node.name in message, message
