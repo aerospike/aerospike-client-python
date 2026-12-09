@@ -86,15 +86,17 @@ class SeedCandidateProvider(ABC):
 
         If so, the client calls :meth:`refresh_seed_candidates` every ``refresh_interval_ms`` of
         the ``discovery`` client config. Otherwise, it is only called when the client connects.
-        This method is called once, in the thread that creates the client.
+        This method is called once, in the thread that creates the client. A client that is given a
+        provider object that another client uses reuses its answer.
         """
 
     def close(self) -> None:
         """Release resources held by the provider.
 
         Called once when the client object is destroyed, but not by :meth:`aerospike.Client.close`
-        because the client can connect again. It runs in the thread that destroys the client, or on
-        the discovery thread if a refresh is still running then. A provider that a registered factory
+        because the client can connect again. Clients that are given the same provider object share
+        it, so it is called when the last of them is destroyed. It runs in the thread that destroys
+        the client, or on the discovery thread if a refresh is still running then. A provider that a registered factory
         built is the exception: :meth:`aerospike.Client.close` closes it, and the factory builds a new
         provider when the client connects again. Exceptions raised by this method are
         ignored. The default implementation does nothing.

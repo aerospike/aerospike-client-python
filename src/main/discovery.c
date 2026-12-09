@@ -661,24 +661,34 @@ call_python_seed_provider(as_error *err, PyObject *py_provider,
     return status;
 }
 
-// The Python seed provider of one client, shared by its instances. A provider
-// registered as an instance is also the udata of the registration
+// The Python seed provider of one or more clients, shared by their instances. A
+// provider registered as an instance is also the udata of the registration
 // (as_config_set_binding_seed_provider()), which the C client passes to
 // as_seed_provider_build_python() and
 // release_python_seed_provider_shared_udata(). The registration holds a
 // reference, and so does each instance the C client builds from it:
 // Client.close() destroys the current instance and Client.connect() builds a
-// new one. A factory registered by name builds a provider of its own for each
-// instance, see as_seed_provider_build_python_from_factory(). The provider's
-// close() method runs when the last reference is released, which is when the
-// client is destroyed, or later if a refresh is still running then.
-// references is only accessed with the GIL held. py_callback and periodic never
-// change after registration, so the C client's threads read them without it.
-typedef struct {
+// new one. Clients that are given the same provider object share one
+// PySeedProviderSharedUdata, which is on the list python_seed_providers_in_use
+// while any of them holds a reference to it. A factory registered by name
+// builds a provider of its own for each instance, see
+// as_seed_provider_build_python_from_factory(). The provider's close() method
+// runs when the last reference is released, which is when the last client that
+// uses the provider is destroyed, or later if a refresh is still running then.
+// references and next are only accessed with the GIL held. py_callback and
+// periodic never change after registration, so the C client's threads read them
+// without it.
+typedef struct PySeedProviderSharedUdata {
     PyObject *py_callback;
     bool periodic;
     unsigned int references;
+    struct PySeedProviderSharedUdata *next;
 } PySeedProviderSharedUdata;
+
+// The providers that clients registered as an instance use, so that a client
+// that is given a provider object that another client uses shares its state.
+// Only accessed with the GIL held.
+static PySeedProviderSharedUdata *python_seed_providers_in_use = NULL;
 
 // One instance of the seed provider, which the C client owns. The C client
 // tells instances apart by their udata pointer, for example to hold back the
@@ -750,6 +760,22 @@ static void close_and_destroy_python_seed_provider_shared_udata(
 #endif
 }
 
+// Takes shared_udata off python_seed_providers_in_use. Does nothing for the
+// state of a provider that a factory built, which is not on the list. The GIL
+// must be held.
+static void
+remove_python_seed_provider_in_use(PySeedProviderSharedUdata *shared_udata)
+{
+    PySeedProviderSharedUdata **link = &python_seed_providers_in_use;
+    while (*link) {
+        if (*link == shared_udata) {
+            *link = shared_udata->next;
+            return;
+        }
+        link = &(*link)->next;
+    }
+}
+
 // Runs on the thread that ends the registration or an instance. As as_config.h
 // requires of Python, that thread has released the GIL in aerospike_connect(),
 // aerospike_close(), aerospike_destroy() and as_config_destroy(). It is the
@@ -768,6 +794,9 @@ static void release_python_seed_provider_shared_udata(void *udata)
     PyGILState_STATE gil_state = PyGILState_Ensure();
     shared_udata->references--;
     if (shared_udata->references == 0) {
+        // close() runs Python code, which can give the provider to a new
+        // client. That client must not find this state.
+        remove_python_seed_provider_in_use(shared_udata);
         close_and_destroy_python_seed_provider_shared_udata(shared_udata);
     }
     PyGILState_Release(gil_state);
@@ -923,6 +952,19 @@ new_python_seed_provider_shared_udata(as_error *err, PyObject *py_provider)
     shared_udata->py_callback = py_provider;
     shared_udata->periodic = periodic;
     shared_udata->references = 1;
+    shared_udata->next = NULL;
+    return shared_udata;
+}
+
+// Returns the state of py_provider when a client uses it, or NULL. The GIL must
+// be held.
+static PySeedProviderSharedUdata *
+find_python_seed_provider_in_use(PyObject *py_provider)
+{
+    PySeedProviderSharedUdata *shared_udata = python_seed_providers_in_use;
+    while (shared_udata && shared_udata->py_callback != py_provider) {
+        shared_udata = shared_udata->next;
+    }
     return shared_udata;
 }
 
@@ -944,19 +986,33 @@ static as_status as_config_set_python_seed_provider_from_pyobject(
                                names, Py_TYPE(py_provider)->tp_name);
     }
 
+    // A client that uses the provider already has a state for it. This client
+    // shares it, so that close() runs once, when the last client is destroyed.
     PySeedProviderSharedUdata *shared_udata =
-        new_python_seed_provider_shared_udata(err, py_provider);
-    if (!shared_udata) {
-        return err->code;
+        find_python_seed_provider_in_use(py_provider);
+    if (shared_udata) {
+        shared_udata->references++;
+    }
+    else {
+        shared_udata = new_python_seed_provider_shared_udata(err, py_provider);
+        if (!shared_udata) {
+            return err->code;
+        }
+        shared_udata->next = python_seed_providers_in_use;
+        python_seed_providers_in_use = shared_udata;
     }
 
-    // The registration holds the first reference. When registering fails, the
-    // provider is freed here without calling its close() method.
+    // The registration holds a reference. When registering fails, that
+    // reference is released here without calling the provider's close() method.
     as_status status = as_config_set_binding_seed_provider(
         config, as_seed_provider_build_python,
         release_python_seed_provider_shared_udata, shared_udata, err);
     if (status != AEROSPIKE_OK) {
-        free_python_seed_provider_shared_udata(shared_udata);
+        shared_udata->references--;
+        if (shared_udata->references == 0) {
+            remove_python_seed_provider_in_use(shared_udata);
+            free_python_seed_provider_shared_udata(shared_udata);
+        }
     }
     return status;
 }
