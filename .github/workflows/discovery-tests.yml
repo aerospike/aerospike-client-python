@@ -5,8 +5,9 @@ name: Discovery tests
 # The skipped-layers job reports every layer and profile that does not run yet, and why.
 # L2 runs through the l2-proxy harness of aerospike-client-conformance: it builds the client from
 # test/discovery/l5-aws.manifest, runs its rows through test/discovery/l5_driver.py, then the Python L2 tests of
-# each profile through test/discovery/l2_run.sh. L3 runs through the l3-kind harness the same way, in a kind
-# cluster with the Aerospike Kubernetes Operator (AKO). L5 runs by hand on AWS through the same driver.
+# each profile through test/discovery/l2_run.sh. The l2-asan job repeats the default CE profile under ASan.
+# L3 runs through the l3-kind harness the same way, in a kind cluster with the Aerospike Kubernetes Operator
+# (AKO). L5 runs by hand on AWS through the same driver.
 # The aws-tags provider also runs against the aws-tags environment of aerospike-client-conformance, which has a stub
 # EC2 endpoint (test/discovery/test_env_aws_tags.py).
 
@@ -129,6 +130,19 @@ jobs:
       commit: ${{ github.sha }}
       manifest: test/discovery/l5-aws.manifest
       profile: all
+      edition: ce
+      conformance-ref: 82fcfacb4083007d8a6fcad49e8ec39bb62681d2
+
+  # PC-12: invalid memory access in the extension and C client during end-to-end discovery and translation.
+  # Leaks and reference leaks are covered elsewhere.
+  l2-asan:
+    name: L2 proxy ASan
+    uses: aerospike/aerospike-client-conformance/.github/workflows/l2-proxy.yaml@82fcfacb4083007d8a6fcad49e8ec39bb62681d2 # main
+    with:
+      client-repository: ${{ github.repository }}
+      commit: ${{ github.sha }}
+      manifest: test/discovery/l2-asan.manifest
+      profile: default
       edition: ce
       conformance-ref: 82fcfacb4083007d8a6fcad49e8ec39bb62681d2
 

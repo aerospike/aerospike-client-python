@@ -1,0 +1,11 @@
+# shellcheck shell=bash disable=SC1091,SC2016,SC2034
+# AddressSanitizer variant of l5-aws.manifest for the l2-proxy harness.
+. "$(dirname "${BASH_SOURCE[0]}")/l5-aws.manifest"
+
+# libasan must be present in both the build container and the committed client image.
+L5_SETUP="$L5_SETUP libasan"
+L5_BUILD="export SANITIZER=1 && $L5_BUILD"
+DISCOVERY_ASAN_OPTIONS='detect_stack_use_after_return=1:detect_leaks=0:halt_on_error=1'
+# L5_DRIVER imports the client before L2_RUN, so preload the sanitizer there too.
+L5_DRIVER='libasan_path="$(gcc --print-file-name=libasan.so)"; if [ ! -f "$libasan_path" ]; then echo "ERROR: libasan not found at $libasan_path" >&2; exit 1; fi; export LD_PRELOAD="$libasan_path"; export ASAN_OPTIONS="$DISCOVERY_ASAN_OPTIONS"; .l5-venv/bin/python test/discovery/l5_driver.py --client-log debug'
+L2_RUN='DISCOVERY_ASAN=1 test/discovery/l2_run.sh'
