@@ -17,6 +17,7 @@ import weakref
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+import psutil
 import pytest
 
 import aerospike
@@ -113,10 +114,7 @@ class BlockedSeedProvider(SeedCandidateProvider):
 
 def thread_count() -> int:
     """Return the number of OS threads in this process, including the C client's."""
-    if os.path.isdir("/proc/self/task"):
-        return len(os.listdir("/proc/self/task"))
-    reply = subprocess.run(["ps", "-M", "-p", str(os.getpid())], capture_output=True, text=True, check=True)
-    return len(reply.stdout.strip().splitlines()) - 1
+    return psutil.Process().num_threads()
 
 
 def client_threads(config: dict[str, Any]) -> int:
@@ -1181,23 +1179,19 @@ def test_pf10_file_selects_aws_tags_and_calls_no_factory(tmp_path: Path, monkeyp
     assert consul.providers == []
 
 
-# Every client starts a thread pool of its own, so the clients are created in rounds that stay under the
-# limit of threads of a process
-CLIENTS_PER_ROUND = 20
-ROUNDS = 15
-# A live client uses about 300 KiB, so 300 of them use about 90 MiB. The resident memory may grow by a
-# fifth of that, which is more than the noise of the measurement.
+# A live client has 17 threads (a pool of 16 and the tend thread) and uses a few hundred KiB. The clients
+# are created in small rounds, so what the test holds at once is 5 clients, about 90 threads and a couple
+# of MiB, and a runner with a low limit of threads or memory (a container, for example) can run it.
+CLIENTS_PER_ROUND = 5
+ROUNDS = 60
+# A client that is left behind keeps a few hundred KiB, so 300 of them grow the resident memory by about
+# 100 MiB. 20 MiB is a margin for the noise of the allocator.
 MAX_MEMORY_GROWTH_KB = 20 * 1024
 
 
 def resident_memory_kb() -> int:
     """Return the resident memory of this process in KiB."""
-    if os.path.isdir("/proc/self/task"):
-        with open("/proc/self/statm") as statm:
-            pages = int(statm.read().split()[1])
-        return pages * os.sysconf("SC_PAGE_SIZE") // 1024
-    reply = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True, check=True)
-    return int(reply.stdout)
+    return psutil.Process().memory_info().rss // 1024
 
 
 def run_clients(count: int) -> list[weakref.ref[SeedProvider]]:
