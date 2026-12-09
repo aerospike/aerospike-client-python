@@ -225,6 +225,7 @@ INVALID_HOST = (
 )
 
 
+# A bool port isn't listed: bool is a subclass of int, so True is accepted as port 1.
 @pytest.mark.parametrize(
     "hosts, reason",
     [
@@ -1266,7 +1267,8 @@ def run_mypy(source: str, directory: Path, flags: list[str]) -> subprocess.Compl
 
 # PD-04: a subclass of SeedCandidateProvider with the annotated signatures type-checks, and a wrong return
 # type is reported. mypy skips an installed package that has no py.typed marker, so without a flag it
-# checks neither, and --follow-untyped-imports shows the annotations are right.
+# checks neither, and --follow-untyped-imports shows the annotations are right. The wheel doesn't ship py.typed
+# because aerospike_helpers fails under mypy, a known issue of the latest release.
 @pytest.mark.parametrize(
     "flags",
     [
