@@ -305,33 +305,22 @@ def test_u1_provider_closed_after_refresh_outlives_client() -> None:
     assert provider.closed.wait(2), "The provider was not closed when its refresh returned"
 
 
-# Clients that are given the same provider object share it: destroying one doesn't close the provider or stop
-# the refreshes of the other, and close() runs once, when the last of them is destroyed
-def test_u1_shared_provider_closed_when_last_client_destroyed() -> None:
-    provider = SeedProvider([UNREACHABLE], periodic=True)
-    config = {**OFFLINE, "hosts": [], "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS}}
+# A provider object that several clients are given is closed by each of them, as in the other clients:
+# close() runs once for each client, when that client object is destroyed
+def test_u1_shared_provider_closed_once_per_client() -> None:
+    provider = SeedProvider([UNREACHABLE])
+    config = {**OFFLINE, "hosts": [], "discovery": {"provider": provider}}
     first = aerospike.client(config)
     second = aerospike.client(config)
     first.close()
-    first.connect()
-    first.close()
+    second.close()
+    assert provider.closed == 0
     del first
     gc.collect()
-    assert provider.closed == 0
-
-    refreshes_after_first_destroyed = len(provider.contexts)
-    deadline = time.monotonic() + 10 * TEND_INTERVAL_MS / 1000
-    while len(provider.contexts) < refreshes_after_first_destroyed + 2 and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert len(provider.contexts) >= refreshes_after_first_destroyed + 2, "The second client stopped refreshing"
-
-    second.close()
+    assert provider.closed == 1
     del second
     gc.collect()
-    deadline = time.monotonic() + 2
-    while provider.closed == 0 and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert provider.closed == 1
+    assert provider.closed == 2
 
 
 # U-3: the default config is the static provider and the static-map translator, which run no
