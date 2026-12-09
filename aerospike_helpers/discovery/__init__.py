@@ -97,5 +97,6 @@ class SeedCandidateProvider(ABC):
         the discovery thread if a refresh is still running then. A provider that a registered factory
         built is the exception: :meth:`aerospike.Client.close` closes it, and the factory builds a new
         provider when the client connects again. Exceptions raised by this method are
-        ignored. The default implementation does nothing.
+        ignored. A provider object that several clients are given is closed by each of them, while the
+        other clients can still call it. The default implementation does nothing.
         """
