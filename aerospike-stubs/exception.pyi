@@ -69,6 +69,9 @@ class TranslationCollision(ClientError):
 class SeedDiscoveryFailed(ClientError):
     pass
 
+class AlternateAddressMissing(ClientError):
+    pass
+
 class ServerError(AerospikeError):
     pass
 

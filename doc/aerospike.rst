@@ -527,7 +527,8 @@ Only the `hosts` key is required; the rest of the keys are optional.
             A list identifying a node (or multiple nodes) in the cluster. Each entry may be
             either a tuple or a string.
 
-            May be empty or omitted when a seed provider is set in **discovery**.
+            May be empty or omitted when a seed provider is set in **discovery**, or when the dynamic config file
+            selects one of the **registered_providers** of **discovery**.
 
             The tuple is in this format: ``(address, port, [tls-name])``
 
@@ -676,6 +677,12 @@ Only the `hosts` key is required; the rest of the keys are optional.
             * **login_timeout_ms** (:class:`int`)
                 Representing the node login timeout in milliseconds.
 
+                Only the login of a seed node keeps this timeout. When a user is set, a new peer's TCP connect is
+                also bounded by this timeout. Both that connect and the peer's login have to finish within
+                **tend_interval**, so a cluster whose logins take longer than that, such as one with slow LDAP
+                logins, can fail to connect when **fail_if_not_connected** is ``True``. Raise **tend_interval** for
+                such a cluster.
+
                 Default: ``5000``.
             * **key**
                 **Deprecated**: set this individually in the :ref:`aerospike_policies` dictionaries.
@@ -781,15 +788,72 @@ Only the `hosts` key is required; the rest of the keys are optional.
 
                 See the OpenSSL SSL_CTX_load_verify_locations manual page for more information about the format of the directory.
             * **protocols** (:class:`str`)
-                Specifies enabled protocols. This format is the same as Apache's SSLProtocol documented at https://httpd.apache.org/docs/current/mod/mod_ssl.html#sslprotocol .
+                Specifies enabled protocols. This format is the same as Apache's
+                SSLProtocol documented at
+                https://httpd.apache.org/docs/current/mod/mod_ssl.html#sslprotocol .
 
-                If not specified the client will use "-all +TLSv1.2".
+                Separate versions with spaces, tabs, or commas. The supported names
+                are ``TLSv1``, ``TLSv1.1``, ``TLSv1.2``, ``TLSv1.3``, and ``all``.
+                ``all`` means TLS 1.0 through TLS 1.3. SSLv2 and SSLv3 are rejected.
+
+                Use ``TLSv1.3`` to require TLS 1.3, or the space-separated value
+                ``TLSv1.2 +TLSv1.3`` to allow TLS 1.2 and TLS 1.3.
+
+                A value that selects no version, such as an empty string, ``-all``,
+                or ``TLSv1.2 -TLSv1.2``, raises
+                :exc:`~aerospike.exception.TLSError` when the client is created.
+                Omit this option to use the default.
+
+                If not specified, the client uses ``-all +TLSv1.2 +TLSv1.3``.
+
+                When ``TLSv1.3`` is selected with an older version, every version
+                between them must also be selected. For example,
+                ``TLSv1.2 +TLSv1.3`` is valid, but ``TLSv1 +TLSv1.3`` is not. If
+                TLS 1.3 comes only from ``all`` and an intermediate version is
+                absent, TLS 1.3 is not offered and the client logs a warning. A gap
+                between older versions causes OpenSSL to use only the lowest
+                contiguous group of versions, also with a warning.
+
+                ``TLSv1`` and ``TLSv1.1`` are deprecated and will be removed in a
+                future major release. Naming either one explicitly logs a warning.
+
+                Require TLS 1.3 on a server only after every node and client using
+                that TLS port supports it. For strong-consistency namespaces,
+                upgrade the clients before requiring TLS 1.3 on the servers.
             * **cipher_suite** (:class:`str`)
-                Specifies enabled cipher suites.
+                Specifies enabled cipher suites for TLS 1.3 and older protocols in
+                one string. Separate names with colons. Commas, spaces, and
+                semicolons are also accepted.
 
-                The format is the same as OpenSSL's Cipher List Format documented at https://www.openssl.org/docs/man1.1.1/man1/ciphers.html .
+                * **TLS 1.2 and older:** Use OpenSSL's Cipher List Format documented
+                  at https://www.openssl.org/docs/manmaster/apps/ciphers.html .
+                * **TLS 1.3:** Use names beginning with ``TLS_``, such as
+                  ``TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256``. Do not
+                  prefix these names with ``!``, ``-``, or ``+``. Their order sets
+                  the preference.
 
-                If not specified, the OpenSSL default cipher suite described in the ciphers documentation will be used. If you are not sure what cipher suite to select, this option is best left unspecified.
+                If not specified, OpenSSL's default cipher suites are used.
+
+                If TLS 1.3 is enabled and the value contains no TLS 1.3 suite,
+                TLS 1.3 uses OpenSSL's default suites and the client logs a warning.
+                Name TLS 1.3 suites explicitly to restrict them. If the value
+                contains only TLS 1.3 suites while TLS 1.2 or older is enabled,
+                client creation fails; add an older cipher or remove the older
+                protocols. TLS 1.3 names are ignored with a warning when TLS 1.3 is
+                disabled.
+
+                Unknown TLS 1.3 names and names with ``!``, ``-``, or ``+`` prefixes
+                are ignored with a warning. When ``protocols`` explicitly names
+                ``TLSv1.3``, prefixed names instead cause client creation to fail.
+
+                If no usable TLS 1.3 suite remains:
+
+                * When ``protocols`` explicitly names ``TLSv1.3``, client creation
+                  fails.
+                * When TLS 1.3 comes only from the default or ``all``, the client
+                  logs a warning and uses OpenSSL's default TLS 1.3 suites.
+
+                If you are unsure which cipher suites to select, omit this option.
             * **keyfile** (:class:`str`)
                 Path to the client's key for mutual authentication.
 
@@ -985,9 +1049,9 @@ Only the `hosts` key is required; the rest of the keys are optional.
             - Peers addresses: ``peers-clear-alt``
             - Peers TLS addresses: ``peers-tls-alt``
 
-            If true, a node without an ``alternate-access-address`` is not added to the cluster. A seed node \
-            without one raises :exc:`~aerospike.exception.InvalidNodeError`, and a peer without one is logged \
-            as an error.
+            If true, a node without an ``alternate-access-address`` is not added to the cluster, and a warning \
+            is logged. :exc:`~aerospike.exception.AlternateAddressMissing` describes when connecting raises \
+            an error for it.
 
             Default: ``False``
         * **ip_map** (:class:`dict` [:class:`str`, :class:`str`])
@@ -1017,6 +1081,10 @@ Only the `hosts` key is required; the rest of the keys are optional.
             How the client translates the node addresses reported by the server. See :ref:`aerospike_discovery`.
         * **connect_timeout** (:class:`int`)
             Cluster tend info command timeout in milliseconds.
+
+            It also bounds the TCP connect of a clear-text tend or seed connection before login. Login uses
+            **login_timeout_ms** under **policies**. A new peer connection is bounded by **connect_timeout**, or by
+            **login_timeout_ms** when a user is set, and by **tend_interval**.
 
             Default: ``1000``.
         * **fail_if_not_connected** (:class:`bool`)
@@ -1048,6 +1116,8 @@ The **discovery** dict of the client config controls where the client gets its s
 
     * ``"static"``: the **hosts** of the client config.
     * ``"dns"``: resolve DNS names on every refresh; see **dns**.
+    * ``"aws-tags"``: list the running Amazon EC2 instances that match filters, such as a tag, on every
+      refresh; see **aws** and :ref:`aerospike_discovery_aws`.
     * A :class:`~aerospike_helpers.discovery.SeedCandidateProvider` instance.
 
     Default: ``"static"``
@@ -1067,8 +1137,10 @@ The **discovery** dict of the client config controls where the client gets its s
 
     * ``"thread"``: on a background thread started by the client.
     * ``"tend"``: on the cluster tend thread, every **refresh_interval_ms**. A refresh that takes longer
-      than **tend_refresh_deadline_ms** is discarded, and after 3 such refreshes in a row the provider is
-      no longer refreshed. A :class:`~aerospike_helpers.discovery.SeedCandidateProvider` cannot be used
+      than **tend_refresh_deadline_ms** delays that tend and is logged as a warning. It is still used if it
+      succeeded, and a refresh that failed keeps the previous seeds. After 3 such refreshes in a row the
+      provider is no longer refreshed, and the seeds stay as the last successful refresh left them. A
+      :class:`~aerospike_helpers.discovery.SeedCandidateProvider` and the ``"aws-tags"`` provider cannot be used
       in this mode.
 
     Default: ``"thread"``
@@ -1080,14 +1152,21 @@ The **discovery** dict of the client config controls where the client gets its s
 * **refresh_timeout_ms** (:class:`int`)
     With ``"thread"``, in milliseconds, how long connecting waits for the first refresh before using **hosts**,
     and how long :meth:`Client.close` waits for a refresh in progress. A refresh that takes longer is logged as
-    a warning.
+    a warning. Must be greater than 0 with ``"thread"``, unless **provider** is ``"static"``.
 
     Default: ``10000``
 * **tend_refresh_deadline_ms** (:class:`int`)
-    With ``"tend"``, the most time one refresh can take, in milliseconds. Must be at most half of the
-    **tend_interval** of the client config.
+    With ``"tend"``, the most time one refresh can take, in milliseconds. Must be greater than 0 and at most half
+    of the **tend_interval** of the client config, unless **provider** is ``"static"``.
 
     Default: ``100``
+* **registered_providers** (:class:`dict` [:class:`str`, :class:`~collections.abc.Callable`])
+    The seed providers that the dynamic config file can select by name. Each key is a name, and each value is a
+    factory that is called with a :class:`dict` of options and returns a
+    :class:`~aerospike_helpers.discovery.SeedCandidateProvider`. The names ``"static"``, ``"dns"`` and
+    ``"aws-tags"`` are reserved. See :ref:`aerospike_discovery_registered_providers`.
+
+    Default: no registered provider
 * **dns** (:class:`dict`)
     Settings of the ``"dns"`` provider:
 
@@ -1097,16 +1176,43 @@ The **discovery** dict of the client config controls where the client gets its s
     * **port** (:class:`int`): the port of the hosts resolved from A and AAAA records. Default: ``3000``
     * **tls_name** (:class:`str`): the TLS name of every resolved host. Default: no TLS name.
     * **timeout_ms** (:class:`int`): the most time one refresh can take, in milliseconds. Must be at most
-      **refresh_timeout_ms** with ``"thread"``, or **tend_refresh_deadline_ms** with ``"tend"``.
-      Default: ``80``
+      **refresh_timeout_ms** with ``"thread"``, or **tend_refresh_deadline_ms** with ``"tend"``. ``0`` selects
+      the default of the **execution_mode**: ``2000`` with ``"thread"``, and ``80`` with ``"tend"``.
+      Default: ``0``
     * **servers** (:class:`list` [:class:`str`]): the DNS servers, as ``"ip"`` or ``"ip:port"``
       (``"[ipv6]:port"`` for IPv6). Default: the system's DNS servers.
+* **aws** (:class:`dict`)
+    Settings of the ``"aws-tags"`` provider:
+
+    * **region** (:class:`str`): the AWS region of the instances, such as ``"us-east-1"``. Required.
+    * **filters** (:class:`list` [:class:`dict`]): the filters of the EC2 ``DescribeInstances`` request, which
+      an instance must all match. Required, with at least one filter. Each filter has a **name** (:class:`str`),
+      such as ``"tag:Cluster"``, and **values** (:class:`list` [:class:`str`]), of which an instance matches any.
+      A **name** cannot be empty, be ``"instance-state-name"``, which is always ``"running"``, or be used by two
+      filters, and **values** cannot be empty.
+    * **address_field** (:class:`str`): the field of the instance that is the address of the host:
+      ``"private_ip"``, ``"public_ip"``, ``"private_dns"`` or ``"public_dns"``. Default: ``"private_ip"``
+    * **port** (:class:`int`): the port of every host. Default: ``3000``
+    * **tls_name** (:class:`str`): the TLS name of every host. Default: no TLS name.
+    * **timeout_ms** (:class:`int`): the most time one refresh can take, in milliseconds, across all its
+      requests. Must be at most **refresh_timeout_ms**. Default: ``5000``
+    * **endpoint** (:class:`str`): the URL of the EC2 API, for example of a VPC interface endpoint, with the
+      scheme ``"http"`` or ``"https"`` and no query. Default: the regional endpoint
+      ``https://ec2.<region>.amazonaws.com``, or ``https://ec2.<region>.amazonaws.com.cn`` in a ``cn-`` region.
+    * **ca_file** (:class:`str`): a PEM file of the certificate authorities trusted for the HTTPS requests of the
+      provider, which include those for the credentials. Default: the system's certificate authorities.
+    * **ca_path** (:class:`str`): a directory of hashed certificate authority files, trusted in addition to
+      **ca_file**. Default: none.
+    * **access_key_id** (:class:`str`), **secret_access_key** (:class:`str`) and **session_token** (:class:`str`):
+      static AWS credentials. Set **access_key_id** and **secret_access_key** together or not at all, and
+      **session_token** only with both. Default: the credentials chain in :ref:`aerospike_discovery_aws`.
 
 The **execution_mode** values each provider supports:
 
 * ``"static"``: either. It is never refreshed, so it starts no thread.
 * ``"dns"``: ``"thread"`` or ``"tend"``. With ``"tend"``, the **timeout_ms** of **dns** must be at most
   **tend_refresh_deadline_ms**, and with the default of 100 ms only a local DNS server answers in time.
+* ``"aws-tags"``: ``"thread"`` only, because a call to EC2 takes several hundred milliseconds.
 * A :class:`~aerospike_helpers.discovery.SeedCandidateProvider` instance: ``"thread"`` only.
 
 .. _aerospike_discovery_refresh_results:
@@ -1121,9 +1227,17 @@ A refresh also fails, as if the provider raised an exception, when a host has an
 1 to 65535, or an address longer than 255 bytes. The length check skips a host that is one of **hosts**,
 returned as it is.
 
-If connecting finds no seed host because a refresh failed, :exc:`~aerospike.exception.SeedDiscoveryFailed` is
-raised. If a refresh succeeded but returned no host and **hosts** is empty, a plain
-:exc:`~aerospike.exception.ClientError` is raised, with the message ``No seed host to connect to``.
+If connecting finds no seed host, because the first refresh failed or returned no host and **hosts** is empty,
+:exc:`~aerospike.exception.SeedDiscoveryFailed` is raised. Its message names the provider, the **merge_policy**
+and the number of **hosts**.
+
+.. _aerospike_discovery_seed_addresses:
+
+The client connects to the seed hosts that discovery returns as given. The **translation** does not apply to
+them, only to the addresses that the nodes advertise after the client connects to a seed host. A provider must
+therefore return hosts that the client can reach. The ``"static-map"`` translator is the exception for **hosts**:
+it replaces the host of a seed host that has an entry, as **ip_map** describes, and a seed host without one is
+used as is, whatever **on_miss** is.
 
 How a :class:`~aerospike_helpers.discovery.SeedCandidateProvider` is called, including its use of the GIL and
 when its :meth:`~aerospike_helpers.discovery.SeedCandidateProvider.close` method runs, is described in the
@@ -1138,6 +1252,9 @@ documentation of the class and its methods.
     * ``"port-map"``: replace an address with its entry in **port_map**.
     * ``"pass-through"``: use every address as is. No address is a miss.
 
+    A translator written in Python isn't supported, so any other value raises
+    :exc:`~aerospike.exception.ParamError`.
+
     A translator changes only the host and port of an address, never the TLS name; see
     :ref:`aerospike_discovery_tls`.
 
@@ -1147,7 +1264,9 @@ documentation of the class and its methods.
 
     * ``"pass_through"``: use the address as is.
     * ``"strict"``: don't connect to the node, and log a warning that names the node, its address and the
-      translator.
+      translator. A seed host is not used if every address that it reports for itself misses. If no seed host is
+      left and **fail_if_not_connected** is true, connecting raises
+      :exc:`~aerospike.exception.TranslationMiss`.
 
     Default: ``"pass_through"``
 * **static_map** (:class:`dict` [:class:`str`, :class:`str`])
@@ -1181,6 +1300,58 @@ documentation of the class and its methods.
     }
     client = aerospike.client(config)
 
+.. _aerospike_discovery_aws:
+
+Amazon EC2 Seed Provider
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``"aws-tags"`` provider sends one ``DescribeInstances`` request to the EC2 API on every refresh, plus one per
+additional page, and returns one host for each running instance that matches the **filters**. It lists only the
+instances of the account and region of its credentials, so it is for Aerospike clusters that you run on EC2
+yourself and not for Aerospike Cloud. A refresh that finds no running instance succeeds with no host, which
+:ref:`is used <aerospike_discovery_refresh_results>` like any other result.
+
+The credentials need this IAM policy:
+
+.. code-block:: json
+
+    {
+      "Version": "2012-10-17",
+      "Statement": [{"Effect": "Allow", "Action": ["ec2:DescribeInstances"], "Resource": "*"}]
+    }
+
+The provider uses the first of these sources that has credentials, read once when the client connects:
+
+#. **access_key_id**, **secret_access_key** and **session_token** of **aws**.
+#. The environment variables ``AWS_ACCESS_KEY_ID``, ``AWS_SECRET_ACCESS_KEY`` and ``AWS_SESSION_TOKEN``.
+#. The static keys of the profile ``AWS_PROFILE``, or ``default``, in the file ``AWS_SHARED_CREDENTIALS_FILE``,
+   or ``~/.aws/credentials``.
+#. EKS web identity, with ``AWS_WEB_IDENTITY_TOKEN_FILE`` and ``AWS_ROLE_ARN``.
+#. ECS container credentials, with ``AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`` or
+   ``AWS_CONTAINER_CREDENTIALS_FULL_URI``.
+#. The EC2 instance profile, unless ``AWS_EC2_METADATA_DISABLED`` is ``true``.
+
+AWS SSO, ``credential_process``, profiles with a ``role_arn`` and cross-account roles are not in this chain, and
+this client has no way to supply them. Export their credentials as the environment variables above instead.
+The client logs the source it used once, as ``AWS EC2 seed provider credentials from <source>``, and never logs a
+key, a token or a role name.
+
+If a refresh fails, the message starts with ``AWS EC2 seed provider:``. See
+:ref:`above <aerospike_discovery_refresh_results>` for what the client then does.
+
+.. code-block:: python
+
+    config = {
+        "hosts": [("seed.example.com", 3000)],
+        "discovery": {
+            "provider": "aws-tags",
+            "aws": {
+                "region": "us-east-1",
+                "filters": [{"name": "tag:Cluster", "values": ["prod"]}],
+            },
+        },
+    }
+
 .. _aerospike_discovery_tls:
 
 TLS Name
@@ -1191,7 +1362,7 @@ name. The client authenticates each node as its TLS name, so the server certific
 name of the node and not against the host the client connected to. The TLS name is the one the server reports
 for the node, or the TLS name of a seed host. A seed host without one gets the **cluster_name** of the client
 config, or else its host name. That includes the hosts returned by a
-:class:`~aerospike_helpers.discovery.SeedCandidateProvider` or the ``"dns"`` provider.
+:class:`~aerospike_helpers.discovery.SeedCandidateProvider` or the ``"dns"`` or ``"aws-tags"`` provider.
 
 The client matches the TLS name against the subject alternative names (SAN) of the certificate, as RFC 9525
 describes:
@@ -1208,6 +1379,82 @@ describes:
     that is an IP address and matches a ``dNSName`` entry or the CN as text. It logs a warning once per TLS name
     per process. This fallback will be removed in the next major release, so issue certificates with a matching
     ``dNSName`` or ``iPAddress`` entry.
+
+.. _aerospike_discovery_registered_providers:
+
+Registered Seed Providers
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The dynamic config file can select the seed provider by name, so an application can switch to another provider by
+changing the file. The application registers the providers that the file can choose from in
+**registered_providers** of the **discovery** dict, and the file selects one with
+``static.client.discovery.provider``. The file is the one of the **config_provider** client config, or the one
+that ``AEROSPIKE_CLIENT_CONFIG_URL`` names; see :class:`aerospike.ConfigProvider`.
+
+.. testcode:: registered_providers
+
+    import json
+    import urllib.request
+
+    import aerospike
+    from aerospike_helpers.discovery import SeedCandidateContext, SeedCandidateProvider, SeedHost
+
+    class ConsulSeeds(SeedCandidateProvider):
+        def __init__(self, options: dict) -> None:
+            self.service: str = options["service"]
+
+        def refresh_seed_candidates(self, context: SeedCandidateContext) -> list[SeedHost]:
+            # The health endpoint of the Consul agent on this host, for the instances that pass their checks
+            url = f"http://127.0.0.1:8500/v1/health/service/{self.service}?passing"
+            with urllib.request.urlopen(url, timeout=2) as response:
+                entries = json.load(response)
+            seeds: list[SeedHost] = []
+            for entry in entries:
+                # A service without an address of its own uses the address of its node
+                address = entry["Service"]["Address"] or entry["Node"]["Address"]
+                seeds.append((address, entry["Service"]["Port"]))
+            return seeds
+
+        def needs_periodic_refresh(self) -> bool:
+            return True
+
+    config = {
+        "config_provider": aerospike.ConfigProvider("/etc/aerospike/client.yml"),
+        "discovery": {"registered_providers": {"consul": ConsulSeeds}},
+    }
+
+Pass **config** to :func:`aerospike.client`, with the file below at the path of the **config_provider**:
+
+.. code-block:: yaml
+
+    version: 1.2.0
+    static:
+      client:
+        discovery:
+          provider: consul
+          merge_policy: discovery_only
+          service: aerospike
+
+* The factory receives every other key of the ``discovery`` block of the file as an option, **merge_policy** and
+  the other **discovery** keys included. The values are typed as YAML types them: :py:obj:`None`, :class:`bool`,
+  :class:`int`, :class:`float`, :class:`str`, :class:`list`, and :class:`dict` for a map.
+* The factory is called when the client is created, and again when :meth:`Client.connect` follows
+  :meth:`Client.close`, with the same options. Each call must return a new provider. :meth:`Client.close` closes
+  the provider that the factory built, unlike a provider that **provider** sets, which is closed when the client
+  object is destroyed. If the factory fails when :meth:`Client.connect` calls it, connecting raises
+  :exc:`~aerospike.exception.SeedDiscoveryFailed`.
+* The provider follows the rules of a :class:`~aerospike_helpers.discovery.SeedCandidateProvider` that
+  **provider** sets, including that **execution_mode** must be ``"thread"``. If the file sets it to ``"tend"``,
+  connecting raises :exc:`~aerospike.exception.ParamError`.
+* A provider that the file selects replaces the **provider** of the client config, and the client logs a warning.
+  If the file selects none, the client config applies.
+* The file is read when the client is created, so a change to the selected name or its options applies to a
+  client that is created afterwards.
+* **hosts** can be empty if the file selects a provider. If it does not, connecting raises
+  :exc:`~aerospike.exception.ParamError`.
+* When the client is created, a file that selects a name that is not registered, or whose factory raises an
+  exception or does not return a :class:`~aerospike_helpers.discovery.SeedCandidateProvider`, is rejected as a
+  whole: the client logs the error, and uses the client config without the file.
 
 Constants
 =========
@@ -1601,11 +1848,21 @@ Flags used by list sort.
 
 .. data:: LIST_SORT_DEFAULT
 
-    Default. Preserve duplicates when sorting the list.
+    Default. Sort the list in ascending order and preserve duplicates.
+
+.. data:: LIST_SORT_DESCENDING
+
+    Sort the list in descending order and preserve duplicates.
+
+    This sorts the elements that are in the list at the time of the operation. It does not change the list order
+    (:data:`LIST_UNORDERED` or :data:`LIST_ORDERED`), so an unordered list stays unordered, and an ordered list stays in
+    ascending order.
+
+    Combining this flag with :data:`LIST_SORT_DROP_DUPLICATES` is not supported and fails on the server.
 
 .. data:: LIST_SORT_DROP_DUPLICATES
 
-    Drop duplicate values when sorting the list.
+    Sort the list in ascending order and drop duplicate values.
 
 Maps
 ----
@@ -2074,6 +2331,17 @@ Permission codes define the type of permission granted for a user's role.
 .. data:: PRIV_SINDEX_ADMIN
 
     User can perform secondary index administration actions. Examples include create/drop index. Global scope only. Requires server version 6.0+
+
+.. data:: PRIV_BACKUP_ADMIN
+
+    User can perform backup administration actions. Examples include starting and aborting a backup. Global scope only.
+    Requires server version 8.2.1+. In server version 8.2.1, the server only accepts this privilege when it is started
+    with ``--preview backup-restore``. Otherwise, it raises :exc:`~aerospike.exception.InvalidPrivilege`.
+
+.. data:: PRIV_RESTORE_ADMIN
+
+    User can perform restore administration actions. Examples include starting and aborting a restore. Global scope only.
+    See :data:`PRIV_BACKUP_ADMIN` for server version and preview requirements.
 
 
 .. _regex_constants:

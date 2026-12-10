@@ -1,4 +1,5 @@
-"""Driver for the l5-aws harness in aerospike-client-conformance (l5-aws/DRIVER.md there, contract version 1).
+"""Driver for the l5-aws harness in aerospike-client-conformance (l5-aws/DRIVER.md there, contract version 5,
+with the TLS flags of version 4).
 
 Builds a client from the flags, runs a retrying load, and writes what the client sees to stdout as JSON
 lines while it answers the commands it reads from stdin. It measures and reports; the harness asserts.
@@ -11,9 +12,11 @@ client holds is reported active: the C client deactivates a node in the same ten
 """
 
 import argparse
+import errno
 import importlib.metadata
 import json
 import os
+import select
 import socket
 import sys
 import threading
@@ -23,7 +26,7 @@ from typing import Any, Callable, Optional, TextIO, Union
 import aerospike
 from aerospike import exception as e
 
-CONTRACT = 1
+CONTRACT = 5
 PARTITIONS = 4096
 POLL_MS = 10
 HEARTBEAT_MS = 100
@@ -31,6 +34,7 @@ REACH_INTERVAL_MS = 500
 REACH_TIMEOUT_MS = 1000
 PROBE_INTERVAL_MS = 10
 PROBE_CONNECT_MS = 50
+SERVING_ROUNDS = 3
 WATCH_BOUND_MS = 60000
 QUIT_MS = 30000
 KEY_SEARCH_LIMIT = 1000000
@@ -150,6 +154,8 @@ def parse_options(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--set", required=True)
     parser.add_argument("--workers", type=positive, default=4)
     parser.add_argument("--keys", type=positive, default=1000)
+    parser.add_argument("--tls-name")
+    parser.add_argument("--tls-ca-file")
     parser.add_argument("--client-log", choices=CLIENT_LOG, default="warn")
     options = parser.parse_args(argv)
 
@@ -157,6 +163,13 @@ def parse_options(argv: list[str]) -> argparse.Namespace:
         parser.error("--shape port-map needs --port-map")
     if options.shape != "port-map" and options.port_map is not None:
         parser.error("--port-map only with --shape port-map")
+    if options.tls_ca_file is not None and options.tls_name is None:
+        parser.error("--tls-ca-file only with --tls-name")
+    if options.tls_name is not None and options.tls_ca_file is None:
+        # The client loads no default trust store, so TLS without a CA file never connects.
+        parser.error("--tls-name needs --tls-ca-file")
+    if options.tls_ca_file is not None and not os.access(options.tls_ca_file, os.R_OK):
+        parser.error(f"cannot read --tls-ca-file: {options.tls_ca_file}")
     options.password = os.environ.get("AEROSPIKE_ADMIN_PASSWORD")
     if options.user is not None and options.password is None:
         parser.error("--user needs AEROSPIKE_ADMIN_PASSWORD in the environment")
@@ -189,6 +202,10 @@ def client_config(options: argparse.Namespace) -> dict[str, Any]:
         "connect_timeout": options.timeout,
         "policies": {"read": command_policy(options), "write": command_policy(options)},
     }
+    if options.tls_name is not None:
+        # The seed is validated against tls_name; each peer against the tls-name the cluster lists for it.
+        config["hosts"] = [(*options.seed, options.tls_name)]
+        config["tls"] = {"enable": True, "cafile": options.tls_ca_file}
     if options.user is not None:
         config["user"] = options.user
         config["password"] = options.password
@@ -197,12 +214,14 @@ def client_config(options: argparse.Namespace) -> dict[str, Any]:
 
 class Load:
     """Each worker runs one command at a time, and issues a failed command again after one tend interval
-    until it succeeds."""
+    until it succeeds. Each failed attempt writes a failure with the time its attempt started, so the
+    harness can tell an attempt sent before a routing change from one sent after it."""
 
-    def __init__(self, client: aerospike.Client, options: argparse.Namespace,
+    def __init__(self, client: aerospike.Client, options: argparse.Namespace, out: "Output",
                  on_first_success: Callable[[], None]) -> None:
         self.client = client
         self.options = options
+        self.out = out
         self.on_first_success = on_first_success
         self.policy = command_policy(options)
         self.lock = threading.Lock()
@@ -228,6 +247,7 @@ class Load:
             key = (self.options.namespace, self.options.set, f"load-{k}")
             first_ns = time.monotonic_ns()
             while True:
+                started_at = now()
                 try:
                     if i % 2 == 0:
                         self.client.put(key, {"v": i}, policy=self.policy)
@@ -237,18 +257,19 @@ class Load:
                 except e.RecordNotFound:
                     break
                 except e.AerospikeError as error:
-                    self.record_failure(error)
+                    self.record_failure(error, started_at)
                 if self.stop_event.wait(self.options.tend_interval / 1000):
                     return
             end_ns = time.monotonic_ns()
             self.record_success(first_ns, end_ns)
             i += 1
 
-    def record_failure(self, error: e.AerospikeError) -> None:
+    def record_failure(self, error: e.AerospikeError, started_at: int) -> None:
         message = error_message(error)
         with self.lock:
             self.failed += 1
             self.last_error = message
+        self.out.write({"type": "failure", "startedAt": started_at, "message": message})
 
     def record_success(self, first_ns: int, end_ns: int) -> None:
         with self.lock:
@@ -284,8 +305,9 @@ class Load:
 
 
 class Watch:
-    """Probe HOST:PORT every PROBE_INTERVAL_MS until it accepts a connection, then check every
-    PROBE_INTERVAL_MS whether the node is usable, and reply."""
+    """Connect to every address HOST resolves to, at PORT, every PROBE_INTERVAL_MS until SERVING_ROUNDS
+    rounds in a row connect to all of them, then check every PROBE_INTERVAL_MS whether the node is usable,
+    and reply."""
 
     def __init__(self, driver: "Driver", address: str, host: str, port: int, node: str) -> None:
         self.driver = driver
@@ -296,8 +318,11 @@ class Watch:
         self.stop_event = threading.Event()
         self.thread = threading.Thread(target=every, args=(PROBE_INTERVAL_MS, self.stop_event, self.tick),
                                        name="l5-watch", daemon=True)
+        self.serving_rounds = 0
+        self.serving_start: Optional[int] = None
         self.serving_at = None
         self.last_closed_at = None
+        self.addresses: dict[str, Optional[int]] = {}
 
     def start(self) -> None:
         self.thread.start()
@@ -310,11 +335,9 @@ class Watch:
     def tick(self) -> None:
         try:
             if self.serving_at is None:
-                t = now()
-                if not self.connects():
-                    self.last_closed_at = t
+                self.probe_round()
+                if self.serving_at is None:
                     return
-                self.serving_at = t
             t = now()
             if self.driver.usable(self.node):
                 self.reply(t)
@@ -324,32 +347,79 @@ class Watch:
             self.driver.error(f"watch {self.address} {self.node}: {error_message(error)}")
             self.finish()
 
-    def connects(self) -> bool:
-        """Connect to the first address HOST resolves to, as a new listener serves on one endpoint address
-        before the others."""
+    def probe_round(self) -> None:
+        """Run one round. The listener serves from the start of the first of SERVING_ROUNDS rounds in a row
+        in which every address connected, and a round in which one did not restarts the count."""
+        t = now()
+        if not self.connect_all(t):
+            self.serving_rounds = 0
+            self.last_closed_at = t
+            return
+        if self.serving_rounds == 0:
+            self.serving_start = t
+        self.serving_rounds += 1
+        if self.serving_rounds == SERVING_ROUNDS:
+            self.serving_at = self.serving_start
+
+    def connect_all(self, t: int) -> bool:
+        """Resolve HOST and connect to every address at once, each within PROBE_CONNECT_MS, since the client
+        may connect to any of them, then close them. An address that connects for the first time is recorded
+        at t. Return whether every address connected."""
         try:
-            addresses = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
+            resolved = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
         except OSError:
             return False
-        family, kind, proto, _, address = addresses[0]
-        with socket.socket(family, kind, proto) as probe:
-            probe.settimeout(PROBE_CONNECT_MS / 1000)
-            try:
-                probe.connect(address)
-            except OSError:
-                return False
-        return True
+
+        probes: dict[str, socket.socket] = {}
+        waiting: dict[socket.socket, str] = {}
+        connected: set[str] = set()
+        try:
+            for family, kind, proto, _, sockaddr in resolved:
+                ip = sockaddr[0]
+                if ip in probes:
+                    continue
+                self.addresses.setdefault(ip, None)
+                probe = socket.socket(family, kind, proto)
+                probes[ip] = probe
+                probe.setblocking(False)
+                code = probe.connect_ex(sockaddr)
+                if code == 0:
+                    connected.add(ip)
+                elif code == errno.EINPROGRESS:
+                    waiting[probe] = ip
+
+            deadline = time.monotonic() + PROBE_CONNECT_MS / 1000
+            while waiting:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                sockets = list(waiting)
+                _, writable, _ = select.select([], sockets, [], remaining)
+                for probe in writable:
+                    ip = waiting.pop(probe)
+                    if probe.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0:
+                        connected.add(ip)
+        finally:
+            for probe in probes.values():
+                probe.close()
+
+        for ip in connected:
+            if self.addresses[ip] is None:
+                self.addresses[ip] = t
+        return len(probes) > 0 and len(connected) == len(probes)
 
     def reply(self, usable_at: Optional[int]) -> None:
         usable_ms = None
         if usable_at is not None:
             usable_ms = usable_at - self.serving_at
+        addresses = [{"address": ip, "firstConnectedAt": at} for ip, at in self.addresses.items()]
         self.driver.out.write({
             "type": "watch",
             "address": self.address,
             "node": self.node,
             "servingAt": self.serving_at,
             "lastClosedAt": self.last_closed_at,
+            "addresses": addresses,
             "usableAt": usable_at,
             "usableMs": usable_ms,
             "ownershipChecked": False,
@@ -361,12 +431,43 @@ class Watch:
         self.driver.end_watch(self)
 
 
+class Tally:
+    """The outcomes of the puts and gets of one serve or large command."""
+
+    def __init__(self) -> None:
+        self.written = 0
+        self.read = 0
+        self.mismatched = 0
+        self.failures = 0
+        self.first_failure: Optional[str] = None
+        self.max_ns = 0
+
+    def fail(self, message: str) -> None:
+        self.failures += 1
+        if self.first_failure is None:
+            self.first_failure = message
+
+    def slowest(self, started_ns: int) -> None:
+        """Keep the time since started_ns if it is the longest of any single put or get."""
+        self.max_ns = max(self.max_ns, time.monotonic_ns() - started_ns)
+
+    def counts(self) -> dict[str, Optional[Union[int, str]]]:
+        return {
+            "written": self.written,
+            "read": self.read,
+            "mismatched": self.mismatched,
+            "failures": self.failures,
+            "firstFailure": self.first_failure,
+        }
+
+
 class Driver:
     def __init__(self, options: argparse.Namespace, out: Output, client: aerospike.Client) -> None:
         self.options = options
         self.out = out
         self.client = client
-        self.load = Load(client, options, self.ready)
+        self.policy = command_policy(options)
+        self.load = Load(client, options, out, self.ready)
         self.stop_event = threading.Event()
         self.routing = threading.Thread(target=every, args=(POLL_MS, self.stop_event, self.poll), name="l5-routing",
                                         daemon=True)
@@ -411,9 +512,11 @@ class Driver:
             self.out.write({"type": "reset"})
         elif name == "watch" and len(words) == 3:
             self.start_watch(words[1], words[2])
+        elif name == "large" and len(words) == 4:
+            self.large(words[1], words[2], words[3])
         elif name == "quit" and len(words) == 1:
             return False
-        elif name in ("serve", "reset", "watch", "quit"):
+        elif name in ("serve", "reset", "watch", "large", "quit"):
             self.error(f"malformed command: {line.strip()}")
         else:
             self.error(f"unknown command: {line.strip()}")
@@ -563,51 +666,80 @@ class Driver:
                 found += 1
 
         start_ns = time.monotonic_ns()
-        policy = command_policy(self.options)
-        written = 0
-        read = 0
-        mismatched = 0
-        failures = 0
-        first_failure = None
+        tally = Tally()
         for partition, key in enumerate(keys):
-            failure = None
             if key is None:
-                failure = f"partition {partition}: no key in {KEY_SEARCH_LIMIT} candidates"
-            value = f"{step}-{partition}"
-            if failure is None:
-                try:
-                    self.client.put(key, {"v": value}, policy=policy)
-                    written += 1
-                except e.AerospikeError as error:
-                    failure = f"partition {partition} put: {error_message(error)}"
-            if failure is None:
-                try:
-                    _, _, bins = self.client.get(key, policy=policy)
-                    if bins.get("v") == value:
-                        read += 1
-                    else:
-                        mismatched += 1
-                except e.RecordNotFound:
-                    mismatched += 1
-                except e.AerospikeError as error:
-                    failure = f"partition {partition} get: {error_message(error)}"
-            if failure is not None:
-                failures += 1
-                if first_failure is None:
-                    first_failure = failure
+                tally.fail(f"partition {partition}: no key in {KEY_SEARCH_LIMIT} candidates")
+                continue
+            self.put_get(key, f"{step}-{partition}", f"partition {partition}", tally)
 
         elapsed_ms = (time.monotonic_ns() - start_ns) // 1000000
         self.out.write({
             "type": "served",
             "step": step,
             "partitions": PARTITIONS,
-            "written": written,
-            "read": read,
-            "mismatched": mismatched,
-            "failures": failures,
-            "firstFailure": first_failure,
+            **tally.counts(),
             "elapsedMs": elapsed_ms,
         })
+
+    def large(self, step: str, size_text: str, keys_text: str) -> None:
+        """Write and read keys STEP-0 to STEP-<keys - 1>, each with a string of exactly size characters that
+        starts with the key's name."""
+        malformed = f"malformed command: large {step} {size_text} {keys_text}"
+        try:
+            size = positive(size_text)
+            keys = positive(keys_text)
+        except argparse.ArgumentTypeError:
+            self.error(malformed)
+            return
+        if size < len(f"{step}-{keys - 1}"):
+            self.error(malformed)
+            return
+
+        start_ns = time.monotonic_ns()
+        tally = Tally()
+        for i in range(keys):
+            name = f"{step}-{i}"
+            key = (self.options.namespace, self.options.set, name)
+            self.put_get(key, name.ljust(size, "x"), f"key {name}", tally)
+
+        elapsed_ms = (time.monotonic_ns() - start_ns) // 1000000
+        self.out.write({
+            "type": "large",
+            "step": step,
+            "bytes": size,
+            "keys": keys,
+            **tally.counts(),
+            "maxMs": tally.max_ns // 1000000,
+            "elapsedMs": elapsed_ms,
+        })
+
+    def put_get(self, key: tuple[str, str, str], value: str, what: str, tally: Tally) -> None:
+        """Put value in bin v of key, then get it, one attempt each, and count the outcome in tally. A failed
+        put skips the get."""
+        started_ns = time.monotonic_ns()
+        try:
+            self.client.put(key, {"v": value}, policy=self.policy)
+            tally.written += 1
+        except e.AerospikeError as error:
+            tally.fail(f"{what} put: {error_message(error)}")
+            return
+        finally:
+            tally.slowest(started_ns)
+
+        started_ns = time.monotonic_ns()
+        try:
+            _, _, bins = self.client.get(key, policy=self.policy)
+            if bins.get("v") == value:
+                tally.read += 1
+            else:
+                tally.mismatched += 1
+        except e.RecordNotFound:
+            tally.mismatched += 1
+        except e.AerospikeError as error:
+            tally.fail(f"{what} get: {error_message(error)}")
+        finally:
+            tally.slowest(started_ns)
 
 
 def main(argv: list[str]) -> int:
