@@ -4,6 +4,7 @@ from .test_base_class import TestBaseClass
 
 import aerospike
 from aerospike import exception as e
+from aerospike_helpers.operations import list_operations
 from aerospike_helpers.operations import string_operations
 from aerospike_helpers.operations import operations
 
@@ -313,43 +314,43 @@ class TestOperateOrdered(object):
         [
             (
                 [
-                    {"op": aerospike.OP_LIST_APPEND, "bin": "int_bin", "val": 7},
-                    {"op": aerospike.OP_LIST_GET, "bin": "int_bin", "index": 4},
+                    list_operations.list_append(bin_name="int_bin", value=7),
+                    list_operations.list_get(bin_name="int_bin", index=4),
                 ],
                 [("int_bin", 5), ("int_bin", 7)],
             ),
             (
                 [
-                    {"op": aerospike.OP_LIST_APPEND_ITEMS, "bin": "int_bin", "val": [7, 9]},
-                    {"op": aerospike.OP_LIST_GET_RANGE, "bin": "int_bin", "index": 3, "val": 3},
+                    list_operations.list_append_items(bin_name="int_bin", values=[7, 9]),
+                    list_operations.list_get_range(bin_name="int_bin", index=3, count=3),
                 ],
                 [("int_bin", 6), ("int_bin", [4, 7, 9])],
             ),
             (
                 [
-                    {"op": aerospike.OP_LIST_INSERT, "bin": "int_bin", "val": 7, "index": 2},
-                    {"op": aerospike.OP_LIST_POP, "bin": "int_bin", "index": 2},
+                    list_operations.list_insert(bin_name="int_bin", index=2, value=7),
+                    list_operations.list_pop(bin_name="int_bin", index=2),
                 ],
                 [("int_bin", 5), ("int_bin", 7)],
             ),
             (
                 [
-                    {"op": aerospike.OP_LIST_INSERT_ITEMS, "bin": "int_bin", "val": [7, 9], "index": 2},
-                    {"op": aerospike.OP_LIST_POP_RANGE, "bin": "int_bin", "index": 2, "val": 2},
+                    list_operations.list_insert_items(bin_name="int_bin", index=2, values=[7, 9]),
+                    list_operations.list_pop_range(bin_name="int_bin", index=2, count=2),
                 ],
                 [("int_bin", 6), ("int_bin", [7, 9])],
             ),
             (
                 [
-                    {"op": aerospike.OP_LIST_SET, "bin": "int_bin", "index": 2, "val": 18},
-                    {"op": aerospike.OP_LIST_GET, "bin": "int_bin", "index": 2},
+                    list_operations.list_set(bin_name="int_bin", index=2, value=18),
+                    list_operations.list_get(bin_name="int_bin", index=2),
                 ],
                 [("int_bin", 18)],
             ),
             (
                 [
-                    {"op": aerospike.OP_LIST_SET, "bin": "int_bin", "index": 6, "val": 10},
-                    {"op": aerospike.OP_LIST_GET, "bin": "int_bin", "index": 6},
+                    list_operations.list_set(bin_name="int_bin", index=6, value=10),
+                    list_operations.list_get(bin_name="int_bin", index=6),
                 ],
                 [("int_bin", 10)],
             ),
@@ -370,23 +371,23 @@ class TestOperateOrdered(object):
         [
             (
                 [
-                    {"op": aerospike.OP_LIST_REMOVE, "bin": "int_bin", "index": 2},
+                    list_operations.list_remove(bin_name="int_bin", index=2),
                 ],
                 [("int_bin", 1)],
             ),
             (
                 [
-                    {"op": aerospike.OP_LIST_REMOVE_RANGE, "bin": "int_bin", "index": 2, "val": 2},
+                    list_operations.list_remove_range(bin_name="int_bin", index=2, count=2),
                 ],
                 [("int_bin", 2)],
             ),
             (
                 [
-                    {"op": aerospike.OP_LIST_TRIM, "bin": "int_bin", "index": 2, "val": 2},
+                    list_operations.list_trim(bin_name="int_bin", index=2, count=2),
                 ],
                 [("int_bin", 2)],
             ),
-            ([{"op": aerospike.OP_LIST_CLEAR, "bin": "int_bin"}], []),
+            ([list_operations.list_clear(bin_name="int_bin")], []),
         ],
     )
     def test_pos_operate_ordered_with_list_remove_operations(self, list, expected):
@@ -404,7 +405,7 @@ class TestOperateOrdered(object):
         Invoke operate_ordered() with list_size operation
         """
         key = ("test", "demo", "list_key")
-        list = [{"op": aerospike.OP_LIST_SIZE, "bin": "int_bin"}]
+        list = [list_operations.list_size(bin_name="int_bin")]
 
         key, _, bins = self.as_connection.operate_ordered(key, list)
 
@@ -415,7 +416,7 @@ class TestOperateOrdered(object):
         Invoke operate_ordered() list_get_range op and value out of bounds
         """
         key = ("test", "demo", "list_key")
-        list = [{"op": aerospike.OP_LIST_GET_RANGE, "bin": "int_bin", "index": 2, "val": 9}]
+        list = [list_operations.list_get_range(bin_name="int_bin", index=2, count=9)]
 
         (key, meta, bins) = self.as_connection.operate_ordered(key, list)
 
@@ -426,7 +427,7 @@ class TestOperateOrdered(object):
         Invoke operate_ordered() with list_trimoperation and value is negative
         """
         key = ("test", "demo", "list_key")
-        list = [{"op": aerospike.OP_LIST_TRIM, "bin": "int_bin", "index": 1, "val": -9}]
+        list = [list_operations.list_trim(bin_name="int_bin", index=1, count=-9)]
 
         (key, meta, bins) = self.as_connection.operate_ordered(key, list)
 
@@ -441,7 +442,7 @@ class TestOperateOrdered(object):
         Invoke operate_ordered()-list_insert and item index is a negative value
         """
         key = ("test", "demo", "list_key")
-        list = [{"op": aerospike.OP_LIST_INSERT, "bin": "int_bin", "index": -2, "val": 9}]
+        list = [list_operations.list_insert(bin_name="int_bin", index=-2, value=9)]
 
         (key, meta, bins) = self.as_connection.operate_ordered(key, list)
 
@@ -456,34 +457,36 @@ class TestOperateOrdered(object):
         [
             (
                 [
-                    {"op": aerospike.OP_LIST_APPEND, "bin": "string_bin", "val": {"new_val": 1}},
-                    {"op": aerospike.OP_LIST_GET, "bin": "string_bin", "index": 4},
+                    list_operations.list_append(bin_name="string_bin", value={"new_val": 1}),
+                    list_operations.list_get(bin_name="string_bin", index=4),
                 ],
                 [("string_bin", 5), ("string_bin", {"new_val": 1})],
             ),
             (
                 [
-                    {"op": aerospike.OP_LIST_APPEND_ITEMS, "bin": "string_bin", "val": [["z", "x"], ["y", "w"]]},
-                    {"op": aerospike.OP_LIST_GET_RANGE, "bin": "string_bin", "index": 3, "val": 3},
+                    list_operations.list_append_items(
+                        bin_name="string_bin",
+                        values=[["z", "x"], ["y", "w"]],
+                    ),
+                    list_operations.list_get_range(bin_name="string_bin", index=3, count=3),
                 ],
                 [("string_bin", 6), ("string_bin", ["d", ["z", "x"], ["y", "w"]])],
             ),
             (
                 [
-                    {"op": aerospike.OP_LIST_INSERT, "bin": "string_bin", "val": True, "index": 2},
-                    {"op": aerospike.OP_LIST_POP, "bin": "string_bin", "index": 2},
+                    list_operations.list_insert(bin_name="string_bin", index=2, value=True),
+                    list_operations.list_pop(bin_name="string_bin", index=2),
                 ],
                 [("string_bin", 5), ("string_bin", True)],
             ),
             (
                 [
-                    {
-                        "op": aerospike.OP_LIST_INSERT_ITEMS,
-                        "bin": "string_bin",
-                        "val": [bytearray("abc", "utf-8"), "xyz"],
-                        "index": 2,
-                    },
-                    {"op": aerospike.OP_LIST_POP_RANGE, "bin": "string_bin", "index": 2, "val": 2},
+                    list_operations.list_insert_items(
+                        bin_name="string_bin",
+                        index=2,
+                        values=[bytearray("abc", "utf-8"), "xyz"],
+                    ),
+                    list_operations.list_pop_range(bin_name="string_bin", index=2, count=2),
                 ],
                 [("string_bin", 6), ("string_bin", [bytearray(b"abc"), "xyz"])],
             ),
@@ -845,7 +848,7 @@ class TestOperateOrdered(object):
         Invoke operate_ordered() with a list op and bin does not contain list
         """
         key = ("test", "demo", 1)
-        list = [{"op": aerospike.OP_LIST_INSERT, "bin": "age", "index": 2, "val": 9}]
+        list = [list_operations.list_insert(bin_name="age", index=2, value=9)]
 
         with pytest.raises(e.BinIncompatibleType) as excinfo:
             (key, _, _) = self.as_connection.operate_ordered(key, list)
@@ -858,7 +861,7 @@ class TestOperateOrdered(object):
         key = ("test", "demo", "list_key")
 
         list = [
-            {"op": aerospike.OP_LIST_APPEND_ITEMS, "bin": "int_bin", "val": 7},
+            list_operations.list_append_items(bin_name="int_bin", values=7),
         ]
 
         with pytest.raises(e.ParamError) as excinfo:
