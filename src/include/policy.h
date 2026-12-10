@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2026 Aerospike, Inc.
+ * Copyright 2013-2021 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -392,5 +392,13 @@ as_status pyobject_to_batch_remove_policy(AerospikeClient *self, as_error *err,
 int set_as_metrics_policy_using_pyobject(as_error *err,
                                          PyObject *py_metrics_policy,
                                          as_metrics_policy *metrics_policy);
+
+typedef struct {
+    // Use listener name for error messages
+    const char *listener_name;
+    PyObject *py_callback;
+} PyListenerData;
+
+void free_py_listener_data(PyListenerData *py_listener_data);
 
 #define POLICY_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE "policy"

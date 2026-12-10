@@ -46,6 +46,8 @@ PyObject *AerospikeClient_EnableMetrics(AerospikeClient *self, PyObject *args,
 
     // To be passed into C client
     as_metrics_policy *metrics_policy_ref;
+    // If enable_metrics() succeeds, our heap-allocated udata will be free'd later when metrics is disabled (like when client.close() is called)
+    bool free_udata_as_py_listener_data = false;
 
     if (py_metrics_policy == NULL || py_metrics_policy == Py_None) {
         // Use C client's config metrics policy
@@ -62,6 +64,12 @@ PyObject *AerospikeClient_EnableMetrics(AerospikeClient *self, PyObject *args,
         }
     }
 
+    // 2 scenarios:
+    // 1. If the user passes their own MetricsPolicy and MetricsListeners object to client.enable_metrics(), udata is NOT NULL and set to heap-allocated PyListenerData
+    // 2. Otherwise, udata is NULL.
+    free_udata_as_py_listener_data =
+        metrics_policy_ref && metrics_policy.metrics_listeners.udata != NULL;
+
     Py_BEGIN_ALLOW_THREADS
     aerospike_enable_metrics(self->as, &err, metrics_policy_ref);
     Py_END_ALLOW_THREADS
@@ -72,9 +80,18 @@ CLEANUP_ON_ERROR:
         as_metrics_policy_destroy(metrics_policy_ref);
     }
 
-    if (err.code == AEROSPIKE_METRICS_CONFLICT) {
-        as_log_warn(err.message);
-        as_error_reset(&err);
+    if (err.code != AEROSPIKE_OK) {
+        if (err.code == AEROSPIKE_METRICS_CONFLICT) {
+            as_log_warn(err.message);
+            as_error_reset(&err);
+            // Even though we aren't raising an exception, the C client's enable_metrics() failed
+            // so we still have to clean up udata now (see below)
+        }
+
+        if (free_udata_as_py_listener_data) {
+            free_py_listener_data(
+                (PyListenerData *)metrics_policy.metrics_listeners.udata);
+        }
     }
 
     if (err.code != AEROSPIKE_OK) {

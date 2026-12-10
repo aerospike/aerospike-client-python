@@ -17,7 +17,6 @@
 import inspect
 
 import aerospike
-from aerospike_helpers import metrics
 from aerospike_helpers.expressions import base
 from aerospike_helpers.operations import map_operations
 from aerospike_helpers.operations import operations
@@ -92,25 +91,6 @@ def test_removed_client_methods_are_not_exposed() -> None:
 
     assert hasattr(aerospike.Client, "admin_get_role")
     assert hasattr(aerospike.Client, "admin_get_roles")
-
-
-def test_removed_metrics_listener_api_is_not_exposed() -> None:
-    removed_names = (
-        "Cluster",
-        "MetricsListeners",
-        "NamespaceMetrics",
-        "Node",
-    )
-    for name in removed_names:
-        assert not hasattr(metrics, name)
-
-    policy_parameters = inspect.signature(metrics.MetricsPolicy).parameters
-    assert "interval" not in policy_parameters
-    assert "metrics_listeners" not in policy_parameters
-    assert "export_interval" in policy_parameters
-    assert hasattr(metrics, "ClusterStats")
-    assert hasattr(metrics, "ConnectionStats")
-    assert hasattr(metrics, "NodeStats")
 
 
 def test_removed_helper_api_is_not_exposed() -> None:

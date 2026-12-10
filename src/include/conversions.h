@@ -204,6 +204,11 @@ as_status set_error_details_in_py_batch_record(as_error *err,
                                                uint32_t subcode,
                                                const char *message);
 
+PyObject *create_py_cluster_from_as_cluster(as_error *error_p,
+                                            struct as_cluster_s *cluster);
+PyObject *create_py_node_from_as_node(as_error *error_p,
+                                      struct as_node_s *node);
+
 // obj must be non-NULL
 // Checks if pyobject is an instance of a class type defined in aerospike_helpers or one of its submodules
 // If expected_submodule_name is NULL, the type is expected to be defined directly in the aerospike_helpers package
