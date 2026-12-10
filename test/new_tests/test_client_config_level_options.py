@@ -228,7 +228,6 @@ def test_setting_rack_aware():
     config["rack_aware"] = True
     config["rack_id"] = 1
     config["policies"]["batch"]["replica"] = aerospike.POLICY_REPLICA_PREFER_RACK
-    config["policies"]["scan"]["replica"] = aerospike.POLICY_REPLICA_PREFER_RACK
     config["policies"]["query"]["replica"] = aerospike.POLICY_REPLICA_PREFER_RACK
     aerospike.client(config)
 
