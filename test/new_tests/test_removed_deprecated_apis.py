@@ -63,27 +63,27 @@ def test_retained_operation_constants_are_exposed() -> None:
 
 
 def test_legacy_operation_constants_are_exposed() -> None:
-    private_only_names = (
-        "_OP_LIST_JOIN",
-        "_OP_LIST_JOIN_SEPARATOR",
+    legacy_names = (
+        "OP_LIST_APPEND",
+        "OP_LIST_GET_BY_VALUE_RANK_RANGE_REL",
+        "OP_LIST_REMOVE_BY_RANK_RANGE_TO_END",
+        "OP_MAP_SET_POLICY",
+        "OP_MAP_DECREMENT",
+        "OP_MAP_GET_BY_RANK_RANGE_TO_END",
     )
-    private_prefixes = (
-        "_OP_LIST_",
-        "_OP_MAP_",
-    )
-    for private_name in dir(aerospike):
-        if private_name in private_only_names:
-            continue
-        if not private_name.startswith(private_prefixes):
-            continue
-
-        public_name = private_name[1:]
-        assert hasattr(aerospike, public_name)
-        public_value = getattr(aerospike, public_name)
-        private_value = getattr(aerospike, private_name)
-        assert public_value == private_value
+    for name in legacy_names:
+        assert hasattr(aerospike, name)
 
     assert aerospike.OP_MAP_DECREMENT == 1105
+
+    # These were never public, so they are only exposed with a leading underscore.
+    private_only_names = (
+        "OP_LIST_JOIN",
+        "OP_LIST_JOIN_SEPARATOR",
+    )
+    for name in private_only_names:
+        assert not hasattr(aerospike, name)
+        assert hasattr(aerospike, f"_{name}")
 
 
 def test_removed_client_methods_are_not_exposed() -> None:
@@ -123,10 +123,10 @@ def test_removed_helper_api_is_not_exposed() -> None:
     assert "ttl" not in inspect.signature(operations.touch).parameters
 
 
-def test_map_operation_helpers_use_private_opcodes() -> None:
+def test_map_decrement_is_a_negated_map_increment() -> None:
     increment_operation = map_operations.map_increment("bin", "key", -1)
-    assert increment_operation["op"] == aerospike._OP_MAP_INCREMENT
+    assert increment_operation["op"] == aerospike.OP_MAP_INCREMENT
 
     decrement_operation = map_operations.map_decrement(bin_name="bin", key="key", amount=1)
-    assert decrement_operation["op"] == aerospike._OP_MAP_INCREMENT
+    assert decrement_operation["op"] == aerospike.OP_MAP_INCREMENT
     assert decrement_operation["val"] == -1

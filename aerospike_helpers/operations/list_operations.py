@@ -1,5 +1,5 @@
 ##########################################################################
-# Copyright 2013-2026 Aerospike, Inc.
+# Copyright 2013-2021 Aerospike, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -67,7 +67,7 @@ def list_create(bin_name: str, list_order: int, pad: bool, persist_index: bool, 
             specifying the path to nested list. If not defined, the top-level list is used.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_CREATE,
+        OP_KEY: aerospike.OP_LIST_CREATE,
         BIN_KEY: bin_name,
         LIST_ORDER_KEY: list_order,
         PAD_KEY: pad,
@@ -99,7 +99,7 @@ def list_append(bin_name: str, value, policy: Optional[dict] = None, ctx: Option
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`.
         The format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_APPEND, BIN_KEY: bin_name, VALUE_KEY: value}
+    op_dict = {OP_KEY: aerospike.OP_LIST_APPEND, BIN_KEY: bin_name, VALUE_KEY: value}
 
     if policy:
         op_dict[LIST_POLICY_KEY] = policy
@@ -127,7 +127,7 @@ def list_append_items(bin_name: str, values, policy: Optional[dict] = None, ctx:
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`.
         The format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_APPEND_ITEMS, BIN_KEY: bin_name, VALUE_KEY: values}
+    op_dict = {OP_KEY: aerospike.OP_LIST_APPEND_ITEMS, BIN_KEY: bin_name, VALUE_KEY: values}
 
     if policy:
         op_dict[LIST_POLICY_KEY] = policy
@@ -157,7 +157,7 @@ def list_insert(bin_name: str, index, value, policy: Optional[dict] = None, ctx:
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`.
         The format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_INSERT, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: value}
+    op_dict = {OP_KEY: aerospike.OP_LIST_INSERT, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: value}
 
     if policy:
         op_dict[LIST_POLICY_KEY] = policy
@@ -187,7 +187,7 @@ def list_insert_items(bin_name: str, index, values, policy: Optional[dict] = Non
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`.
         The format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_INSERT_ITEMS, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: values}
+    op_dict = {OP_KEY: aerospike.OP_LIST_INSERT_ITEMS, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: values}
 
     if policy:
         op_dict[LIST_POLICY_KEY] = policy
@@ -216,7 +216,7 @@ def list_increment(bin_name: str, index, value, policy: Optional[dict] = None, c
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`.
         The format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_INCREMENT, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: value}
+    op_dict = {OP_KEY: aerospike.OP_LIST_INCREMENT, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: value}
 
     if policy:
         op_dict[LIST_POLICY_KEY] = policy
@@ -243,7 +243,7 @@ def list_pop(bin_name: str, index, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_POP, BIN_KEY: bin_name, INDEX_KEY: index}
+    op_dict = {OP_KEY: aerospike.OP_LIST_POP, BIN_KEY: bin_name, INDEX_KEY: index}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -268,7 +268,7 @@ def list_pop_range(bin_name: str, index, count, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_POP_RANGE, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: count}
+    op_dict = {OP_KEY: aerospike.OP_LIST_POP_RANGE, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: count}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -292,7 +292,7 @@ def list_remove(bin_name: str, index, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_REMOVE, BIN_KEY: bin_name, INDEX_KEY: index}
+    op_dict = {OP_KEY: aerospike.OP_LIST_REMOVE, BIN_KEY: bin_name, INDEX_KEY: index}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -317,7 +317,7 @@ def list_remove_range(bin_name: str, index, count, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_REMOVE_RANGE, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: count}
+    op_dict = {OP_KEY: aerospike.OP_LIST_REMOVE_RANGE, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: count}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -339,7 +339,7 @@ def list_clear(bin_name: str, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_CLEAR, BIN_KEY: bin_name}
+    op_dict = {OP_KEY: aerospike.OP_LIST_CLEAR, BIN_KEY: bin_name}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -365,7 +365,7 @@ def list_set(bin_name: str, index, value, policy: Optional[dict] = None, ctx: Op
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_SET, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: value}
+    op_dict = {OP_KEY: aerospike.OP_LIST_SET, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: value}
     if policy:
         op_dict[LIST_POLICY_KEY] = policy
 
@@ -390,7 +390,7 @@ def list_get(bin_name: str, index, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_GET, BIN_KEY: bin_name, INDEX_KEY: index}
+    op_dict = {OP_KEY: aerospike.OP_LIST_GET, BIN_KEY: bin_name, INDEX_KEY: index}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -414,7 +414,7 @@ def list_get_range(bin_name: str, index, count, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_GET_RANGE, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: count}
+    op_dict = {OP_KEY: aerospike.OP_LIST_GET_RANGE, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: count}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -438,7 +438,7 @@ def list_trim(bin_name: str, index, count, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_TRIM, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: count}
+    op_dict = {OP_KEY: aerospike.OP_LIST_TRIM, BIN_KEY: bin_name, INDEX_KEY: index, VALUE_KEY: count}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -460,7 +460,7 @@ def list_size(bin_name: str, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_SIZE, BIN_KEY: bin_name}
+    op_dict = {OP_KEY: aerospike.OP_LIST_SIZE, BIN_KEY: bin_name}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -490,7 +490,7 @@ def list_get_by_index(bin_name: str, index, return_type, ctx: Optional[list] = N
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_GET_BY_INDEX,
+        OP_KEY: aerospike.OP_LIST_GET_BY_INDEX,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         INDEX_KEY: index,
@@ -525,7 +525,7 @@ def list_get_by_index_range(bin_name: str, index, return_type, count=None, inver
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_GET_BY_INDEX_RANGE,
+        OP_KEY: aerospike.OP_LIST_GET_BY_INDEX_RANGE,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         INDEX_KEY: index,
@@ -559,7 +559,7 @@ def list_get_by_rank(bin_name: str, rank, return_type, ctx: Optional[list] = Non
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_GET_BY_RANK, BIN_KEY: bin_name, RETURN_TYPE_KEY: return_type, RANK_KEY: rank}
+    op_dict = {OP_KEY: aerospike.OP_LIST_GET_BY_RANK, BIN_KEY: bin_name, RETURN_TYPE_KEY: return_type, RANK_KEY: rank}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -590,7 +590,7 @@ def list_get_by_rank_range(bin_name: str, rank, return_type, count=None, inverte
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_GET_BY_RANK_RANGE,
+        OP_KEY: aerospike.OP_LIST_GET_BY_RANK_RANGE,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         RANK_KEY: rank,
@@ -626,7 +626,7 @@ def list_get_by_value(bin_name: str, value, return_type, inverted=False, ctx: Op
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_GET_BY_VALUE,
+        OP_KEY: aerospike.OP_LIST_GET_BY_VALUE,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         VALUE_KEY: value,
@@ -660,7 +660,7 @@ def list_get_by_value_list(bin_name: str, value_list, return_type, inverted=Fals
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_GET_BY_VALUE_LIST,
+        OP_KEY: aerospike.OP_LIST_GET_BY_VALUE_LIST,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         VALUE_LIST_KEY: value_list,
@@ -704,7 +704,7 @@ def list_get_by_value_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_GET_BY_VALUE_RANGE,
+        OP_KEY: aerospike.OP_LIST_GET_BY_VALUE_RANGE,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         INVERTED_KEY: inverted,
@@ -741,7 +741,7 @@ def list_remove_by_index(bin_name: str, index, return_type, ctx: Optional[list] 
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_REMOVE_BY_INDEX,
+        OP_KEY: aerospike.OP_LIST_REMOVE_BY_INDEX,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         INDEX_KEY: index,
@@ -783,7 +783,7 @@ def list_remove_by_index_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_REMOVE_BY_INDEX_RANGE,
+        OP_KEY: aerospike.OP_LIST_REMOVE_BY_INDEX_RANGE,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         INDEX_KEY: index,
@@ -818,7 +818,7 @@ def list_remove_by_rank(bin_name: str, rank, return_type, ctx: Optional[list] = 
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_REMOVE_BY_RANK,
+        OP_KEY: aerospike.OP_LIST_REMOVE_BY_RANK,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         RANK_KEY: rank,
@@ -853,7 +853,7 @@ def list_remove_by_rank_range(bin_name: str, rank, return_type, count=None, inve
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_REMOVE_BY_RANK_RANGE,
+        OP_KEY: aerospike.OP_LIST_REMOVE_BY_RANK_RANGE,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         RANK_KEY: rank,
@@ -890,7 +890,7 @@ def list_remove_by_value(bin_name: str, value, return_type, inverted=False, ctx:
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_REMOVE_BY_VALUE,
+        OP_KEY: aerospike.OP_LIST_REMOVE_BY_VALUE,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         VALUE_KEY: value,
@@ -924,7 +924,7 @@ def list_remove_by_value_list(bin_name: str, value_list, return_type, inverted=F
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_REMOVE_BY_VALUE_LIST,
+        OP_KEY: aerospike.OP_LIST_REMOVE_BY_VALUE_LIST,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         VALUE_LIST_KEY: value_list,
@@ -964,7 +964,7 @@ def list_remove_by_value_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_REMOVE_BY_VALUE_RANGE,
+        OP_KEY: aerospike.OP_LIST_REMOVE_BY_VALUE_RANGE,
         BIN_KEY: bin_name,
         RETURN_TYPE_KEY: return_type,
         INVERTED_KEY: inverted,
@@ -997,7 +997,7 @@ def list_set_order(bin_name: str, list_order, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`.The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_SET_ORDER, BIN_KEY: bin_name, LIST_ORDER_KEY: list_order}
+    op_dict = {OP_KEY: aerospike.OP_LIST_SET_ORDER, BIN_KEY: bin_name, LIST_ORDER_KEY: list_order}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -1020,7 +1020,7 @@ def list_sort(bin_name: str, sort_flags: int = 0, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`.The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_LIST_SORT, BIN_KEY: bin_name, SORT_FLAGS_KEY: sort_flags}
+    op_dict = {OP_KEY: aerospike.OP_LIST_SORT, BIN_KEY: bin_name, SORT_FLAGS_KEY: sort_flags}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -1089,7 +1089,7 @@ def list_get_by_value_rank_range_relative(
 
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_GET_BY_VALUE_RANK_RANGE_REL,
+        OP_KEY: aerospike.OP_LIST_GET_BY_VALUE_RANK_RANGE_REL,
         BIN_KEY: bin_name,
         VALUE_KEY: value,
         RANK_KEY: offset,
@@ -1152,7 +1152,7 @@ def list_remove_by_value_rank_range_relative(
 
     """
     op_dict = {
-        OP_KEY: aerospike._OP_LIST_REMOVE_BY_VALUE_RANK_RANGE_REL,
+        OP_KEY: aerospike.OP_LIST_REMOVE_BY_VALUE_RANK_RANGE_REL,
         BIN_KEY: bin_name,
         VALUE_KEY: value,
         RANK_KEY: offset,
