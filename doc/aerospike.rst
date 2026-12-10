@@ -581,8 +581,6 @@ Only the `hosts` key is required; the rest of the keys are optional.
                 Contains :ref:`aerospike_remove_policies`.
             * **query** (:class:`dict`)
                 Contains :ref:`aerospike_query_policies`.
-            * **scan** (:class:`dict`)
-                Contains :ref:`aerospike_scan_policies`.
             * **batch** (:class:`dict`)
                 Default parent batch policy used in batch read commands.
 
@@ -781,7 +779,7 @@ Only the `hosts` key is required; the rest of the keys are optional.
 
             Takes precedence over a class serializer registered with :func:`~aerospike.set_serializer`.
         * **thread_pool_size** (:class:`int`)
-            Number of threads in the pool that is used in batch/scan/query commands.
+            Number of threads in the pool that is used in batch/query commands.
 
             Default: ``16``
         * **max_socket_idle** (:class:`int`)
@@ -818,8 +816,8 @@ Only the `hosts` key is required; the rest of the keys are optional.
             if the maximum number of connections would be exceeded.
 
             The number of connections used per node depends on how many concurrent threads issue
-            database commands plus sub-threads used for parallel multi-node commands (batch, scan,
-            and query). One connection will be used for each thread.
+            database commands plus sub-threads used for parallel multi-node commands (batch and
+            query). One connection will be used for each thread.
 
             Default: ``100``
         * **max_error_rate** (:class:`int`)
@@ -1511,7 +1509,7 @@ Specifies the TTL constants.
 
     NOTE: only applies to the policies mentioned below.
 
-    Use the applicable policy ttl in write, operate, batch write, and scan policies.
+    Use the applicable policy ttl in write, operate, and batch write policies.
     If the policy is not defined for the command, use the default client-level policy's ttl.
 
 .. _auth_mode:
