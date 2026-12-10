@@ -32,9 +32,9 @@
 #include "exceptions.h"
 #include "policy.h"
 
-// Established-client metrics: snapshot export, deprecated listeners, and the
-// report_dir file exporter. Operational metrics, usage counters, and the
-// operational sampler stay at the C client defaults unless the policy sets them.
+// Established-client metrics: snapshot export and the report_dir file exporter.
+// Operational metrics, usage counters, and the operational sampler stay at the
+// C client defaults unless the policy sets them.
 // Usage counts feature.api.blocking, deferred, and background on public API calls.
 
 struct PyMetricsExporter {
@@ -782,8 +782,6 @@ PyObject *AerospikeClient_EnableMetrics(AerospikeClient *self, PyObject *args,
 
     // To be passed into C client
     as_metrics_policy *metrics_policy_ref;
-    // If enable_metrics() succeeds, our heap-allocated udata will be free'd later when metrics is disabled (like when client.close() is called)
-    bool free_udata_as_py_listener_data = false;
 
     if (py_metrics_policy == NULL || py_metrics_policy == Py_None) {
         // Use C client's config metrics policy
@@ -799,12 +797,6 @@ PyObject *AerospikeClient_EnableMetrics(AerospikeClient *self, PyObject *args,
             goto CLEANUP_ON_ERROR;
         }
     }
-
-    // 2 scenarios:
-    // 1. If the user passes their own MetricsPolicy and MetricsListeners object to client.enable_metrics(), udata is NOT NULL and set to heap-allocated PyListenerData
-    // 2. Otherwise, udata is NULL.
-    free_udata_as_py_listener_data =
-        metrics_policy_ref && metrics_policy.metrics_listeners.udata != NULL;
 
     if (metrics_policy_ref) {
         // The policy is destroyed below, but the exporters must stay alive
@@ -830,21 +822,12 @@ CLEANUP_ON_ERROR:
         as_log_warn(err.message);
         as_error_reset(&err);
         // Enable did not install the new policy. Drop the new wrappers.
-        // Listener udata was not retained by the C client.
         py_metrics_exporters_destroy(new_exporters);
         new_exporters = NULL;
-        if (free_udata_as_py_listener_data) {
-            free_py_listener_data(
-                (PyListenerData *)metrics_policy.metrics_listeners.udata);
-        }
     }
     else if (err.code != AEROSPIKE_OK) {
         py_metrics_exporters_destroy(new_exporters);
         new_exporters = NULL;
-        if (free_udata_as_py_listener_data) {
-            free_py_listener_data(
-                (PyListenerData *)metrics_policy.metrics_listeners.udata);
-        }
         // runtime_enable disables any previous metrics before it can fail.
         // If metrics are no longer enabled, those wrappers are no longer called.
         if (!client_metrics_enabled(self)) {

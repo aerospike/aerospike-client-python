@@ -1,11 +1,8 @@
 from aerospike import exception as e
+from aerospike_helpers import metrics
 from aerospike_helpers.metrics import (
     MetricsPolicy,
-    MetricsListeners,
-    Cluster,
-    Node,
     ConnectionStats,
-    NamespaceMetrics,
     MetricsSnapshot,
     NodeSnapshot,
     NamespaceSnapshot,
@@ -15,88 +12,22 @@ from aerospike_helpers.metrics import (
 )
 import pytest
 import gc
+import inspect
 import shutil
 import glob
 import os
 import threading
 import time
-from typing import Optional
 import re
 import weakref
 import aerospike
 from .test_base_class import TestBaseClass
 from importlib.metadata import version
 
-# Flags for testing callbacks
-enable_triggered = False
-disable_triggered = False
-snapshot_triggered = False
-
-# Cluster objects returned from callbacks
-cluster_from_disable_listener: Optional[Cluster] = None
-cluster_from_snapshot_listener: Optional[Cluster] = None
-
-
-class Unstringable:
-    def __str__(self):
-        raise Exception()
-
-
-class MyMetricsListeners:
-    def enable():
-        global enable_triggered
-        enable_triggered = True
-
-    def disable(cluster: Cluster):
-        global disable_triggered
-        disable_triggered = True
-        global cluster_from_disable_listener
-        cluster_from_disable_listener = cluster
-
-    def node_close(node: Node):
-        pass
-
-    def snapshot(cluster: Cluster):
-        global snapshot_triggered
-        snapshot_triggered = True
-        global cluster_from_snapshot_listener
-        cluster_from_snapshot_listener = cluster
-
-    def enable_throw_exc():
-        raise ValueError("enable threw an error")
-
-    def enable_throw_exc_with_bad_value():
-        obj = Unstringable()
-        raise ValueError(obj)
-
-    def disable_throw_exc(_: Cluster):
-        raise ValueError("disable threw an error")
-
 
 class TestMetrics:
-    # Shared between some test cases
-    listeners = MetricsListeners(
-        enable_listener=MyMetricsListeners.enable,
-        disable_listener=MyMetricsListeners.disable,
-        node_close_listener=MyMetricsListeners.node_close,
-        snapshot_listener=MyMetricsListeners.snapshot
-    )
-
     @pytest.fixture(autouse=True)
     def setup(self, as_connection, request):
-        # Clear results from previous tests
-        global enable_triggered
-        global disable_triggered
-        global snapshot_triggered
-        enable_triggered = False
-        disable_triggered = False
-        snapshot_triggered = False
-
-        global cluster_from_disable_listener
-        global cluster_from_snapshot_listener
-        cluster_from_disable_listener = None
-        cluster_from_snapshot_listener = None
-
         # Set defaults (in case they were overwritten by a test)
         self.metrics_log_folder = "."
 
@@ -140,7 +71,7 @@ class TestMetrics:
             # where the object's actual type belongs to aerospike_helpers but does not match the expected
             # type from aerospike_helpers
             # The actual type needs to be in the same submodule as the expected type (metrics in aerospike_helpers)
-            listeners
+            ConnectionStats()
         ]
     )
     def test_enable_metrics_with_invalid_arg(self, policy):
@@ -150,7 +81,7 @@ class TestMetrics:
 
     def test_metrics_writer(self):
         policy = MetricsPolicy(
-            interval=1
+            export_interval="1s"
         )
         self.as_connection.enable_metrics(policy)
         time.sleep(3)
@@ -196,149 +127,102 @@ class TestMetrics:
         # Save bucket count for testing later
         bucket_count = 5
         policy = MetricsPolicy(
-            metrics_listeners=self.listeners,
             report_dir=self.metrics_log_folder,
-            report_size_limit=1000,
-            interval=2,
+            report_size_limit=2000000,
+            export_interval="2s",
             latency_columns=bucket_count,
             latency_shift=2,
             labels={"a": "b"},
         )
 
+        key = ("test", "metrics", "custom-settings")
         client.enable_metrics(policy=policy)
-        time.sleep(3)
-        client.disable_metrics()
+        try:
+            # Write a record so the nodes have namespace metrics
+            client.put(key, {"a": 1})
+            time.sleep(3)
+            snapshot = client.get_metrics_snapshot()
+        finally:
+            client.disable_metrics()
+            client.remove(key)
 
-        # These callbacks should've been called
-        assert enable_triggered is True
-        assert disable_triggered is True
-        assert snapshot_triggered is True
+        # The file exporter should've written to the report directory
+        assert glob.glob(f"{self.metrics_log_folder}/metrics-*.log")
 
-        # The Cluster objects returned from the disable and snapshot callbacks should be populated
-        global cluster_from_disable_listener
-        global cluster_from_snapshot_listener
-        for cluster in [cluster_from_disable_listener, cluster_from_snapshot_listener]:
-            assert type(cluster) == Cluster
-            assert cluster.cluster_name is None or type(cluster.cluster_name) == str
-            assert type(cluster.invalid_node_count) == int
-            assert type(cluster.command_count) == int
-            assert type(cluster.retry_count) == int
-            assert type(cluster.nodes) == list
-            if type(app_id) == str:
-                assert cluster.app_id == app_id
-            elif TestBaseClass.auth_in_use():
-                # Or username if the app_id is not set
-                assert cluster.app_id == TestBaseClass.user
-            else:
-                assert cluster.app_id == "not-set"
+        # The snapshot should be populated
+        assert type(snapshot) == MetricsSnapshot
+        assert type(snapshot.cluster_name) == str
+        assert type(snapshot.invalid_node_count) == int
+        assert type(snapshot.command_count) == int
+        assert type(snapshot.retry_count) == int
+        assert type(snapshot.nodes) == list
+        assert snapshot.labels == {"a": "b"}
+        assert snapshot.latency_columns == bucket_count
+        assert snapshot.latency_shift == 2
+        if type(app_id) == str:
+            assert snapshot.app_id == app_id
+        elif TestBaseClass.auth_in_use():
+            # Or username if the app_id is not set
+            assert snapshot.app_id == TestBaseClass.user
+        else:
+            assert snapshot.app_id == "not-set"
 
-            # Also check the Node and ConnectionStats objects in the Cluster object were populated
-            for node in cluster.nodes:
-                assert type(node) == Node
-                assert type(node.name) == str
-                assert type(node.address) == str
-                assert type(node.port) == int
-                assert type(node.conns) == ConnectionStats
-                assert type(node.conns.in_use) == int
-                assert type(node.conns.in_pool) == int
-                assert type(node.conns.opened) == int
-                assert type(node.conns.closed) == int
-                assert type(node.conns.recovered) == int
-                assert type(node.conns.aborted) == int
-                # Check NodeMetrics
-                assert type(node.metrics) == list
-                ns_metrics = node.metrics
-                for ns_metric in ns_metrics:
-                    assert type(ns_metric) == NamespaceMetrics
-                    assert type(ns_metric.ns) == str
-                    assert type(ns_metric.bytes_in) == int
-                    assert type(ns_metric.bytes_out) == int
-                    assert type(ns_metric.error_count) == int
-                    assert type(ns_metric.timeout_count) == int
-                    assert type(ns_metric.key_busy_count) == int
-                    latency_buckets = [
-                        ns_metric.conn_latency,
-                        ns_metric.write_latency,
-                        ns_metric.read_latency,
-                        ns_metric.batch_latency,
-                        ns_metric.query_latency
-                    ]
-                    for buckets in latency_buckets:
-                        assert type(buckets) == list
-                        assert len(buckets) == bucket_count
-                        for bucket in buckets:
-                            assert type(bucket) == int
+        # Also check the NodeSnapshot and ConnectionStats objects in the snapshot were populated
+        namespaces_found = False
+        for node in snapshot.nodes:
+            assert type(node) == NodeSnapshot
+            assert type(node.name) == str
+            assert type(node.address) == str
+            assert type(node.port) == int
+            assert type(node.sync) == ConnectionStats
+            assert type(node.sync.in_use) == int
+            assert type(node.sync.in_pool) == int
+            assert type(node.sync.opened) == int
+            assert type(node.sync.closed) == int
+            assert type(node.sync.recovered) == int
+            assert type(node.sync.aborted) == int
+            assert type(node.conn_latency) == LatencySnapshot
+            assert len(node.conn_latency.buckets) == bucket_count
+            # Check NamespaceSnapshot
+            assert type(node.namespaces) == list
+            for namespace in node.namespaces:
+                namespaces_found = True
+                assert type(namespace) == NamespaceSnapshot
+                assert type(namespace.name) == str
+                assert type(namespace.bytes_in) == int
+                assert type(namespace.bytes_out) == int
+                assert type(namespace.errors) == int
+                assert type(namespace.client_timeouts) == int
+                assert type(namespace.server_timeouts) == int
+                assert type(namespace.key_busy) == int
+                assert set(namespace.latencies) == {"conn", "write", "read", "batch", "query"}
+                for latency in namespace.latencies.values():
+                    assert type(latency) == LatencySnapshot
+                    assert len(latency.buckets) == bucket_count
+        assert namespaces_found
 
     def test_latency_buckets_match_command_type(self):
         self.metrics_log_folder = "./metrics-logs"
-        policy = MetricsPolicy(metrics_listeners=self.listeners, report_dir=self.metrics_log_folder)
+        policy = MetricsPolicy(report_dir=self.metrics_log_folder)
         self.as_connection.enable_metrics(policy=policy)
         keys = [("test", "demo-metrics-latency", i) for i in range(10)]
         try:
             for key in keys:
                 self.as_connection.put(key, {"bin": 1})
+            snapshot = self.as_connection.get_metrics_snapshot()
         finally:
             self.as_connection.disable_metrics()
             for key in keys:
                 self.as_connection.remove(key)
 
-        ns_metrics = [
-            ns_metric
-            for node in cluster_from_disable_listener.nodes
-            for ns_metric in node.metrics
-            if ns_metric.ns == "test"
-        ]
-        assert sum(sum(ns_metric.write_latency) for ns_metric in ns_metrics) > 0
-        for ns_metric in ns_metrics:
-            assert sum(ns_metric.conn_latency) == 0
-            assert sum(ns_metric.read_latency) == 0
-            assert sum(ns_metric.batch_latency) == 0
-            assert sum(ns_metric.query_latency) == 0
-
-    # Unable to test the case where an exception value could not be retrieved
-    # Having the callback raise an Exception without a value does not trigger this
-    @pytest.mark.parametrize(
-        "enable_callback, err_msg_details",
-        [
-            (MyMetricsListeners.enable_throw_exc, "Exception value: enable threw an error"),
-            (MyMetricsListeners.enable_throw_exc_with_bad_value, "str() on exception value threw an error")
-        ]
-    )
-    def test_enable_listener_throwing_exception(self, enable_callback: callable, err_msg_details: str):
-        listeners = MetricsListeners(
-            enable_listener=enable_callback,
-            disable_listener=MyMetricsListeners.disable,
-            node_close_listener=MyMetricsListeners.node_close,
-            snapshot_listener=MyMetricsListeners.snapshot
-        )
-        policy = MetricsPolicy(
-            listeners,
-        )
-        with pytest.raises(e.AerospikeError) as excinfo:
-            self.as_connection.enable_metrics(policy=policy)
-        assert excinfo.value.msg == f"Python callback enable_listener threw a ValueError exception. {err_msg_details}"
+        assert self.namespace_latency_count(snapshot, latency_type="write") == len(keys)
+        for latency_type in ("conn", "read", "batch", "query"):
+            assert self.namespace_latency_count(snapshot, latency_type=latency_type) == 0
 
     @pytest.mark.parametrize(
         # Policy containing field with invalid type
         # The last 2 parameters are for the expected error message
         "policy, field_name, expected_field_type", [
-            (
-                MetricsPolicy(metrics_listeners=1),
-                "metrics_listeners",
-                "aerospike_helpers.metrics.MetricsListeners"
-            ),
-            (
-                MetricsPolicy(
-                    metrics_listeners=MetricsListeners(
-                        enable_listener=1,
-                        disable_listener=MyMetricsListeners.disable,
-                        node_close_listener=MyMetricsListeners.node_close,
-                        snapshot_listener=MyMetricsListeners.snapshot
-                    )
-                ),
-                "metrics_listeners.enable_listener",
-                "callable"
-            ),
             (
                 MetricsPolicy(report_dir=1),
                 "report_dir",
@@ -348,11 +232,6 @@ class TestMetrics:
                 MetricsPolicy(report_size_limit="1"),
                 "report_size_limit",
                 "unsigned 64-bit integer"
-            ),
-            (
-                MetricsPolicy(interval="1"),
-                "interval",
-                "unsigned 32-bit integer"
             ),
             (
                 MetricsPolicy(latency_columns="1"),
@@ -424,13 +303,7 @@ class TestMetrics:
         assert excinfo.value.msg == f"MetricsPolicy.{field_name} must be a {expected_field_type} type"
 
     def test_metrics_policy_report_dir_too_long(self):
-        policy = MetricsPolicy(
-            # We are testing that the Python client's udata for aerospike_enable_metrics() is freed properly on error
-            # because we never end up calling aerospike_enable_metrics()
-            # This is for code coverage purposes
-            metrics_listeners=self.listeners,
-            report_dir=str('.' * 257),
-        )
+        policy = MetricsPolicy(report_dir=str('.' * 257))
         with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.enable_metrics(policy=policy)
         assert excinfo.value.msg == "MetricsPolicy.report_dir must be less than 256 chars"
@@ -505,14 +378,20 @@ class TestMetrics:
         with pytest.raises(TypeError):
             self.as_connection.disable_metrics(1)
 
-    def test_metrics_listeners_deprecated(self):
-        with pytest.warns(DeprecationWarning, match="MetricsListeners is deprecated"):
-            MetricsListeners(
-                enable_listener=MyMetricsListeners.enable,
-                disable_listener=MyMetricsListeners.disable,
-                node_close_listener=MyMetricsListeners.node_close,
-                snapshot_listener=MyMetricsListeners.snapshot,
-            )
+    def test_removed_metrics_listener_api_is_not_exposed(self) -> None:
+        removed_names = (
+            "Cluster",
+            "MetricsListeners",
+            "NamespaceMetrics",
+            "Node",
+        )
+        for name in removed_names:
+            assert not hasattr(metrics, name)
+
+        policy_parameters = inspect.signature(MetricsPolicy).parameters
+        assert "interval" not in policy_parameters
+        assert "metrics_listeners" not in policy_parameters
+        assert "export_interval" in policy_parameters
 
     def test_add_exporter_requires_export_method(self) -> None:
         policy = MetricsPolicy(report_dir="")
@@ -573,7 +452,7 @@ class TestMetrics:
 
         policy = MetricsPolicy(
             report_dir="",
-            interval=1,
+            export_interval="1s",
             labels={"region": "test"},
             operational_enabled=True,
         )
@@ -644,7 +523,7 @@ class TestMetrics:
             def export(self, snapshot):
                 calls.append("ok")
 
-        policy = MetricsPolicy(report_dir="", interval=1)
+        policy = MetricsPolicy(report_dir="", export_interval="1s")
         policy.add_exporter(FailingExporter())
         policy.add_exporter(RecordingExporter())
         self.as_connection.enable_metrics(policy)
@@ -664,7 +543,7 @@ class TestMetrics:
                 exported.append(snapshot)
                 raise RuntimeError("exporter failed")
 
-        policy = MetricsPolicy(report_dir="", interval=60)
+        policy = MetricsPolicy(report_dir="", export_interval="60s")
         policy.add_exporter(RaisingExporter())
         self.as_connection.enable_metrics(policy)
         self.as_connection.disable_metrics()
@@ -682,7 +561,7 @@ class TestMetrics:
 
         exporter = RecordingExporter()
         exporter_ref = weakref.ref(exporter)
-        policy = MetricsPolicy(report_dir="", interval=60)
+        policy = MetricsPolicy(report_dir="", export_interval="60s")
         policy.add_exporter(exporter)
         policies = TestBaseClass.get_policies_info()
         policies["metrics"] = policy
@@ -719,7 +598,7 @@ class TestMetrics:
 
         exporter = RecordingExporter()
         exporter_ref = weakref.ref(exporter)
-        policy = MetricsPolicy(report_dir="", interval=60)
+        policy = MetricsPolicy(report_dir="", export_interval="60s")
         policy.add_exporter(exporter)
 
         installer = TestBaseClass.get_new_connection({"use_shared_connection": True})
@@ -870,7 +749,7 @@ class TestMetrics:
             def export(self, snapshot: MetricsSnapshot) -> None:
                 pass
 
-        policy = MetricsPolicy(report_dir="", interval=1)
+        policy = MetricsPolicy(report_dir="", export_interval="1s")
         policy.add_exporter(NoopExporter())
         aerospike.set_log_level(aerospike.LOG_LEVEL_WARN)
         aerospike.set_log_handler(record_log)
@@ -1075,7 +954,7 @@ class TestMetrics:
                 calls.append(snapshot.metrics_enabled)
 
         exporter = RecordingExporter()
-        policy = MetricsPolicy(report_dir="", interval=3600)
+        policy = MetricsPolicy(report_dir="", export_interval="3600s")
         policy.add_exporter(exporter)
         self.as_connection.enable_metrics(policy)
         self.as_connection.disable_metrics()
@@ -1087,25 +966,8 @@ class TestMetrics:
         assert len(calls) == calls_after_disable + 1
 
     def test_empty_report_dir_skips_file_exporter(self):
-        policy = MetricsPolicy(report_dir="", interval=1)
+        policy = MetricsPolicy(report_dir="", export_interval="1s")
         self.as_connection.enable_metrics(policy)
         time.sleep(2)
         self.as_connection.disable_metrics()
         assert glob.glob("./metrics-*.log") == []
-
-    def test_disable_metrics_throwing_exc(self):
-        listeners = MetricsListeners(
-            enable_listener=MyMetricsListeners.enable,
-            disable_listener=MyMetricsListeners.disable_throw_exc,
-            node_close_listener=MyMetricsListeners.node_close,
-            snapshot_listener=MyMetricsListeners.snapshot
-        )
-        policy = MetricsPolicy(
-            listeners,
-        )
-        self.as_connection.enable_metrics(policy=policy)
-
-        with pytest.raises(e.AerospikeError) as excinfo:
-            self.as_connection.disable_metrics()
-        assert excinfo.value.msg == "Python callback disable_listener threw a ValueError exception. Exception value: "\
-            "disable threw an error"

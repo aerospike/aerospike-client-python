@@ -4,19 +4,6 @@ the control of those automated tests.
 
 ## How to run tests
 
-### `test_node_close_listener.py`
-
-Requires Docker configured to use the former.
-
-Reason for test: `new_tests` does not manipulate the server.
-
-### `test_cluster_name.py`
-
-Only requires Docker.
-
-Reason for test: The client in `new_tests` does not expect a cluster name. Also, the cluster name can change depending
-on the server configuration.
-
 ### `test_timeout_delay.py`
 
 Requires a server configured to add latency to the `get()` command. We don't have time to automate this, for now.

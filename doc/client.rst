@@ -1815,7 +1815,7 @@ Metrics
 
         Operational metrics (latency, namespace errors and bytes, CPU, and memory) are turned on
         unless :attr:`~aerospike_helpers.metrics.MetricsPolicy.operational_enabled` is false. The
-        learn-metrics file exporter and deprecated listeners keep them on. See
+        learn-metrics file exporter keeps them on. See
         :attr:`~aerospike_helpers.metrics.MetricsPolicy.operational_enabled` for how dynamic
         configuration changes this. Usage metrics stay off unless
         :attr:`~aerospike_helpers.metrics.MetricsPolicy.usage_enabled` is true. When usage is
@@ -1824,9 +1824,7 @@ Metrics
         :attr:`~aerospike_helpers.metrics.MetricsPolicy.sampler_range` and
         :attr:`~aerospike_helpers.metrics.MetricsPolicy.sampler_threshold` select a sample.
 
-        :class:`~aerospike_helpers.metrics.MetricsListeners` is deprecated and remains until the
-        next major release. :meth:`get_stats` and :meth:`get_metrics_snapshot` stay available
-        when periodic export is off.
+        :meth:`get_stats` and :meth:`get_metrics_snapshot` stay available when periodic export is off.
 
         :param MetricsPolicy policy: Optional metrics policy
 
