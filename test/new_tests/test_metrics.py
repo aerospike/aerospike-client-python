@@ -91,7 +91,7 @@ class TestMetrics:
         self.metrics_log_folder = "./metrics-logs"
         policy = MetricsPolicy(
             report_dir=self.metrics_log_folder,
-            report_size_limit=1000,
+            report_size_limit=1_000_000,
             export_interval="1s",
             latency_columns=5,
             latency_shift=2,
