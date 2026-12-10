@@ -811,40 +811,6 @@ class LE(_BaseExpr):
         self._children = (expr0, expr1)
 
 
-class CmpRegex(_BaseExpr):
-    """
-    .. deprecated:: 19.3.0 :py:class:`~aerospike_helpers.expressions.string.RegexCompare` should be used instead.
-        This legacy expression uses POSIX regex and is not Unicode/DBCS-aware; the string-package equivalent
-        uses ICU regex.
-
-    Create an expression that performs a regex match on a string bin or value expression.
-    """
-
-    _op = _ExprOp.CMP_REGEX
-
-    def __init__(self, options: int, regex_str: str, cmp_str: Union[_BaseExpr, str]):
-
-        """Args:
-            options (int) :ref:`regex_constants`: One of the aerospike regex constants, :ref:`regex_constants`.
-            regex_str (str): POSIX regex string.
-            cmp_str (Union[_BaseExpr, str]): String expression to compare against.
-
-        :return: (boolean value)
-
-        Example:
-
-        .. testcode::
-
-            # Select string bin "a" that starts with "prefix" and ends with "suffix".
-            # Ignore case and do not match newline.
-            import aerospike
-            expr = exp.CmpRegex(aerospike.REGEX_ICASE | aerospike.REGEX_NEWLINE, "prefix.*suffix", \
-            exp.StrBin("a")).compile()
-        """
-        self._children = (cmp_str,)
-        self._fixed = {_Keys.REGEX_OPTIONS_KEY: options, _Keys.VALUE_KEY: regex_str}
-
-
 class CmpGeo(_BaseExpr):
     """Create a point within region or region contains point expression."""
 

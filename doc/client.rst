@@ -1348,7 +1348,7 @@ Index Operations
             # create a secondary index for string keys of test.demo records whose 'fav_movies' bin is a map
             client.index_map_keys_create('test', 'demo', 'fav_movies', aerospike.INDEX_STRING, 'demo_fav_movies_titles_idx')
             # create a secondary index for integer values of test.demo records whose 'fav_movies' bin is a map
-            client.index_map_values_create('test', 'demo', 'fav_movies', aerospike.INDEX_NUMERIC, 'demo_fav_movies_views_idx')
+            client.index_map_values_create('test', 'demo', 'fav_movies', aerospike.INDEX_INTEGER, 'demo_fav_movies_views_idx')
 
     .. method:: index_expr_create(ns, set, index_type, index_datatype, expressions, name[, policy: dict])
 
@@ -1538,27 +1538,6 @@ user\'s roles. Users are assigned roles, which are collections of \
         :param dict policy: See :ref:`aerospike_admin_policies`.
 
         :return: a :class:`dict` of :ref:`aerospike_role_dict` keyed by role names.
-
-        :raises: one of the :exc:`~aerospike.exception.AdminError` subclasses.
-
-    .. method:: admin_query_role(role[, policy: dict]) -> list
-
-        Get the :class:`list` of privileges associated with a role.
-
-        :param str role: the name of the role.
-        :param dict policy: See :ref:`aerospike_admin_policies`.
-
-        :return: a :class:`list` of :ref:`aerospike_privilege_dict`.
-
-        :raises: one of the :exc:`~aerospike.exception.AdminError` subclasses.
-
-    .. method:: admin_query_roles([policy: dict]) -> dict
-
-        Get all named roles and their privileges.
-
-        :param dict policy: optional :ref:`aerospike_admin_policies`.
-
-        :return: a :class:`dict` of :ref:`aerospike_privilege_dict` keyed by role name.
 
         :raises: one of the :exc:`~aerospike.exception.AdminError` subclasses.
 

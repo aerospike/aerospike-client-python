@@ -178,7 +178,6 @@ static struct module_constant_name_to_value module_constants[] = {
     {"AS_BOOL", .value.integer = SEND_BOOL_AS_AS_BOOL},
 
     {"INDEX_STRING", .value.integer = AS_INDEX_STRING},
-    {"INDEX_NUMERIC", .value.integer = AS_INDEX_NUMERIC},
     {"INDEX_GEO2DSPHERE", .value.integer = AS_INDEX_GEO2DSPHERE},
     {"INDEX_BLOB", .value.integer = AS_INDEX_BLOB},
     {"INDEX_INTEGER", .value.integer = AS_INDEX_INTEGER},
@@ -515,13 +514,6 @@ static struct module_constant_name_to_value module_constants[] = {
     {"AS_BYTES_LIST", .value.integer = AS_BYTES_LIST},
     {"AS_BYTES_GEOJSON", .value.integer = AS_BYTES_GEOJSON},
     {"AS_BYTES_TYPE_MAX", .value.integer = AS_BYTES_TYPE_MAX},
-
-    /* Regex constants from predexp, still used by expressions */
-    {"REGEX_NONE", .value.integer = REGEX_NONE},
-    {"REGEX_EXTENDED", .value.integer = REGEX_EXTENDED},
-    {"REGEX_ICASE", .value.integer = REGEX_ICASE},
-    {"REGEX_NOSUB", .value.integer = REGEX_NOSUB},
-    {"REGEX_NEWLINE", .value.integer = REGEX_NEWLINE},
 
     {"QUERY_DURATION_LONG", .value.integer = AS_QUERY_DURATION_LONG},
     {"QUERY_DURATION_LONG_RELAX_AP",
@@ -899,8 +891,8 @@ DEFINE_SET_OF_VALID_KEYS(info_policy, INFO_POLICY_KEYS, NULL
 )
 
 DEFINE_SET_OF_VALID_KEYS(query_policy, BASE_POLICY_KEYS, "deserialize",
-                         "replica", "short_query", "expected_duration",
-                         "partition_filter", NULL
+                         "replica", "expected_duration", "partition_filter",
+                         NULL
 
 )
 

@@ -121,33 +121,74 @@ static as_status invertIfSpecified(as_error *err, PyObject *op_dict,
                                    uint64_t *return_value);
 /**
  *******************************************************************************************************
- * This function will check whether operation can be performed
- * based on operation and value type.
+ * Create a one-operation Python list used by the legacy Client helpers.
  *
- * @param py_list               The List.
  * @param operation             The operation to perform.
  * @param py_bin                The bin name to perform operation.
  * @param py_value              The value to perform operation.
- * @param py_initial_val        The initial value for increment operation.
  *
- * Returns 0 if operation can be performed.
+ * Returns a new list on success, or NULL on allocation failure.
  *******************************************************************************************************
  */
-PyObject *create_pylist(PyObject *py_list, long operation, PyObject *py_bin,
-                        PyObject *py_value)
+static PyObject *create_pylist(long operation, PyObject *py_bin,
+                               PyObject *py_value)
 {
-    PyObject *dict = PyDict_New();
-    py_list = PyList_New(0);
-    PyDict_SetItemString(dict, "op", PyLong_FromLong(operation));
-    if (operation != AS_OPERATOR_TOUCH) {
-        PyDict_SetItemString(dict, "bin", py_bin);
+    PyObject *py_dict = PyDict_New();
+    if (!py_dict) {
+        return NULL;
     }
-    PyDict_SetItemString(dict, "val", py_value);
 
-    PyList_Append(py_list, dict);
-    Py_DECREF(dict);
+    PyObject *py_list = PyList_New(0);
+    if (!py_list) {
+        Py_DECREF(py_dict);
+        return NULL;
+    }
+
+    PyObject *py_operation = PyLong_FromLong(operation);
+    if (!py_operation) {
+        goto ERROR;
+    }
+
+    int retval = PyDict_SetItemString(py_dict, "op", py_operation);
+    Py_DECREF(py_operation);
+    if (retval == -1) {
+        goto ERROR;
+    }
+
+    if (py_bin) {
+        retval = PyDict_SetItemString(py_dict, "bin", py_bin);
+        if (retval == -1) {
+            goto ERROR;
+        }
+    }
+
+    const char *value_key = "val";
+    if (operation == OP_STRING_APPEND || operation == OP_STRING_PREPEND) {
+        value_key = "value";
+        retval = PyDict_SetItemString(py_dict, "policy", Py_None);
+        if (retval == -1) {
+            goto ERROR;
+        }
+    }
+
+    retval = PyDict_SetItemString(py_dict, value_key, py_value);
+    if (retval == -1) {
+        goto ERROR;
+    }
+
+    retval = PyList_Append(py_list, py_dict);
+    Py_DECREF(py_dict);
+    if (retval == -1) {
+        Py_DECREF(py_list);
+        return NULL;
+    }
 
     return py_list;
+
+ERROR:
+    Py_DECREF(py_dict);
+    Py_DECREF(py_list);
+    return NULL;
 }
 
 /**
@@ -306,13 +347,6 @@ bool opRequiresKey(int op)
             op == OP_MAP_GET_BY_KEY_RANGE);
 }
 
-#define DEPRECATED_PREPEND_NAME                                                \
-    "aerospike_helpers.operations.operations.prepend"
-#define DEPRECATED_APPEND_NAME "aerospike_helpers.operations.operations.append"
-
-#define DEPRECATION_MESSAGE_TEMPLATE                                           \
-    "%s is deprecated for strings in server 8.2.0 or higher."
-
 as_status add_op(AerospikeClient *self, as_error *err,
                  PyObject *py_operation_dict, as_vector *unicodeStrVector,
                  as_static_pool *static_pool, as_operations *ops, long *op,
@@ -325,7 +359,6 @@ as_status add_op(AerospikeClient *self, as_error *err,
     as_cdt_ctx *ctx_ref = NULL;
     bool ctx_in_use = false;
     char *bin = NULL;
-    char *val = NULL;
     long offset = 0;
     long ttl = 0;
     double double_offset = 0.0;
@@ -333,7 +366,6 @@ as_status add_op(AerospikeClient *self, as_error *err,
     long operation = 0;
     uint64_t return_type = AS_MAP_RETURN_NONE;
     PyObject *py_ustr = NULL;
-    PyObject *py_ustr1 = NULL;
     PyObject *py_bin = NULL;
     as_exp *mod_exp = NULL;
 
@@ -610,20 +642,11 @@ as_status add_op(AerospikeClient *self, as_error *err,
     }
     case AS_OPERATOR_APPEND:
         if (PyUnicode_Check(py_value)) {
-            int retval = PyErr_WarnFormat(PyExc_DeprecationWarning, STACK_LEVEL,
-                                          DEPRECATION_MESSAGE_TEMPLATE,
-                                          DEPRECATED_APPEND_NAME);
-            if (retval == -1) {
-                return as_error_update(err, AEROSPIKE_ERR,
-                                       DEPRECATION_MESSAGE_TEMPLATE,
-                                       DEPRECATED_APPEND_NAME);
-            }
-
-            py_ustr1 = PyUnicode_AsUTF8String(py_value);
-            val = strdup(PyBytes_AsString(py_ustr1));
-            as_operations_add_append_str(ops, bin, val);
-            as_vector_append(unicodeStrVector, &val);
-            Py_DECREF(py_ustr1);
+            return as_error_update(
+                err, AEROSPIKE_ERR_PARAM,
+                "Legacy append operations only support bytes. Use "
+                "aerospike_helpers.operations.string_operations.append for "
+                "strings.");
         }
         else if (PyByteArray_Check(py_value) || PyBytes_Check(py_value)) {
             as_bytes *bytes;
@@ -652,20 +675,11 @@ as_status add_op(AerospikeClient *self, as_error *err,
         break;
     case AS_OPERATOR_PREPEND:
         if (PyUnicode_Check(py_value)) {
-            int retval = PyErr_WarnFormat(PyExc_DeprecationWarning, STACK_LEVEL,
-                                          DEPRECATION_MESSAGE_TEMPLATE,
-                                          DEPRECATED_PREPEND_NAME);
-            if (retval == -1) {
-                return as_error_update(err, AEROSPIKE_ERR,
-                                       DEPRECATION_MESSAGE_TEMPLATE,
-                                       DEPRECATED_PREPEND_NAME);
-            }
-
-            py_ustr1 = PyUnicode_AsUTF8String(py_value);
-            val = strdup(PyBytes_AsString(py_ustr1));
-            as_operations_add_prepend_str(ops, bin, val);
-            as_vector_append(unicodeStrVector, &val);
-            Py_DECREF(py_ustr1);
+            return as_error_update(
+                err, AEROSPIKE_ERR_PARAM,
+                "Legacy prepend operations only support bytes. Use "
+                "aerospike_helpers.operations.string_operations.prepend for "
+                "strings.");
         }
         else if (PyByteArray_Check(py_value) || PyBytes_Check(py_value)) {
             as_bytes *bytes;
@@ -1352,8 +1366,12 @@ PyObject *AerospikeClient_Append(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    PyObject *py_list = NULL;
-    py_list = create_pylist(py_list, AS_OPERATOR_APPEND, py_bin, py_append_str);
+    PyObject *py_list = create_pylist(OP_STRING_APPEND, py_bin, py_append_str);
+    if (!py_list) {
+        as_key_destroy(&key);
+        return NULL;
+    }
+
     py_result = AerospikeClient_Operate_Invoke(self, &err, &key, py_list,
                                                py_meta, py_policy);
 
@@ -1399,9 +1417,13 @@ PyObject *AerospikeClient_Prepend(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    PyObject *py_list = NULL;
-    py_list =
-        create_pylist(py_list, AS_OPERATOR_PREPEND, py_bin, py_prepend_str);
+    PyObject *py_list =
+        create_pylist(OP_STRING_PREPEND, py_bin, py_prepend_str);
+    if (!py_list) {
+        as_key_destroy(&key);
+        return NULL;
+    }
+
     py_result = AerospikeClient_Operate_Invoke(self, &err, &key, py_list,
                                                py_meta, py_policy);
 
@@ -1447,8 +1469,13 @@ PyObject *AerospikeClient_Increment(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    PyObject *py_list = NULL;
-    py_list = create_pylist(py_list, AS_OPERATOR_INCR, py_bin, py_offset_value);
+    PyObject *py_list =
+        create_pylist(AS_OPERATOR_INCR, py_bin, py_offset_value);
+    if (!py_list) {
+        as_key_destroy(&key);
+        return NULL;
+    }
+
     py_result = AerospikeClient_Operate_Invoke(self, &err, &key, py_list,
                                                py_meta, py_policy);
 
@@ -1479,6 +1506,7 @@ PyObject *AerospikeClient_Touch(AerospikeClient *self, PyObject *args,
     BASE_VARIABLES
     PyObject *py_touchvalue = NULL;
     PyObject *py_bin = NULL;
+    bool py_touchvalue_created = false;
 
     // Python Function Keyword Arguments
     static char *kwlist[] = {"key", "val", "meta", "policy", NULL};
@@ -1496,10 +1524,22 @@ PyObject *AerospikeClient_Touch(AerospikeClient *self, PyObject *args,
 
     if (py_touchvalue == NULL) {
         py_touchvalue = PyLong_FromLong(0);
+        if (!py_touchvalue) {
+            as_key_destroy(&key);
+            return NULL;
+        }
+        py_touchvalue_created = true;
     }
 
-    PyObject *py_list = NULL;
-    py_list = create_pylist(py_list, AS_OPERATOR_TOUCH, NULL, py_touchvalue);
+    PyObject *py_list = create_pylist(AS_OPERATOR_TOUCH, NULL, py_touchvalue);
+    if (py_touchvalue_created) {
+        Py_DECREF(py_touchvalue);
+    }
+    if (!py_list) {
+        as_key_destroy(&key);
+        return NULL;
+    }
+
     py_result = AerospikeClient_Operate_Invoke(self, &err, &key, py_list,
                                                py_meta, py_policy);
 

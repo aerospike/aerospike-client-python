@@ -2078,12 +2078,6 @@ Index data types
 
     An index whose values are of the aerospike string data type.
 
-.. data:: INDEX_NUMERIC
-
-    .. deprecated:: 19.3.0 Use :py:data:`~aerospike.INDEX_INTEGER` instead.
-
-    An index whose values are of the aerospike integer data type.
-
 .. data:: INDEX_BLOB
 
     An index whose values are of the aerospike blob data type.
@@ -2204,33 +2198,6 @@ Permission codes define the type of permission granted for a user's role.
     User can perform restore administration actions. Examples include starting and aborting a restore. Global scope only.
     See :data:`PRIV_BACKUP_ADMIN` for server version and preview requirements.
 
-
-.. _regex_constants:
-
-Regex Flag Values
-------------------
-Flags used by the :class:`aerospike_helpers.expressions.base.CmpRegex` Aerospike expression.
-See :ref:`aerospike_operation_helpers.expressions` for more information.
-
-.. data:: REGEX_NONE
-
-    Use default behavior.
-
-.. data:: REGEX_ICASE
-
-    Do not differentiate case.
-
-.. data:: REGEX_EXTENDED
-
-    Use POSIX Extended Regular Expression syntax when interpreting regex.
-
-.. data:: REGEX_NOSUB
-
-    Do not report position of matches.
-
-.. data:: REGEX_NEWLINE
-
-    Match-any-character operators don't match a newline.
 
 .. _query_duration_constants:
 

@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -251,14 +251,6 @@ enum {
 #define _STR_EXP_COUNT_KEY "count"
 #define _STR_EXP_NUMERIC_TYPE_KEY "numeric_type"
 
-enum aerospike_regex_constants {
-    REGEX_NONE = 0,
-    REGEX_EXTENDED,
-    REGEX_ICASE,
-    REGEX_NOSUB = 4,
-    REGEX_NEWLINE = 8,
-};
-
 enum aerospike_cdt_ctx_identifiers {
     CDT_CTX_LIST_INDEX_CREATE = 0x14,
     CDT_CTX_MAP_KEY_CREATE = 0x24
@@ -392,13 +384,5 @@ as_status pyobject_to_batch_remove_policy(AerospikeClient *self, as_error *err,
 int set_as_metrics_policy_using_pyobject(as_error *err,
                                          PyObject *py_metrics_policy,
                                          as_metrics_policy *metrics_policy);
-
-typedef struct {
-    // Use listener name for error messages
-    const char *listener_name;
-    PyObject *py_callback;
-} PyListenerData;
-
-void free_py_listener_data(PyListenerData *py_listener_data);
 
 #define POLICY_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE "policy"

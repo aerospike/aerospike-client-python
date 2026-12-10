@@ -63,9 +63,8 @@ HLL_WRITE_NO_FAIL: Literal[4]
 HLL_WRITE_UPDATE_ONLY: Literal[2]
 INDEX_BLOB: Literal[3]
 INDEX_GEO2DSPHERE: Literal[2]
-INDEX_NUMERIC: Literal[1]
 INDEX_STRING: Literal[0]
-INDEX_INTEGER: Literal[4]
+INDEX_INTEGER: Literal[1]
 INDEX_TYPE_DEFAULT: Literal[0]
 INDEX_TYPE_LIST: Literal[1]
 INDEX_TYPE_MAPKEYS: Literal[2]
@@ -283,11 +282,6 @@ PRIV_TRUNCATE: Literal[14]
 PRIV_UDF_ADMIN: Literal[3]
 PRIV_USER_ADMIN: Literal[0]
 PRIV_WRITE: Literal[13]
-REGEX_EXTENDED: Literal[1]
-REGEX_ICASE: Literal[2]
-REGEX_NEWLINE: Literal[8]
-REGEX_NONE: Literal[0]
-REGEX_NOSUB: Literal[4]
 SERIALIZER_JSON: Literal[2]
 SERIALIZER_NONE: Literal[0]
 SERIALIZER_USER: Literal[3]
@@ -431,8 +425,6 @@ class Client:
     def admin_get_roles(self, policy: dict = ...) -> dict: ...
     def admin_grant_privileges(self, role: str, privileges: list, policy: dict = ...) -> None: ...
     def admin_grant_roles(self, username: str, roles: list, policy: dict = ...) -> None: ...
-    def admin_query_role(self, role: str, policy: dict = ...) -> list: ...
-    def admin_query_roles(self, policy: dict = ...) -> dict: ...
     def admin_query_user_info(self, user: str, policy: dict = ...) -> dict: ...
     def admin_query_users_info(self, policy: dict = ...) -> dict: ...
     def admin_revoke_privileges(self, role: str, privileges: list, policy: dict = ...) -> None: ...

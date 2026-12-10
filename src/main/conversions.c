@@ -275,36 +275,6 @@ as_status pyobject_to_as_privileges(as_error *err, PyObject *py_privileges,
     return err->code;
 }
 
-as_status as_role_array_to_pyobject_old(as_error *err, as_role **roles,
-                                        PyObject **py_as_roles, int roles_size)
-{
-    as_error_reset(err);
-    int i;
-
-    PyObject *py_roles = PyDict_New();
-    for (i = 0; i < roles_size; i++) {
-
-        PyObject *py_role = PyUnicode_FromString(roles[i]->name);
-        PyObject *py_privileges = PyList_New(0);
-
-        as_privilege_to_pyobject(err, roles[i]->privileges, py_privileges,
-                                 roles[i]->privileges_size);
-        if (err->code != AEROSPIKE_OK) {
-            Py_DECREF(py_role);
-            Py_DECREF(py_privileges);
-            break;
-        }
-
-        PyDict_SetItem(py_roles, py_role, py_privileges);
-
-        Py_DECREF(py_role);
-        Py_DECREF(py_privileges);
-    }
-    *py_as_roles = py_roles;
-
-    return err->code;
-}
-
 as_status as_role_array_to_pyobject(as_error *err, as_role **roles,
                                     PyObject **py_as_roles, int roles_size)
 {
@@ -557,25 +527,6 @@ CLEANUP_ON_ERROR:
         Py_DECREF(py_user_dict);
     }
 
-    return err->code;
-}
-
-as_status as_role_to_pyobject_old(as_error *err, as_role *role,
-                                  PyObject **py_as_role)
-{
-    as_error_reset(err);
-
-    PyObject *py_privileges = PyList_New(0);
-
-    as_privilege_to_pyobject(err, role->privileges, py_privileges,
-                             role->privileges_size);
-    if (err->code != AEROSPIKE_OK) {
-        goto END;
-    }
-
-    *py_as_role = py_privileges;
-
-END:
     return err->code;
 }
 
@@ -904,135 +855,7 @@ error:
     return NULL;
 }
 
-// latency_type is for error reporting purposes
-static inline PyObject *create_py_list_of_buckets_from_as_latency_list(
-    as_error *error_p, const char *latency_type, as_latency *buckets)
-{
-    PyObject *py_retval = NULL;
-
-    // Dynamic config allows users to resize the number of latency buckets
-    // so they can delete buckets.
-    // We want to make sure the latency buckets aren't being deleted while we are
-    // reading from them.
-    as_latency_reserve(buckets);
-
-    // Python list of integer values
-    // Each "bucket" is an integer
-    PyObject *py_list_of_buckets = PyList_New(buckets->size);
-    if (!py_list_of_buckets) {
-        as_error_update(error_p, AEROSPIKE_ERR,
-                        "Failed to create list of buckets for %s",
-                        latency_type);
-        goto AS_LATENCY_RELEASE_ON_ERROR;
-    }
-
-    // Append each bucket to a list of buckets
-    uint32_t bucket_max = buckets->size;
-    for (uint32_t i = 0; i < bucket_max; i++) {
-        uint64_t bucket = as_latency_get_bucket(buckets, i);
-        PyObject *py_bucket = PyLong_FromUnsignedLongLong(bucket);
-        if (!py_bucket) {
-            as_error_update(error_p, AEROSPIKE_ERR,
-                            "Failed to create bucket at index %d for %s", i,
-                            latency_type);
-            goto CLEANUP_PY_LIST_OF_BUCKETS_ON_ERROR;
-        }
-
-        int result = PyList_SetItem(py_list_of_buckets, i, py_bucket);
-        if (result == -1) {
-            as_error_update(error_p, AEROSPIKE_ERR,
-                            "Failed to append bucket at index %d for %s", i,
-                            latency_type);
-            goto CLEANUP_PY_LIST_OF_BUCKETS_ON_ERROR;
-        }
-
-        continue;
-
-    CLEANUP_PY_LIST_OF_BUCKETS_ON_ERROR:
-        Py_DECREF(py_list_of_buckets);
-        goto AS_LATENCY_RELEASE_ON_ERROR;
-    }
-
-    py_retval = py_list_of_buckets;
-
-AS_LATENCY_RELEASE_ON_ERROR:
-    as_latency_release(buckets);
-    return py_retval;
-}
-
-// Creates and returns a Python client NamespaceMetrics object from a C client's as_ns_metrics struct
-// If an error occurs here, return NULL
-PyObject *create_py_ns_metrics_from_as_ns_metrics(as_error *error_p,
-                                                  as_ns_metrics *ns_metrics)
-{
-    PyObject *py_ns_metrics = create_class_instance_from_module(
-        error_p, "aerospike_helpers.metrics", "NamespaceMetrics", NULL);
-    if (!py_ns_metrics) {
-        return NULL;
-    }
-
-    PyObject *py_ns = PyUnicode_FromString(ns_metrics->ns);
-    if (py_ns == NULL) {
-        goto CLEANUP_PY_NS_METRICS_ON_ERROR;
-    }
-    int retval = PyObject_SetAttrString(py_ns_metrics, "ns", py_ns);
-    Py_DECREF(py_ns);
-    if (retval == -1) {
-        goto CLEANUP_PY_NS_METRICS_ON_ERROR;
-    }
-
-    const char *uint64_fields[] = {"bytes_in", "bytes_out", "error_count",
-                                   "timeout_count", "key_busy_count"};
-    uint64_t field_vals[] = {ns_metrics->bytes_in, ns_metrics->bytes_out,
-                             ns_metrics->error_count, ns_metrics->timeout_count,
-                             ns_metrics->key_busy_count};
-    for (unsigned long i = 0;
-         i < sizeof(uint64_fields) / sizeof(uint64_fields[0]); i++) {
-        PyObject *py_field_val = PyLong_FromUnsignedLongLong(field_vals[i]);
-        if (!py_field_val) {
-            goto CLEANUP_PY_NS_METRICS_ON_ERROR;
-        }
-
-        int retval = PyObject_SetAttrString(py_ns_metrics, uint64_fields[i],
-                                            py_field_val);
-        Py_DECREF(py_field_val);
-        if (retval == -1) {
-            goto CLEANUP_PY_NS_METRICS_ON_ERROR;
-        }
-    }
-
-    const char *latency_types[AS_LATENCY_TYPE_MAX] = {
-        [AS_LATENCY_TYPE_CONN] = "conn_latency",
-        [AS_LATENCY_TYPE_WRITE] = "write_latency",
-        [AS_LATENCY_TYPE_READ] = "read_latency",
-        [AS_LATENCY_TYPE_BATCH] = "batch_latency",
-        [AS_LATENCY_TYPE_QUERY] = "query_latency"};
-    for (uint32_t i = 0; i < AS_LATENCY_TYPE_MAX; i++) {
-        PyObject *py_buckets = create_py_list_of_buckets_from_as_latency_list(
-            error_p, latency_types[i], ns_metrics->latency[i]);
-        if (!py_buckets) {
-            goto CLEANUP_PY_NS_METRICS_ON_ERROR;
-        }
-
-        int result =
-            PyObject_SetAttrString(py_ns_metrics, latency_types[i], py_buckets);
-        Py_DECREF(py_buckets);
-        if (result == -1) {
-            as_error_update(error_p, AEROSPIKE_ERR,
-                            "Unable to set list of bucket for %s",
-                            latency_types[i]);
-            goto CLEANUP_PY_NS_METRICS_ON_ERROR;
-        }
-    }
-
-    return py_ns_metrics;
-
-CLEANUP_PY_NS_METRICS_ON_ERROR:
-    Py_DECREF(py_ns_metrics);
-    return NULL;
-}
-
-// These fields need to be set for both Node and NodeStats class instances
+// Set fields shared by node-backed metrics objects.
 static inline bool py_obj_set_common_attrs_from_as_node(PyObject *py_obj,
                                                         as_node *node)
 {
@@ -1075,7 +898,7 @@ error:
     return false;
 }
 
-// This field need to be set for both Node and NodeStats class instances
+// Set connection statistics on a NodeStats instance.
 static inline bool
 py_obj_set_common_attrs_from_as_node_stats(as_error *error_p, PyObject *py_obj,
                                            as_node_stats *node_stats)
@@ -1096,151 +919,6 @@ py_obj_set_common_attrs_from_as_node_stats(as_error *error_p, PyObject *py_obj,
 
 error:
     return false;
-}
-
-// Creates and returns a Python client Node object from a C client's as_node_s struct
-// If an error occurs here, return NULL
-PyObject *create_py_node_from_as_node(as_error *error_p, struct as_node_s *node)
-{
-    PyObject *py_node = create_class_instance_from_module(
-        error_p, "aerospike_helpers.metrics", "Node", NULL);
-    if (!py_node) {
-        goto error;
-    }
-
-    bool success = py_obj_set_common_attrs_from_as_node(py_node, node);
-    if (!success) {
-        goto error;
-    }
-
-    as_node_stats node_stats;
-    aerospike_node_stats(node, &node_stats);
-
-    success = py_obj_set_common_attrs_from_as_node_stats(error_p, py_node,
-                                                         &node_stats);
-    aerospike_node_stats_destroy(&node_stats);
-    if (!success) {
-        goto error;
-    }
-
-    as_ns_metrics **ns_metrics = node->metrics;
-    PyObject *py_ns_metrics_list = PyList_New(node->metrics_size);
-    if (py_ns_metrics_list == NULL) {
-        goto error;
-    }
-    for (uint8_t i = 0; i < node->metrics_size; i++) {
-        PyObject *py_ns_metrics =
-            create_py_ns_metrics_from_as_ns_metrics(error_p, ns_metrics[i]);
-        if (!py_ns_metrics) {
-            goto loop_error;
-        }
-
-        int retval = PyList_SetItem(py_ns_metrics_list, i, py_ns_metrics);
-        if (retval == -1) {
-            goto loop_error;
-        }
-        continue;
-
-    loop_error:
-        Py_DECREF(py_ns_metrics_list);
-        goto error;
-    }
-
-    int retval = PyObject_SetAttrString(py_node, "metrics", py_ns_metrics_list);
-    Py_DECREF(py_ns_metrics_list);
-    if (retval == -1) {
-        goto error;
-    }
-
-    return py_node;
-
-error:
-    Py_XDECREF(py_node);
-    return NULL;
-}
-
-// Creates and returns a Python client Cluster object from a C client's as_cluster_s struct
-// If an error occurs here, return NULL
-PyObject *create_py_cluster_from_as_cluster(as_error *error_p,
-                                            struct as_cluster_s *cluster)
-{
-    PyObject *py_cluster = create_class_instance_from_module(
-        error_p, "aerospike_helpers.metrics", "Cluster", NULL);
-    if (!py_cluster) {
-        return NULL;
-    }
-
-    // Cluster name is optional (declared in client config)
-    if (cluster->cluster_name) {
-        PyObject *py_cluster_name = PyUnicode_FromString(cluster->cluster_name);
-        PyObject_SetAttrString(py_cluster, "cluster_name", py_cluster_name);
-        Py_DECREF(py_cluster_name);
-    }
-    else {
-        PyObject_SetAttrString(py_cluster, "cluster_name", Py_None);
-    }
-
-    // App Id is optional (declared in client config)
-    PyObject *py_app_id = NULL;
-    if (cluster->app_id) {
-        py_app_id = PyUnicode_FromString(cluster->app_id);
-        if (!py_app_id) {
-            goto error;
-        }
-    }
-    else {
-        py_app_id = Py_NewRef(Py_None);
-    }
-
-    int retval = PyObject_SetAttrString(py_cluster, "app_id", py_app_id);
-    Py_DECREF(py_app_id);
-    if (retval == -1) {
-        goto error;
-    }
-
-    PyObject *py_invalid_node_count =
-        PyLong_FromUnsignedLong(cluster->invalid_node_count);
-    PyObject_SetAttrString(py_cluster, "invalid_node_count",
-                           py_invalid_node_count);
-    Py_DECREF(py_invalid_node_count);
-
-    PyObject *py_command_count =
-        PyLong_FromUnsignedLongLong(cluster->command_count);
-    PyObject_SetAttrString(py_cluster, "command_count", py_command_count);
-    Py_DECREF(py_command_count);
-
-    PyObject *py_retry_count =
-        PyLong_FromUnsignedLongLong(cluster->retry_count);
-    PyObject_SetAttrString(py_cluster, "retry_count", py_retry_count);
-    Py_DECREF(py_retry_count);
-
-    PyObject *py_node_list = PyList_New(cluster->nodes->size);
-    if (!py_node_list) {
-        goto error;
-    }
-    for (uint32_t i = 0; i < cluster->nodes->size; i++) {
-        PyObject *py_node =
-            create_py_node_from_as_node(error_p, cluster->nodes->array[i]);
-        if (!py_node) {
-            Py_DECREF(py_node_list);
-            goto error;
-        }
-        int result = PyList_SetItem(py_node_list, i, py_node);
-        if (result == -1) {
-            PyErr_Clear();
-            Py_DECREF(py_node);
-            Py_DECREF(py_node_list);
-            goto error;
-        }
-    }
-    PyObject_SetAttrString(py_cluster, "nodes", py_node_list);
-    Py_DECREF(py_node_list);
-
-    return py_cluster;
-
-error:
-    Py_DECREF(py_cluster);
-    return NULL;
 }
 
 // Does not steal a reference to py_arg
@@ -2444,10 +2122,6 @@ void initialize_bin_for_strictypes(AerospikeClient *self, as_error *err,
     }
     strcpy(binop_bin->name, bin);
 }
-
-#define META_TTL_DEPRECATION_MESSAGE                                           \
-    "meta[\"ttl\"] is deprecated and will be removed in "                      \
-    "the next client major release."
 
 /**
  *******************************************************************************************************

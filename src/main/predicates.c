@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,7 +41,7 @@ static PyObject *AerospikePredicates_Equals(PyObject *self, PyObject *args)
 
     // If we don't specify a 6th item (the index type), query.where() will assume it is AS_INDEX_TYPE_DEFAULT
     if (PyLong_Check(py_val)) {
-        return Py_BuildValue("iiOO", AS_PREDICATE_EQUAL, AS_INDEX_NUMERIC,
+        return Py_BuildValue("iiOO", AS_PREDICATE_EQUAL, AS_INDEX_INTEGER,
                              py_bin, py_val);
     }
     else if (PyUnicode_Check(py_val)) {
@@ -78,7 +78,7 @@ static PyObject *AerospikePredicates_Contains(PyObject *self, PyObject *args)
 
     // 5th element is None because the predicate doesn't use a 2nd value.
     if (PyLong_Check(py_val)) {
-        return Py_BuildValue("iiOOOi", AS_PREDICATE_EQUAL, AS_INDEX_NUMERIC,
+        return Py_BuildValue("iiOOOi", AS_PREDICATE_EQUAL, AS_INDEX_INTEGER,
                              py_bin, py_val, Py_None, index_type);
     }
     else if (PyUnicode_Check(py_val)) {
@@ -117,7 +117,7 @@ static PyObject *AerospikePredicates_RangeContains(PyObject *self,
     }
 
     if (PyLong_Check(py_min) && PyLong_Check(py_max)) {
-        return Py_BuildValue("iiOOOi", AS_PREDICATE_RANGE, AS_INDEX_NUMERIC,
+        return Py_BuildValue("iiOOOi", AS_PREDICATE_RANGE, AS_INDEX_INTEGER,
                              py_bin, py_min, py_max, index_type);
     }
 
@@ -138,7 +138,7 @@ static PyObject *AerospikePredicates_Between(PyObject *self, PyObject *args)
     }
 
     if (PyLong_Check(py_min) && PyLong_Check(py_max)) {
-        return Py_BuildValue("iiOOO", AS_PREDICATE_RANGE, AS_INDEX_NUMERIC,
+        return Py_BuildValue("iiOOO", AS_PREDICATE_RANGE, AS_INDEX_INTEGER,
                              py_bin, py_min, py_max);
     }
 

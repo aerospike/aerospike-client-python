@@ -518,7 +518,6 @@ class TestNewListOperationsHelpers(object):
         )
         assert rank_result == min(self.test_list)
 
-    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
     def test_list_sort_descending_and_drop_duplicates_neg(self):
         """
         The server doesn't support combining descending order with dropping duplicates
@@ -526,8 +525,9 @@ class TestNewListOperationsHelpers(object):
         sort_flags = aerospike.LIST_SORT_DESCENDING | aerospike.LIST_SORT_DROP_DUPLICATES
         operation = list_operations.list_sort(self.test_bin, sort_flags=sort_flags)
 
-        with pytest.raises(e.InvalidRequest):
+        with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.operate(self.test_key, [operation])
+        assert excinfo.value.msg == "sort_flags must be inclusively between 0 and 2, but received 3 instead."
 
     def test_list_create_pos(self):
         operation = list_operations.list_create(bin_name="new_list", list_order=aerospike.LIST_ORDERED, pad=False,

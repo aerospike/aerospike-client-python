@@ -1,5 +1,5 @@
 ##########################################################################
-# Copyright 2013-2021 Aerospike, Inc.
+# Copyright 2013-2026 Aerospike, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,10 +19,8 @@ Module with helper functions to create dictionaries used by:
 * :mod:`aerospike.Client.operate` and :mod:`aerospike.Client.operate_ordered`
 * Certain batched commands listed in :mod:`aerospike_helpers.batch.records`
 """
-import warnings
-
 import aerospike
-from typing import Optional
+from typing import Any
 
 from aerospike_helpers.cdt_ctx import _cdt_ctx
 
@@ -73,14 +71,12 @@ def delete():
     }
 
 
-def append(bin_name, append_item):
+def append(bin_name: str, append_item: bytes | bytearray) -> dict[str, Any]:
     """Create an append operation dictionary.
 
-    The append operation appends `append_item` to the value in bin_name.
-
-    .. deprecated:: 19.3.0 Passing a string argument to ``append_item`` is deprecated.
-        This legacy operation performs raw byte concatenation, is not Unicode/DBCS-aware, and does not
-        support string policy or ctx.
+    The append operation appends the bytes in `append_item` to the blob in
+    `bin_name`. Use :func:`aerospike_helpers.operations.string_operations.append`
+    for strings.
 
     Args:
         bin_name (str): The name of the bin to be used.
@@ -91,14 +87,12 @@ def append(bin_name, append_item):
     return {"op": aerospike.OPERATOR_APPEND, "bin": bin_name, "val": append_item}
 
 
-def prepend(bin_name, prepend_item):
+def prepend(bin_name: str, prepend_item: bytes | bytearray) -> dict[str, Any]:
     """Create a prepend operation dictionary.
 
-    The prepend operation prepends `prepend_item` to the value in bin_name.
-
-    .. deprecated:: 19.3.0 Passing a string argument to ``prepend_item`` is deprecated.
-        This legacy operation performs raw byte concatenation, is not Unicode/DBCS-aware, and does not
-        support string policy or ctx.
+    The prepend operation prepends the bytes in `prepend_item` to the blob in
+    `bin_name`. Use :func:`aerospike_helpers.operations.string_operations.prepend`
+    for strings.
 
     Args:
         bin_name (str): The name of the bin to be used.
@@ -124,23 +118,17 @@ def increment(bin_name, amount):
     return {"op": aerospike.OPERATOR_INCR, "bin": bin_name, "val": amount}
 
 
-def touch(ttl: Optional[int] = None):
+def touch() -> dict[str, int]:
     """Create a touch operation dictionary.
 
-    Using ttl here is deprecated. It should be set in the policy parameter for the operate method.
+    Set the record TTL with the ``ttl`` command-policy field passed to
+    :meth:`aerospike.Client.operate` or
+    :meth:`aerospike.Client.operate_ordered`.
 
-    Args:
-        ttl (int): Deprecated. The ttl that should be set for the record.
-            This should be set in the policy parameter passed to the operate or
-            operate_ordered methods.
     Returns:
         A dictionary to be passed to operate or operate_ordered.
     """
-    op_dict = {"op": aerospike.OPERATOR_TOUCH}
-    if ttl:
-        warnings.warn("TTL should be specified in the policy parameter for operate", DeprecationWarning)
-        op_dict["val"] = ttl
-    return op_dict
+    return {"op": aerospike.OPERATOR_TOUCH}
 
 
 def select_by_path(bin_name: str, ctx: list[_cdt_ctx], flags: int):

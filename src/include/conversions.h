@@ -140,14 +140,8 @@ as_status as_privilege_to_pyobject(as_error *err, as_privilege privileges[],
                                    PyObject *py_as_privilege,
                                    int privilege_size);
 
-as_status as_role_to_pyobject_old(as_error *err, as_role *role,
-                                  PyObject **py_as_role);
-
 as_status as_role_to_pyobject(as_error *err, as_role *role,
                               PyObject *py_as_role);
-
-as_status as_role_array_to_pyobject_old(as_error *err, as_role **roles,
-                                        PyObject **py_as_roles, int roles_size);
 
 as_status as_role_array_to_pyobject(as_error *err, as_role **roles,
                                     PyObject **py_as_roles, int roles_size);
@@ -209,11 +203,6 @@ as_status set_error_details_in_py_batch_record(as_error *err,
                                                PyObject *py_batch_record,
                                                uint32_t subcode,
                                                const char *message);
-
-PyObject *create_py_cluster_from_as_cluster(as_error *error_p,
-                                            struct as_cluster_s *cluster);
-PyObject *create_py_node_from_as_node(as_error *error_p,
-                                      struct as_node_s *node);
 
 // obj must be non-NULL
 // Checks if pyobject is an instance of a class type defined in aerospike_helpers or one of its submodules

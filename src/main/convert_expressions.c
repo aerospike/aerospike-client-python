@@ -44,7 +44,6 @@ enum expr_ops {
     GE = 4,
     LT = 5,
     LE = 6,
-    CMP_REGEX = 7,
     CMP_GEO = 8,
 
     AND = 16,
@@ -128,7 +127,6 @@ enum utiity_constants {
 
 // FIXED DICTIONARY KEYS
 #define LIST_ORDER_KEY "list_order"
-#define REGEX_OPTIONS_KEY "regex_options"
 
 // UTILITY MACROS
 #define EXP_SZ(_expr) sizeof((as_exp_entry[]){_expr})
@@ -234,7 +232,6 @@ static as_status get_expr_size(int *size_to_alloc, int *intermediate_exprs_size,
         [GE] = EXP_SZ(as_exp_cmp_ge(NIL, NIL)),
         [LT] = EXP_SZ(as_exp_cmp_lt(NIL, NIL)),
         [LE] = EXP_SZ(as_exp_cmp_le(NIL, NIL)),
-        [CMP_REGEX] = EXP_SZ(as_exp_cmp_regex(0, "", NIL)),
         [CMP_GEO] = EXP_SZ(as_exp_cmp_geo(NIL, NIL)),
         [AND] = EXP_SZ(as_exp_and(NIL)),
         [OR] = EXP_SZ(as_exp_or(NIL)),
@@ -689,10 +686,6 @@ get_exp_val_from_pyval(AerospikeClient *self, as_static_pool *static_pool,
     return err->code;
 }
 
-#define CMP_REGEX_DEPRECATION                                                  \
-    "CmpRegex expression is deprecated. Please use string expression "         \
-    "RegexCompare instead."
-
 /*
 * add_expr_macros
 * Converts each intermediate_expr struct in intermediate_expr_vector to as_exp_entries and copies them to expressions.
@@ -821,36 +814,6 @@ add_expr_macros(AerospikeClient *self, as_static_pool *static_pool,
         case LE:
             APPEND_ARRAY(2, as_exp_cmp_le(NIL, NIL));
             break;
-        case CMP_REGEX: {
-            int retval = PyErr_WarnEx(PyExc_DeprecationWarning,
-                                      CMP_REGEX_DEPRECATION, STACK_LEVEL);
-            if (retval == -1) {
-                return as_error_update(err, AEROSPIKE_ERR_CLIENT,
-                                       CMP_REGEX_DEPRECATION);
-            }
-
-            if (get_int64_t(err, REGEX_OPTIONS_KEY, temp_expr->pydict,
-                            &lval1) != AEROSPIKE_OK) {
-                return err->code;
-            }
-
-            py_val_from_dict =
-                PyDict_GetItemString(temp_expr->pydict, AS_PY_VAL_KEY);
-            char *regex_str = NULL;
-            if (PyUnicode_Check(py_val_from_dict)) {
-                const char *utf8_encoding = PyUnicode_AsUTF8(py_val_from_dict);
-                regex_str = strdup(utf8_encoding);
-                temp_expr->val.val_string_p = regex_str;
-                temp_expr->val_flag = VAL_STRING_P_ACTIVE;
-            }
-            else {
-                return as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                       "regex_str must be a string.");
-            }
-
-            APPEND_ARRAY(1, as_exp_cmp_regex(lval1, regex_str, NIL));
-            break;
-        }
         case CMP_GEO:
             APPEND_ARRAY(2, as_exp_cmp_geo(NIL, NIL));
             break;

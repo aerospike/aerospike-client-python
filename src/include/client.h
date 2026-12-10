@@ -25,9 +25,6 @@
 
 #define CLUSTER_NPARTITIONS (4096)
 
-// This allows people to see the function calling the Python client API that issues a warning
-#define STACK_LEVEL 2
-
 /*******************************************************************************
  * Macros for UDF operations.
  ******************************************************************************/
@@ -558,6 +555,4 @@ PyObject *AerospikeClient_Abort(AerospikeClient *self, PyObject *args,
                                 PyObject *kwds);
 
 #define SELECT_AND_ADD_OPS_ARE_MUTUALLY_EXCLUSIVE_MESSAGE                      \
-    "Operations and bin names are mutually exclusive."                         \
-    "In the next major client release, when this %s object is executed, a "    \
-    "ParamError will be raised."
+    "Operations and bin names are mutually exclusive."

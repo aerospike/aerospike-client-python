@@ -4,8 +4,8 @@ from .test_base_class import TestBaseClass
 
 import aerospike
 from aerospike import exception as e
+from aerospike_helpers.operations import string_operations
 from aerospike_helpers.operations import operations
-import warnings
 
 
 class TestOperateOrdered(object):
@@ -77,7 +77,7 @@ class TestOperateOrdered(object):
             pytest.param(
                 ("test", "demo", 1),
                 [
-                    operations.prepend("name", "ram"),
+                    string_operations.prepend("name", "ram"),
                     operations.increment("age", 3),
                     operations.read("name")
                 ],
@@ -102,7 +102,7 @@ class TestOperateOrdered(object):
             (
                 ("test", "demo", 1),  # with_bin_bytearray
                 [
-                    {"op": aerospike.OPERATOR_PREPEND, "bin": bytearray("asd[;asjk", "utf-8"), "val": "ram"},
+                    string_operations.prepend(bytearray("asd[;asjk", "utf-8"), "ram"),
                     {"op": aerospike.OPERATOR_READ, "bin": bytearray("asd[;asjk", "utf-8")},
                 ],
                 [("asd[;asjk", "ram")],
@@ -170,7 +170,7 @@ class TestOperateOrdered(object):
         }
 
         llist = [
-            operations.append("name", "aa"),
+            string_operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
         ]
@@ -189,7 +189,7 @@ class TestOperateOrdered(object):
         self.as_connection.put(key, rec)
 
         llist = [
-            operations.append("name", "aa"),
+            string_operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "age"},
@@ -213,7 +213,7 @@ class TestOperateOrdered(object):
                 },
                 {"gen": 10},
                 [
-                    operations.append("name", "aa"),
+                    string_operations.append("name", "aa"),
                     {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
                     {"op": aerospike.OPERATOR_READ, "bin": "name"},
                 ],
@@ -239,7 +239,7 @@ class TestOperateOrdered(object):
         meta = {"gen": gen + 5}
 
         llist = [
-            operations.append("name", "aa"),
+            string_operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -254,7 +254,7 @@ class TestOperateOrdered(object):
         """
         key1 = ("test", "demo", "key11")
         llist = [
-            operations.prepend("loc", "mumbai"),
+            string_operations.prepend("loc", "mumbai"),
             {"op": aerospike.OPERATOR_READ, "bin": "loc"},
         ]
         _, _, bins = self.as_connection.operate_ordered(key1, llist)
@@ -554,7 +554,7 @@ class TestOperateOrdered(object):
         max_length = "a" * 21
 
         llist = [
-            operations.prepend("name", "ram"),
+            string_operations.prepend("name", "ram"),
             {"op": aerospike.OPERATOR_INCR, "bin": max_length, "val": 3},
         ]
 
@@ -573,7 +573,7 @@ class TestOperateOrdered(object):
         key = ("test", "demo", 1)
 
         llist = [
-            operations.prepend("name", "ram"),
+            string_operations.prepend("name", "ram"),
             {"op": 999, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -602,7 +602,7 @@ class TestOperateOrdered(object):
         gen = meta["gen"]
         meta = {"gen": gen + 5}
         llist = [
-            operations.append("name", "aa"),
+            string_operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -630,7 +630,7 @@ class TestOperateOrdered(object):
         meta = {"gen": gen}
 
         llist = [
-            operations.append("name", "aa"),
+            string_operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -657,7 +657,7 @@ class TestOperateOrdered(object):
         client1 = aerospike.client(config)
         client1.close()
         llist = [
-            operations.prepend("name", "ram"),
+            string_operations.prepend("name", "ram"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -723,7 +723,7 @@ class TestOperateOrdered(object):
         Invoke operate_ordered() with empty string key
         """
         llist = [
-            operations.prepend("name", "ram"),
+            string_operations.prepend("name", "ram"),
         ]
         with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.operate_ordered("", llist)
@@ -736,7 +736,7 @@ class TestOperateOrdered(object):
         key = ("test", "demo", 1)
         policy = {}
         llist = [
-            operations.prepend("name", "ram")
+            string_operations.prepend("name", "ram")
         ]
         with pytest.raises(TypeError) as typeError:
             self.as_connection.operate_ordered(key, llist, {}, policy, "")
@@ -749,7 +749,7 @@ class TestOperateOrdered(object):
         """
         key = ("test", "demo", 1)
         llist = [
-            operations.prepend("name", "ram"),
+            string_operations.prepend("name", "ram"),
         ]
         with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.operate_ordered(key, llist, {}, "")
@@ -760,7 +760,7 @@ class TestOperateOrdered(object):
         Invoke operate_ordered() with key is none
         """
         llist = [
-            operations.prepend("name", "ram")
+            string_operations.prepend("name", "ram")
         ]
         with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.operate_ordered(None, llist)
@@ -831,7 +831,7 @@ class TestOperateOrdered(object):
         key = ("test", "demo", 1)
         policy = {"total_timeout": 0.5}
         llist = [
-            operations.prepend("name", "ram"),
+            string_operations.prepend("name", "ram"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]

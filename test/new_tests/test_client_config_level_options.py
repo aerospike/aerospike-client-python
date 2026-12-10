@@ -4,7 +4,7 @@ import pytest
 from .test_base_class import TestBaseClass
 import aerospike
 from aerospike import exception as e
-from aerospike_helpers.operations import operations
+from aerospike_helpers.operations import operations, string_operations
 from aerospike_helpers.batch.records import Read, Write, BatchRecords
 from aerospike_helpers.metrics import MetricsPolicy
 from aerospike_helpers import expressions as exp
@@ -620,10 +620,6 @@ class TestConfigTTL:
         ]
     )
 
-    # Don't bother testing for DeprecationWarnings here since running Python with -W error flag can
-    # cause ClientError to be raised. It's too complicated to check both cases
-
-    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
     @ttl_param
     @pytest.mark.parametrize("api_method, kwargs, policy_name", [
         (
@@ -662,15 +658,10 @@ class TestConfigTTL:
     ])
     def test_apis_with_meta_parameter(self, config_ttl_setup, api_method, kwargs: dict, kwargs_with_ttl: dict):
         kwargs |= kwargs_with_ttl
-        try:
-            api_method(self.client, **kwargs)
-        except e.ClientError as exc:
-            # ClientError can be raised if the user runs Python with warnings treated as errors.
-            assert exc.msg == "meta[\"ttl\"] is deprecated and will be removed in the next client major release"
+        api_method(self.client, **kwargs)
 
         verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
 
-    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
     @ttl_param
     @pytest.mark.parametrize("policy_name", ["batch_write"])
     def test_batch_write_with_write_br(self, config_ttl_setup, kwargs_with_ttl):
@@ -680,10 +671,7 @@ class TestConfigTTL:
         batch_records = BatchRecords([
             Write(KEY, ops=ops, **kwargs_with_ttl)
         ])
-        try:
-            brs = self.client.batch_write(batch_records)
-        except e.ClientError as exc:
-            assert exc.msg == "meta[\"ttl\"] is deprecated and will be removed in the next client major release"
+        brs = self.client.batch_write(batch_records)
 
         # assert brs.result == 0
         for br in brs.batch_records:
@@ -735,7 +723,7 @@ class TestConfigTTL:
         scan = self.client.scan("test", "demo")
         scan.ttl = aerospike.TTL_CLIENT_DEFAULT
         ops = [
-            operations.append("bin", "a")
+            string_operations.append("bin", "a")
         ]
         scan.add_ops(ops)
         job_id = scan.execute_background()
@@ -746,11 +734,11 @@ class TestConfigTTL:
 
     @pytest.mark.parametrize("policy_name", ["write"])
     def test_query_client_default_ttl(self, config_ttl_setup):
-        # Tell scan to use client config's write policy ttl
+        # Tell query to use client config's write policy ttl
         query = self.client.query("test", "demo")
         query.ttl = aerospike.TTL_CLIENT_DEFAULT
         ops = [
-            operations.append("bin", "a")
+            string_operations.append("bin", "a")
         ]
         query.add_ops(ops)
         job_id = query.execute_background()

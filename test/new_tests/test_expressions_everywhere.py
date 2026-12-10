@@ -6,6 +6,7 @@ from .test_base_class import TestBaseClass
 
 from aerospike import exception as e
 from aerospike_helpers import expressions as exp
+from aerospike_helpers.string_helpers import RegexFlags
 from aerospike_helpers.operations import list_operations
 from aerospike_helpers.operations import map_operations
 from aerospike_helpers.operations import operations
@@ -185,7 +186,11 @@ class TestPredEveryWhere(object):
             ),
             (  # test string regex
                 [list_operations.list_append("charges", 2)],
-                exp.CmpRegex(aerospike.REGEX_ICASE, ".*4.*", exp.StrBin("user_name")),
+                exp.RegexCompare(
+                    pattern=".*4.*",
+                    bin=exp.StrBin("user_name"),
+                    regex_flags=RegexFlags.CASE_INSENSITIVE,
+                ),
                 {
                     "account_id": 4,
                     "user_name": "user4",
@@ -239,11 +244,15 @@ class TestPredEveryWhere(object):
             #         exp.ListGetByRank(None, aerospike.LIST_RETURN_VALUE, exp.ResultType.INTEGER, -1, 'charges'),
             #         120
             #     ),
-            #     exp.CmpRegex(aerospike.REGEX_ICASE, '.*s.*', exp.StrBin('user_name')),
+            #     exp.RegexCompare(
+            #         pattern='.*s.*',
+            #         bin=exp.StrBin('user_name'),
+            #         regex_flags=RegexFlags.CASE_INSENSITIVE,
+            #     ),
             #     [
             #         exp.string_var('list_val'),
             #         exp.string_value('.*s.*'),
-            #         exp.string_regex(aerospike.REGEX_ICASE),
+            #         exp.string_regex(RegexFlags.CASE_INSENSITIVE),
             #         exp.list_bin('string_list'),
             #         exp.list_iterate_and('list_val')
             #     ],
