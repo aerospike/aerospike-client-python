@@ -202,6 +202,33 @@ def map_increment(bin_name: str, key, amount, map_policy: Optional[dict] = None,
     return op_dict
 
 
+def map_decrement(
+    bin_name: str,
+    key: object,
+    amount: int | float,
+    map_policy: Optional[dict] = None,
+    ctx: Optional[list] = None,
+) -> dict:
+    """Create a map decrement operation.
+
+    This helper is equivalent to :func:`map_increment` with a negated
+    ``amount``. See that function for the remaining arguments and return
+    value.
+
+    Args:
+        amount: The amount to subtract from the value stored at ``key``.
+    """
+    decrement_amount = -amount
+    operation = map_increment(
+        bin_name=bin_name,
+        key=key,
+        amount=decrement_amount,
+        map_policy=map_policy,
+        ctx=ctx,
+    )
+    return operation
+
+
 def map_size(bin_name: str, ctx: Optional[list] = None):
     """Creates a map_size operation.
 

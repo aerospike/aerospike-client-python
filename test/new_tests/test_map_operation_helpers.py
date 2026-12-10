@@ -131,6 +131,13 @@ class TestNewListOperationsHelpers(object):
         res_map = self.as_connection.get(self.test_key)[2][self.test_bin]
         assert res_map["a"] == self.test_map["a"] - 100
 
+    def test_map_decrement(self):
+        operation = map_ops.map_decrement(bin_name=self.test_bin, key="a", amount=100)
+        operations = [operation]
+        self.as_connection.operate(self.test_key, operations)
+        res_map = self.as_connection.get(self.test_key)[2][self.test_bin]
+        assert res_map["a"] == self.test_map["a"] - 100
+
     def test_map_size(self):
         operations = [map_ops.map_size(self.test_bin)]
         assert get_map_result_from_operation(self.as_connection, self.test_key, operations, self.test_bin) == len(
