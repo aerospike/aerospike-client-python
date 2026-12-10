@@ -134,7 +134,8 @@ jobs:
       conformance-ref: 82fcfacb4083007d8a6fcad49e8ec39bb62681d2
 
   # PC-12: invalid memory access in the extension and C client during end-to-end discovery and translation.
-  # Leaks and reference leaks are covered elsewhere.
+  # LeakSanitizer is disabled because CPython, pytest and the extension's process-lifetime static types produce
+  # baseline leak reports. The debug-interpreter and Valgrind jobs retain their narrower memory checks.
   l2-asan:
     name: L2 proxy ASan
     uses: aerospike/aerospike-client-conformance/.github/workflows/l2-proxy.yaml@82fcfacb4083007d8a6fcad49e8ec39bb62681d2 # main

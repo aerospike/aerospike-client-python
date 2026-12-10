@@ -11,9 +11,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 profile="${L2_PROFILE:?L2_PROFILE is required}"
 
 if [ "${DISCOVERY_ASAN:-0}" = 1 ]; then
-	libasan_path="$(gcc --print-file-name=libasan.so)"
+	asan_cc="${DISCOVERY_ASAN_CC:?DISCOVERY_ASAN_CC is required in ASan mode}"
+	libasan_path="$("$asan_cc" --print-file-name=libasan.so)"
 	if [ ! -f "$libasan_path" ]; then
-		echo "ERROR: libasan not found at $libasan_path" >&2
+		echo "ERROR: libasan from $asan_cc not found at $libasan_path" >&2
 		exit 1
 	fi
 	export LD_PRELOAD="$libasan_path"
