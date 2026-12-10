@@ -26,7 +26,11 @@ from aerospike_helpers.discovery import SeedCandidateContext, SeedCandidateProvi
 
 UNREACHABLE = ("127.0.0.1", 1)
 TEND_INTERVAL_MS = 250
-OFFLINE = {"hosts": [UNREACHABLE], "fail_if_not_connected": False, "tend_interval": TEND_INTERVAL_MS}
+ALLOW_UNCONNECTED_CLIENT_CONFIG = {
+    "hosts": [UNREACHABLE],
+    "fail_if_not_connected": False,
+    "tend_interval": TEND_INTERVAL_MS,
+}
 # What the C client adds to the message of SeedDiscoveryFailed for a client with the default merge policy and no hosts
 NO_SEED_LEFT_DETAILS = "Merge policy: merge, configured seeds: 0"
 
@@ -151,7 +155,7 @@ def wait_until(condition: Callable[[], bool], timeout_seconds: float) -> bool:
 def test_u1_provider_context(cluster_name: Optional[str]) -> None:
     provider = SeedProvider()
     hosts = [UNREACHABLE, ("127.0.0.2", 2, "tls-name")]
-    config = {**OFFLINE, "hosts": hosts, "discovery": {"provider": provider}}
+    config = {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "hosts": hosts, "discovery": {"provider": provider}}
     if cluster_name:
         config["cluster_name"] = cluster_name
     client = aerospike.client(config)
@@ -170,7 +174,7 @@ SEED_CONNECT_WARNING = f"Failed to connect to seed {UNREACHABLE[0]} {UNREACHABLE
 @pytest.mark.parametrize("provider_args", [{"hosts": []}, {"error": RuntimeError("no seeds today")}])
 def test_u1_failed_refresh_keeps_configured_seeds(provider_args: dict[str, Any], warnings: list[str]) -> None:
     provider = SeedProvider(**provider_args)
-    client = aerospike.client({**OFFLINE, "discovery": {"provider": provider}})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, "discovery": {"provider": provider}})
     client.close()
     assert len(provider.contexts) == 1
     assert any(message.startswith(SEED_CONNECT_WARNING) for message in warnings), warnings
@@ -179,7 +183,9 @@ def test_u1_failed_refresh_keeps_configured_seeds(provider_args: dict[str, Any],
 def test_u1_blocked_refresh_keeps_configured_seeds(warnings: list[str]) -> None:
     provider = BlockedSeedProvider()
     start = time.monotonic()
-    client = aerospike.client({**OFFLINE, "discovery": {"provider": provider, "refresh_timeout_ms": 100}})
+    client = aerospike.client(
+        {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "discovery": {"provider": provider, "refresh_timeout_ms": 100}}
+    )
     elapsed = time.monotonic() - start
     provider.released.set()
     client.close()
@@ -191,7 +197,12 @@ def test_u1_blocked_refresh_keeps_configured_seeds(warnings: list[str]) -> None:
 
 def test_u1_periodic_refresh_continues_after_errors() -> None:
     provider = SeedProvider(periodic=True, error=RuntimeError("no seeds today"))
-    client = aerospike.client({**OFFLINE, "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS}})
+    client = aerospike.client(
+        {
+            **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+            "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS},
+        }
+    )
     try:
         deadline = time.monotonic() + 10 * TEND_INTERVAL_MS / 1000
         while len(provider.contexts) < 3 and time.monotonic() < deadline:
@@ -260,7 +271,13 @@ def test_u1_provider_invalid_hosts(hosts: Any, reason: str) -> None:
 )
 def test_u1_needs_periodic_refresh_must_return_a_bool(provider_args: dict[str, Any], message: str) -> None:
     provider = SeedProvider([UNREACHABLE], **provider_args)
-    assert client_raises(e.ParamError, {**OFFLINE, "discovery": {"provider": provider}}) == message
+    assert (
+        client_raises(
+            e.ParamError,
+            {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "discovery": {"provider": provider}},
+        )
+        == message
+    )
     gc.collect()
     assert provider.contexts == []
     assert provider.closed == 0
@@ -269,7 +286,10 @@ def test_u1_needs_periodic_refresh_must_return_a_bool(provider_args: dict[str, A
 def test_u1_provider_rejected_in_tend_mode() -> None:
     provider = SeedProvider([UNREACHABLE])
     references = sys.getrefcount(provider)
-    message = client_raises(e.ParamError, {**OFFLINE, "discovery": {"provider": provider, "execution_mode": "tend"}})
+    message = client_raises(
+        e.ParamError,
+        {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "discovery": {"provider": provider, "execution_mode": "tend"}},
+    )
     gc.collect()
     assert message == "Binding seed provider requires thread execution mode"
     assert provider.contexts == []
@@ -281,7 +301,7 @@ def test_u1_provider_rejected_in_tend_mode() -> None:
 # the client can connect again, and close() runs once when the client object is destroyed
 def test_u1_provider_closed_when_client_destroyed() -> None:
     provider = SeedProvider([UNREACHABLE])
-    client = aerospike.client({**OFFLINE, "hosts": [], "discovery": {"provider": provider}})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, "hosts": [], "discovery": {"provider": provider}})
     for _ in range(2):
         client.close()
         client.connect()
@@ -297,7 +317,11 @@ def test_u1_provider_closed_when_client_destroyed() -> None:
 def test_u1_periodic_refresh_continues_after_reconnect() -> None:
     provider = SeedProvider([UNREACHABLE], periodic=True)
     client = aerospike.client(
-        {**OFFLINE, "hosts": [], "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS}}
+        {
+            **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+            "hosts": [],
+            "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS},
+        }
     )
     try:
         client.close()
@@ -315,7 +339,11 @@ def test_u1_periodic_refresh_continues_after_reconnect() -> None:
 # while the main thread waits outside Python code and so runs no pending calls
 def test_u1_provider_closed_after_refresh_outlives_client() -> None:
     provider = BlockedSeedProvider()
-    config = {**OFFLINE, "hosts": [], "discovery": {"provider": provider, "refresh_timeout_ms": 100}}
+    config = {
+        **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+        "hosts": [],
+        "discovery": {"provider": provider, "refresh_timeout_ms": 100},
+    }
     client_raises(e.SeedDiscoveryFailed, config)
     gc.collect()
     assert not provider.closed.is_set()
@@ -328,7 +356,11 @@ def test_u1_provider_closed_after_refresh_outlives_client() -> None:
 # still refreshes through the provider
 def test_u1_shared_provider_closed_once_per_client() -> None:
     provider = SeedProvider([UNREACHABLE], periodic=True)
-    config = {**OFFLINE, "hosts": [], "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS}}
+    config = {
+        **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+        "hosts": [],
+        "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS},
+    }
     first = aerospike.client(config)
     second = aerospike.client(config)
     first.close()
@@ -351,9 +383,20 @@ def test_u1_shared_provider_closed_once_per_client() -> None:
 # U-3: the default config is the static provider and the static-map translator, which run no
 # thread. A periodic provider adds exactly one, which shows the count would see a discovery thread.
 def test_u3_default_construction_adds_no_thread() -> None:
-    default = client_threads(OFFLINE)
-    static = client_threads({**OFFLINE, "discovery": {"provider": "static"}, "translation": {"provider": "static-map"}})
-    provider = client_threads({**OFFLINE, "discovery": {"provider": SeedProvider([UNREACHABLE], periodic=True)}})
+    default = client_threads(ALLOW_UNCONNECTED_CLIENT_CONFIG)
+    static = client_threads(
+        {
+            **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+            "discovery": {"provider": "static"},
+            "translation": {"provider": "static-map"},
+        }
+    )
+    provider = client_threads(
+        {
+            **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+            "discovery": {"provider": SeedProvider([UNREACHABLE], periodic=True)},
+        }
+    )
     print(f"U-3 threads default={default} static={static} provider={provider}")
     assert static == default
     assert provider == default + 1
@@ -368,14 +411,20 @@ def aws_config(**changes: Any) -> dict[str, Any]:
 def test_u4_dns_provider_config_accepted() -> None:
     dns = {"names": ["provider.test"], "record_type": "SRV", "port": 3100, "tls_name": "db", "timeout_ms": 50,
            "servers": ["127.0.0.1:1"]}
-    client = aerospike.client({**OFFLINE, "validate_keys": True, "discovery": {"provider": "dns", "dns": dns}})
+    client = aerospike.client(
+        {
+            **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+            "validate_keys": True,
+            "discovery": {"provider": "dns", "dns": dns},
+        }
+    )
     client.close()
 
 
 @pytest.mark.parametrize("record_type", ["a", "A", "srv", "SRV"])
 def test_u4_dns_record_type_accepts_either_case(record_type: str) -> None:
     dns = {"names": ["provider.test"], "record_type": record_type, "servers": ["127.0.0.1:1"]}
-    client = aerospike.client({**OFFLINE, "discovery": {"provider": "dns", "dns": dns}})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, "discovery": {"provider": "dns", "dns": dns}})
     client.close()
 
 
@@ -396,25 +445,28 @@ def test_u4_aws_provider_config_accepted(tmp_path: Path) -> None:
         "secret_access_key": "secret",
         "session_token": "token",
     }
-    client = aerospike.client({**OFFLINE, "validate_keys": True, **aws_config(**aws)})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, "validate_keys": True, **aws_config(**aws)})
     client.close()
 
 
 @pytest.mark.parametrize("address_field", ["private_ip", "public_ip", "private_dns", "public_dns"])
 def test_u4_aws_address_field_accepts_every_name(address_field: str) -> None:
-    client = aerospike.client({**OFFLINE, **aws_config(address_field=address_field)})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, **aws_config(address_field=address_field)})
     client.close()
 
 
 def test_u4_aws_ca_file_accepted(tmp_path: Path) -> None:
     ca_file = tmp_path / "ca.pem"
     ca_file.write_text(CA_CERTIFICATE)
-    client = aerospike.client({**OFFLINE, **aws_config(ca_file=str(ca_file))})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, **aws_config(ca_file=str(ca_file))})
     client.close()
 
 
 def test_u4_aws_ca_file_unreadable(tmp_path: Path) -> None:
-    message = client_raises(e.TLSError, {**OFFLINE, **aws_config(ca_file=str(tmp_path / "missing.pem"))})
+    message = client_raises(
+        e.TLSError,
+        {**ALLOW_UNCONNECTED_CLIENT_CONFIG, **aws_config(ca_file=str(tmp_path / "missing.pem"))},
+    )
     assert "ca_file" in message
 
 
@@ -429,7 +481,7 @@ def test_u4_aws_failed_refresh_without_seeds() -> None:
 # With a configured seed, the warning of the failed refresh shows the refresh ran, and the warning for the
 # seed shows the client then used it.
 def test_u4_aws_failed_refresh_keeps_configured_seeds(warnings: list[str]) -> None:
-    client = aerospike.client({**OFFLINE, **aws_config()})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, **aws_config()})
     client.close()
     refresh_failed = "Seed provider aws-tags failed:"
     assert any(message.startswith(refresh_failed) for message in warnings), warnings
@@ -483,12 +535,18 @@ def test_u4_aws_failed_refresh_keeps_configured_seeds(warnings: list[str]) -> No
     ],
 )
 def test_u4_aws_invalid_option(changes: dict[str, Any], message: str) -> None:
-    actual = client_raises(e.ParamError, {**OFFLINE, "validate_keys": True, **aws_config(**changes)})
+    actual = client_raises(
+        e.ParamError,
+        {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "validate_keys": True, **aws_config(**changes)},
+    )
     assert message in actual
 
 
 def test_u4_aws_must_be_a_dict() -> None:
-    message = client_raises(e.ParamError, {**OFFLINE, "discovery": {"provider": "aws-tags", "aws": []}})
+    message = client_raises(
+        e.ParamError,
+        {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "discovery": {"provider": "aws-tags", "aws": []}},
+    )
     assert "discovery.aws must be a dict" in message
 
 
@@ -503,7 +561,7 @@ def test_u4_aws_must_be_a_dict() -> None:
     + [{"translation": {"on_miss": name}} for name in ("pass_through", "strict")],
 )
 def test_u5_named_options_accepted(config: dict[str, Any]) -> None:
-    client = aerospike.client({**OFFLINE, "validate_keys": True, **config})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, "validate_keys": True, **config})
     client.close()
 
 
@@ -514,14 +572,17 @@ LEGACY_IP_MAP = {"10.0.0.1": "203.0.113.1", "2001:db8::1": "2001:db8:ffff::1", "
 # static-map translator itself.
 @pytest.mark.parametrize("ip_map", [{"10.0.0.1": 1}, {1: "10.0.0.1"}, ["10.0.0.1"], {"\ud800": "10.0.0.1"}])
 def test_u7_ip_map_and_static_map_reject_the_same_input(ip_map: Any) -> None:
-    legacy = client_raises(e.ParamError, {**OFFLINE, "ip_map": ip_map})
-    static_map = client_raises(e.ParamError, {**OFFLINE, "translation": {"static_map": ip_map}})
+    legacy = client_raises(e.ParamError, {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "ip_map": ip_map})
+    static_map = client_raises(
+        e.ParamError,
+        {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "translation": {"static_map": ip_map}},
+    )
     assert static_map == legacy.replace("ip_map", "translation.static_map")
 
 
 def test_u7_ip_map_and_static_map_accept_the_same_input() -> None:
     for config in ({"ip_map": LEGACY_IP_MAP}, {"translation": {"static_map": LEGACY_IP_MAP}}):
-        client = aerospike.client({**OFFLINE, **config})
+        client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, **config})
         client.close()
 
 
@@ -584,7 +645,7 @@ def test_hosts_needed_without_provider() -> None:
     ],
 )
 def test_invalid_config(config: dict[str, Any], message: str) -> None:
-    actual = client_raises(e.ParamError, {**OFFLINE, "validate_keys": True, **config})
+    actual = client_raises(e.ParamError, {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "validate_keys": True, **config})
     assert message in actual
 
 
@@ -597,7 +658,11 @@ def test_config_file_ip_map_replaces_ip_map(tmp_path: Any) -> None:
 import aerospike
 for fail_if_not_connected in (False, True):
     for ip_map in ({{}}, {LEGACY_IP_MAP!r}):
-        config = {{**{OFFLINE!r}, "fail_if_not_connected": fail_if_not_connected, "ip_map": ip_map}}
+        config = {{
+            **{ALLOW_UNCONNECTED_CLIENT_CONFIG!r},
+            "fail_if_not_connected": fail_if_not_connected,
+            "ip_map": ip_map,
+        }}
         try:
             aerospike.client(config).close()
         except aerospike.exception.AerospikeError:
@@ -634,7 +699,11 @@ def selecting_config_provider(tmp_path: Any, discovery: str) -> aerospike.Config
 
 def registered_config(config_provider: Optional[aerospike.ConfigProvider], factories: dict[str, Any]) -> dict[str, Any]:
     """Return the config of a client with no hosts that can only get seeds from a registered provider."""
-    config = {**OFFLINE, "hosts": [], "discovery": {"registered_providers": factories}}
+    config = {
+        **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+        "hosts": [],
+        "discovery": {"registered_providers": factories},
+    }
     if config_provider:
         config["config_provider"] = config_provider
     return config
@@ -860,7 +929,13 @@ MAX_UINT32 = 2**32 - 1
     ids=["refresh_interval_ms", "refresh_timeout_ms", "tend_refresh_deadline_ms"],
 )
 def test_pc04_largest_numeric_option_is_accepted(discovery: dict[str, Any]) -> None:
-    client = aerospike.client({**OFFLINE, "validate_keys": True, "discovery": {"provider": "static", **discovery}})
+    client = aerospike.client(
+        {
+            **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+            "validate_keys": True,
+            "discovery": {"provider": "static", **discovery},
+        }
+    )
     client.close()
 
 
@@ -888,7 +963,7 @@ def test_pc04_largest_numeric_option_is_accepted(discovery: dict[str, Any]) -> N
     ids=["ip_map", "dns-and-port-map", "aws-tags-and-static-map"],
 )
 def test_pc11_client_does_not_change_config_dict(config: dict[str, Any]) -> None:
-    config_dict = {**OFFLINE, "validate_keys": True, **config}
+    config_dict = {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "validate_keys": True, **config}
     expected = copy.deepcopy(config_dict)
     for _ in range(2):
         client = aerospike.client(config_dict)
@@ -952,7 +1027,7 @@ def stuck_config(provider: StuckSeedProvider, refresh_timeout_ms: int) -> dict[s
         "refresh_interval_ms": TEND_INTERVAL_MS,
         "refresh_timeout_ms": refresh_timeout_ms,
     }
-    return {**OFFLINE, "discovery": discovery}
+    return {**ALLOW_UNCONNECTED_CLIENT_CONFIG, "discovery": discovery}
 
 
 # PS-11: the binding takes the GIL on the discovery thread and releases it while the C client waits for
@@ -1035,7 +1110,7 @@ discovery = {{
     "refresh_interval_ms": {TEND_INTERVAL_MS},
     "refresh_timeout_ms": {REFRESH_TIMEOUT_MS},
 }}
-client = aerospike.client({{**{OFFLINE!r}, "discovery": discovery}})
+client = aerospike.client({{**{ALLOW_UNCONNECTED_CLIENT_CONFIG!r}, "discovery": discovery}})
 if mode != "idle":
     time.sleep(1)
 print(provider.refreshes)
@@ -1098,7 +1173,11 @@ class ThreadSeedProvider(SeedProvider):
 # PS-13: the threads the SeedCandidateProvider docstring describes
 def test_ps13_refreshes_run_one_at_a_time_and_not_on_the_creating_thread() -> None:
     provider = ThreadSeedProvider(periodic=True)
-    config = {**OFFLINE, "hosts": [], "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS}}
+    config = {
+        **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+        "hosts": [],
+        "discovery": {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS},
+    }
     client = aerospike.client(config)
     try:
         assert wait_until(lambda: len(provider.refresh_threads) >= 3, timeout_seconds=10 * TEND_INTERVAL_MS / 1000)
@@ -1112,7 +1191,7 @@ def test_ps13_refreshes_run_one_at_a_time_and_not_on_the_creating_thread() -> No
 
 def test_ps13_close_runs_in_the_thread_that_destroys_the_client() -> None:
     provider = ThreadSeedProvider()
-    client = aerospike.client({**OFFLINE, "hosts": [], "discovery": {"provider": provider}})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, "hosts": [], "discovery": {"provider": provider}})
     client.close()
     clients = [client]
     del client
@@ -1130,7 +1209,11 @@ def test_ps13_close_runs_in_the_thread_that_destroys_the_client() -> None:
 def test_ps13_close_runs_on_the_discovery_thread_if_a_refresh_is_still_running() -> None:
     hold = threading.Event()
     provider = ThreadSeedProvider(hold=hold)
-    config = {**OFFLINE, "hosts": [], "discovery": {"provider": provider, "refresh_timeout_ms": 100}}
+    config = {
+        **ALLOW_UNCONNECTED_CLIENT_CONFIG,
+        "hosts": [],
+        "discovery": {"provider": provider, "refresh_timeout_ms": 100},
+    }
     client_raises(e.SeedDiscoveryFailed, config)
     gc.collect()
     assert provider.close_threads == []
@@ -1146,7 +1229,7 @@ def test_ps14_exception_from_close_goes_to_the_unraisable_hook(monkeypatch: pyte
     unraisable: list[sys.UnraisableHookArgs] = []
     monkeypatch.setattr(sys, "unraisablehook", unraisable.append)
     provider = SeedProvider([UNREACHABLE], close_error=RuntimeError("close failed"))
-    client = aerospike.client({**OFFLINE, "hosts": [], "discovery": {"provider": provider}})
+    client = aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, "hosts": [], "discovery": {"provider": provider}})
     client.close()
     del client
     gc.collect()
@@ -1203,7 +1286,9 @@ def run_clients(count: int) -> list[weakref.ref[SeedProvider]]:
     for _ in range(count):
         provider = SeedProvider([UNREACHABLE], periodic=True)
         discovery = {"provider": provider, "refresh_interval_ms": TEND_INTERVAL_MS}
-        clients.append(aerospike.client({**OFFLINE, "hosts": [], "discovery": discovery}))
+        clients.append(
+            aerospike.client({**ALLOW_UNCONNECTED_CLIENT_CONFIG, "hosts": [], "discovery": discovery})
+        )
         providers.append(provider)
     refreshed = wait_until(lambda: all(len(provider.contexts) >= 2 for provider in providers), timeout_seconds=30)
     assert refreshed, "Not every client refreshed twice"
