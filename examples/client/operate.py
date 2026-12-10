@@ -18,6 +18,7 @@
 from .. import Example
 
 from aerospike_helpers.operations import operations as op_helpers
+from aerospike_helpers.operations import string_operations
 
 
 class Operate(Example):
@@ -33,7 +34,7 @@ class Operate(Example):
         print("Before operation:", bins)
 
         ops = [
-            op_helpers.prepend("example_name", "Mr "),
+            string_operations.prepend(bin_name="example_name", value="Mr "),
             op_helpers.increment("example_age", 3),
             op_helpers.read("example_name")
         ]
