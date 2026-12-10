@@ -64,7 +64,7 @@ def map_set_policy(bin_name: str, policy, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_MAP_SET_POLICY, BIN_KEY: bin_name, POLICY_KEY: policy}
+    op_dict = {OP_KEY: aerospike.OP_MAP_SET_POLICY, BIN_KEY: bin_name, POLICY_KEY: policy}
 
     if ctx is not None:
         op_dict[CTX_KEY] = ctx
@@ -88,7 +88,7 @@ def map_create(bin_name: str, map_order: int, persist_index: bool, ctx: Optional
             specifying the path to nested map. If not defined, the top-level map is used.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_CREATE,
+        OP_KEY: aerospike.OP_MAP_CREATE,
         BIN_KEY: bin_name,
         MAP_ORDER_KEY: map_order,
         PERSIST_INDEX_KEY: persist_index
@@ -119,7 +119,7 @@ def map_put(bin_name: str, key, value, map_policy: Optional[dict] = None, ctx: O
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_MAP_PUT, BIN_KEY: bin_name, KEY_KEY: key, VALUE_KEY: value}
+    op_dict = {OP_KEY: aerospike.OP_MAP_PUT, BIN_KEY: bin_name, KEY_KEY: key, VALUE_KEY: value}
 
     if map_policy is not None:
         op_dict[POLICY_KEY] = map_policy
@@ -157,7 +157,7 @@ def map_put_items(bin_name: str, item_dict, map_policy: Optional[dict] = None, c
         return d
 
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_PUT_ITEMS,
+        OP_KEY: aerospike.OP_MAP_PUT_ITEMS,
         BIN_KEY: bin_name,
     }
 
@@ -191,7 +191,7 @@ def map_increment(bin_name: str, key, amount, map_policy: Optional[dict] = None,
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_MAP_INCREMENT, BIN_KEY: bin_name, KEY_KEY: key, VALUE_KEY: amount}
+    op_dict = {OP_KEY: aerospike.OP_MAP_INCREMENT, BIN_KEY: bin_name, KEY_KEY: key, VALUE_KEY: amount}
 
     if map_policy is not None:
         op_dict[POLICY_KEY] = map_policy
@@ -242,7 +242,7 @@ def map_size(bin_name: str, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_MAP_SIZE, BIN_KEY: bin_name}
+    op_dict = {OP_KEY: aerospike.OP_MAP_SIZE, BIN_KEY: bin_name}
 
     if ctx is not None:
         op_dict[CTX_KEY] = ctx
@@ -263,7 +263,7 @@ def map_clear(bin_name: str, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_MAP_CLEAR, BIN_KEY: bin_name}
+    op_dict = {OP_KEY: aerospike.OP_MAP_CLEAR, BIN_KEY: bin_name}
 
     if ctx is not None:
         op_dict[CTX_KEY] = ctx
@@ -287,7 +287,7 @@ def map_remove_by_key(bin_name: str, key, return_type, ctx: Optional[list] = Non
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_MAP_REMOVE_BY_KEY, BIN_KEY: bin_name, KEY_KEY: key, RETURN_TYPE_KEY: return_type}
+    op_dict = {OP_KEY: aerospike.OP_MAP_REMOVE_BY_KEY, BIN_KEY: bin_name, KEY_KEY: key, RETURN_TYPE_KEY: return_type}
 
     if ctx is not None:
         op_dict[CTX_KEY] = ctx
@@ -314,7 +314,7 @@ def map_remove_by_key_list(bin_name: str, key_list, return_type, inverted=False,
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_KEY_LIST,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_KEY_LIST,
         BIN_KEY: bin_name,
         VALUE_KEY: key_list,
         RETURN_TYPE_KEY: return_type,
@@ -350,7 +350,7 @@ def map_remove_by_key_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_KEY_RANGE,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_KEY_RANGE,
         BIN_KEY: bin_name,
         KEY_KEY: key_range_start,
         VALUE_KEY: key_range_end,
@@ -383,7 +383,7 @@ def map_remove_by_value(bin_name: str, value, return_type, inverted=False, ctx: 
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_VALUE,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_VALUE,
         BIN_KEY: bin_name,
         VALUE_KEY: value,
         RETURN_TYPE_KEY: return_type,
@@ -415,7 +415,7 @@ def map_remove_by_value_list(bin_name: str, value_list, return_type, inverted=Fa
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_VALUE_LIST,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_VALUE_LIST,
         BIN_KEY: bin_name,
         VALUE_KEY: value_list,
         RETURN_TYPE_KEY: return_type,
@@ -456,7 +456,7 @@ def map_remove_by_value_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_VALUE_RANGE,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_VALUE_RANGE,
         BIN_KEY: bin_name,
         VALUE_KEY: value_start,
         RANGE_KEY: value_end,
@@ -487,7 +487,7 @@ def map_remove_by_index(bin_name: str, index, return_type, ctx: Optional[list] =
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_INDEX,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_INDEX,
         BIN_KEY: bin_name,
         INDEX_KEY: index,
         RETURN_TYPE_KEY: return_type,
@@ -526,7 +526,7 @@ def map_remove_by_index_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_INDEX_RANGE,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_INDEX_RANGE,
         BIN_KEY: bin_name,
         INDEX_KEY: index_start,
         VALUE_KEY: remove_amt,
@@ -557,7 +557,7 @@ def map_remove_by_rank(bin_name: str, rank, return_type, ctx: Optional[list] = N
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_RANK,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_RANK,
         BIN_KEY: bin_name,
         INDEX_KEY: rank,
         RETURN_TYPE_KEY: return_type,
@@ -596,7 +596,7 @@ def map_remove_by_rank_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_RANK_RANGE,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_RANK_RANGE,
         BIN_KEY: bin_name,
         INDEX_KEY: rank_start,
         VALUE_KEY: remove_amt,
@@ -626,7 +626,7 @@ def map_get_by_key(bin_name: str, key, return_type, ctx: Optional[list] = None):
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_MAP_GET_BY_KEY, BIN_KEY: bin_name, KEY_KEY: key, RETURN_TYPE_KEY: return_type}
+    op_dict = {OP_KEY: aerospike.OP_MAP_GET_BY_KEY, BIN_KEY: bin_name, KEY_KEY: key, RETURN_TYPE_KEY: return_type}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -662,7 +662,7 @@ def map_get_by_key_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_KEY_RANGE,
+        OP_KEY: aerospike.OP_MAP_GET_BY_KEY_RANGE,
         BIN_KEY: bin_name,
         KEY_KEY: key_range_start,
         RANGE_KEY: key_range_end,
@@ -695,7 +695,7 @@ def map_get_by_key_list(bin_name: str, key_list, return_type, inverted=False, ct
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_KEY_LIST,
+        OP_KEY: aerospike.OP_MAP_GET_BY_KEY_LIST,
         BIN_KEY: bin_name,
         VALUE_KEY: key_list,
         RETURN_TYPE_KEY: return_type,
@@ -727,7 +727,7 @@ def map_get_by_value(bin_name: str, value, return_type, inverted=False, ctx: Opt
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_VALUE,
+        OP_KEY: aerospike.OP_MAP_GET_BY_VALUE,
         BIN_KEY: bin_name,
         VALUE_KEY: value,
         RETURN_TYPE_KEY: return_type,
@@ -768,7 +768,7 @@ def map_get_by_value_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_VALUE_RANGE,
+        OP_KEY: aerospike.OP_MAP_GET_BY_VALUE_RANGE,
         BIN_KEY: bin_name,
         VALUE_KEY: value_start,
         RANGE_KEY: value_end,
@@ -801,7 +801,7 @@ def map_get_by_value_list(bin_name: str, key_list, return_type, inverted=False, 
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_VALUE_LIST,
+        OP_KEY: aerospike.OP_MAP_GET_BY_VALUE_LIST,
         BIN_KEY: bin_name,
         VALUE_KEY: key_list,
         RETURN_TYPE_KEY: return_type,
@@ -830,12 +830,7 @@ def map_get_by_index(bin_name: str, index, return_type, ctx: Optional[list] = No
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_INDEX,
-        BIN_KEY: bin_name,
-        INDEX_KEY: index,
-        RETURN_TYPE_KEY: return_type,
-    }
+    op_dict = {OP_KEY: aerospike.OP_MAP_GET_BY_INDEX, BIN_KEY: bin_name, INDEX_KEY: index, RETURN_TYPE_KEY: return_type}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -870,7 +865,7 @@ def map_get_by_index_range(
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_INDEX_RANGE,
+        OP_KEY: aerospike.OP_MAP_GET_BY_INDEX_RANGE,
         BIN_KEY: bin_name,
         INDEX_KEY: index_start,
         VALUE_KEY: get_amt,
@@ -900,7 +895,7 @@ def map_get_by_rank(bin_name: str, rank, return_type, ctx: Optional[list] = None
         A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
         format of the dictionary should be considered an internal detail, and subject to change.
     """
-    op_dict = {OP_KEY: aerospike._OP_MAP_GET_BY_RANK, BIN_KEY: bin_name, INDEX_KEY: rank, RETURN_TYPE_KEY: return_type}
+    op_dict = {OP_KEY: aerospike.OP_MAP_GET_BY_RANK, BIN_KEY: bin_name, INDEX_KEY: rank, RETURN_TYPE_KEY: return_type}
 
     if ctx:
         op_dict[CTX_KEY] = ctx
@@ -928,7 +923,7 @@ def map_get_by_rank_range(bin_name: str, rank_start, get_amt, return_type, inver
         format of the dictionary should be considered an internal detail, and subject to change.
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_RANK_RANGE,
+        OP_KEY: aerospike.OP_MAP_GET_BY_RANK_RANGE,
         BIN_KEY: bin_name,
         INDEX_KEY: rank_start,
         VALUE_KEY: get_amt,
@@ -998,7 +993,7 @@ def map_remove_by_value_rank_range_relative(
 
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_VALUE_RANK_RANGE_REL,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_VALUE_RANK_RANGE_REL,
         BIN_KEY: bin_name,
         VALUE_KEY: value,
         RANK_KEY: offset,
@@ -1057,7 +1052,7 @@ def map_get_by_value_rank_range_relative(
         (7, -1, 3) = [0, 6, 10]
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_VALUE_RANK_RANGE_REL,
+        OP_KEY: aerospike.OP_MAP_GET_BY_VALUE_RANK_RANGE_REL,
         BIN_KEY: bin_name,
         VALUE_KEY: value,
         RANK_KEY: offset,
@@ -1131,7 +1126,7 @@ def map_remove_by_key_index_range_relative(
         (3, 5, None) = []
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_REMOVE_BY_KEY_INDEX_RANGE_REL,
+        OP_KEY: aerospike.OP_MAP_REMOVE_BY_KEY_INDEX_RANGE_REL,
         BIN_KEY: bin_name,
         KEY_KEY: key,
         INDEX_KEY: offset,
@@ -1194,7 +1189,7 @@ def map_get_by_key_index_range_relative(
 
     """
     op_dict = {
-        OP_KEY: aerospike._OP_MAP_GET_BY_KEY_INDEX_RANGE_REL,
+        OP_KEY: aerospike.OP_MAP_GET_BY_KEY_INDEX_RANGE_REL,
         BIN_KEY: bin_name,
         KEY_KEY: value,
         INDEX_KEY: offset,
