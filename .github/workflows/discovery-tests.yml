@@ -5,9 +5,10 @@ name: Discovery tests
 # The skipped-layers job reports every layer and profile that does not run yet, and why.
 # L2 runs through the l2-proxy harness of aerospike-client-conformance: it builds the client from
 # test/discovery/l5-aws.manifest, runs its rows through test/discovery/l5_driver.py, then the Python L2 tests of
-# each profile through test/discovery/l2_run.sh. The l2-asan job repeats the default CE profile under ASan.
+# each profile through test/discovery/l2_run.sh.
 # L3 runs through the l3-kind harness the same way, in a kind cluster with the Aerospike Kubernetes Operator
 # (AKO). L5 runs by hand on AWS through the same driver.
+# The l2-asan job repeats the default L2 CE profile under ASan.
 # The aws-tags provider also runs against the aws-tags environment of aerospike-client-conformance, which has a stub
 # EC2 endpoint (test/discovery/test_env_aws_tags.py).
 
