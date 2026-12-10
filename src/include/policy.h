@@ -272,7 +272,6 @@ as_status pyobject_to_policy_apply(AerospikeClient *self, as_error *err,
 
 typedef enum {
     SECOND_AS_POLICY_WRITE,
-    SECOND_AS_POLICY_SCAN,
     SECOND_AS_POLICY_NONE
 } as_policy_with_extra_keys_allowed;
 
@@ -301,14 +300,6 @@ as_status pyobject_to_policy_remove(AerospikeClient *self, as_error *err,
                                     as_policy_remove **policy_p,
                                     as_policy_remove *config_remove_policy,
                                     as_exp **exp_list_p);
-
-// py_policy_also_supports_info_policy_fields only applies if self->validate_keys is true
-as_status
-pyobject_to_policy_scan(AerospikeClient *self, as_error *err,
-                        PyObject *py_policy, as_policy_scan *policy,
-                        as_policy_scan **policy_p,
-                        as_policy_scan *config_scan_policy, as_exp **exp_list_p,
-                        bool py_policy_also_supports_info_policy_fields);
 
 // py_policy_also_supports_info_policy_fields only applies if self->validate_keys is true
 as_status pyobject_to_policy_write(
