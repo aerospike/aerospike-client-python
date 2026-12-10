@@ -356,7 +356,7 @@ as_status as_partitions_status_to_pyobject(
 
     if (parts_status == NULL) {
         // If parts_status is NULL return an empty dict because
-        // the query/scan is not tracking its partitions.
+        // the query is not tracking its partitions.
         *py_dict = new_dict;
         goto END;
     }
