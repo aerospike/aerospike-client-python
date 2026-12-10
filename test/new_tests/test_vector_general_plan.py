@@ -285,19 +285,19 @@ class TestGeneralPlanIntegration:
     # A get without compression is test_put_get_max_dimensions in test_vector.py.
     @pytest.mark.parametrize("compress", [False, True])
     @pytest.mark.parametrize("factory, max_dims", MAX_DIMENSIONS)
-    def test_largest_vector_through_get_and_scan(self, factory: str, max_dims: int, compress: bool):
+    def test_largest_vector_through_get_and_query(self, factory: str, max_dims: int, compress: bool):
         vector = getattr(Vector, factory)([i % 100 for i in range(max_dims)])
         key = self._put(user_key="largest", bins={"embedding": vector})
         policy = {"compress": compress}
         if compress:
             _, _, bins = self.as_connection.get(key, policy=policy)
             assert bytes(bins["embedding"]) == bytes(vector)
-        records = self.as_connection.scan(NAMESPACE, self.set_name).results(policy)
+        records = self._query().results(policy)
         assert [bytes(bins["embedding"]) for _, _, bins in records] == [bytes(vector)]
 
     # Vector Phase 1 general test plan: AW-03
     # The other read paths are in test_vector.py (PB-05, PC-05) and test_expressions_vector.py (PE-07), and a
-    # transaction read is in TestGeneralPlanStrongConsistency. A scan has no deserialize policy.
+    # transaction read is in TestGeneralPlanStrongConsistency.
     def test_reads_without_deserialize_return_vector(self):
         vector = Vector.of_float32([1.0, -2.0])
         key = self._put(user_key="raw", bins={"embedding": vector, "list": [1, 2]})
@@ -396,7 +396,7 @@ class TestGeneralPlanIntegration:
         assert all(bins == {} for _, _, bins in metadata_only)
 
     # Vector Phase 1 general test plan: AW-07
-    def test_scan_with_last_update_time_filter(self):
+    def test_query_with_last_update_time_filter(self):
         older = self._put(user_key="older", bins={"embedding": Vector.of_float32([1.0])})
         time.sleep(0.01)
         vector = Vector.of_float32([2.0, 3.0])
@@ -405,7 +405,7 @@ class TestGeneralPlanIntegration:
         assert self._expression_read(older, exp.LastUpdateTime().compile()) < threshold
 
         policy = {"expressions": exp.GE(exp.LastUpdateTime(), threshold).compile()}
-        records = self.as_connection.scan(NAMESPACE, self.set_name).results(policy)
+        records = self._query().results(policy)
         assert [bytes(bins["embedding"]) for _, _, bins in records] == [bytes(vector)]
 
     # Vector Phase 1 general test plan: AW-08
