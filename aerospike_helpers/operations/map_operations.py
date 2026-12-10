@@ -1,5 +1,5 @@
 ##########################################################################
-# Copyright 2013-2026 Aerospike, Inc.
+# Copyright 2013-2021 Aerospike, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -202,31 +202,33 @@ def map_increment(bin_name: str, key, amount, map_policy: Optional[dict] = None,
     return op_dict
 
 
-def map_decrement(
-    bin_name: str,
-    key: object,
-    amount: int | float,
-    map_policy: Optional[dict] = None,
-    ctx: Optional[list] = None,
-) -> dict:
-    """Create a map decrement operation.
+def map_decrement(bin_name: str, key, amount, map_policy: Optional[dict] = None, ctx: Optional[list] = None):
+    """Creates a map_decrement operation.
 
-    This helper is equivalent to :func:`map_increment` with a negated
-    ``amount``. See that function for the remaining arguments and return
-    value.
+    The operation allows a user to decrement the value of a value stored in the map on the server.
 
     Args:
-        amount: The amount to subtract from the value stored at ``key``.
+        bin_name (str): The name of the bin containing the map.
+        key: The key for the value to be decremented.
+        amount: The amount by which to decrement the value stored in map[key]
+        map_policy (dict):  Optional :ref:`map_policy dictionary <aerospike_map_policies>` specifies the mode of writing
+            items to the Map, and dictates the map order if there is no Map at the *bin_name*. ``"persist_index"``
+            option is also applied.
+        ctx (list): An optional list of nested CDT :class:`cdt_ctx <aerospike_helpers.cdt_ctx>` context operation
+            objects.
+    Returns:
+        A dictionary usable in :meth:`~aerospike.Client.operate` and :meth:`~aerospike.Client.operate_ordered`. The
+        format of the dictionary should be considered an internal detail, and subject to change.
     """
-    decrement_amount = -amount
-    operation = map_increment(
-        bin_name=bin_name,
-        key=key,
-        amount=decrement_amount,
-        map_policy=map_policy,
-        ctx=ctx,
-    )
-    return operation
+    op_dict = {OP_KEY: aerospike.OP_MAP_DECREMENT, BIN_KEY: bin_name, KEY_KEY: key, VALUE_KEY: amount}
+
+    if map_policy is not None:
+        op_dict[POLICY_KEY] = map_policy
+
+    if ctx is not None:
+        op_dict[CTX_KEY] = ctx
+
+    return op_dict
 
 
 def map_size(bin_name: str, ctx: Optional[list] = None):
