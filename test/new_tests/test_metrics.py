@@ -302,6 +302,30 @@ class TestMetrics:
             self.as_connection.enable_metrics(policy=policy)
         assert excinfo.value.msg == f"MetricsPolicy.{field_name} must be a {expected_field_type} type"
 
+    @pytest.mark.parametrize(
+        "field_name",
+        [
+            "report_dir",
+            "report_size_limit",
+            "latency_columns",
+            "latency_shift",
+            "latency_unit",
+            "operational_enabled",
+            "usage_enabled",
+            "export_interval",
+            "sampler_range",
+            "sampler_threshold",
+            "labels",
+        ],
+    )
+    def test_metrics_policy_missing_attribute(self, field_name: str) -> None:
+        policy = MetricsPolicy()
+        delattr(policy, field_name)
+
+        with pytest.raises(e.ParamError) as excinfo:
+            self.as_connection.enable_metrics(policy=policy)
+        assert excinfo.value.msg == f"Unable to fetch {field_name} attribute"
+
     def test_metrics_policy_report_dir_too_long(self):
         policy = MetricsPolicy(report_dir=str('.' * 257))
         with pytest.raises(e.ParamError) as excinfo:
