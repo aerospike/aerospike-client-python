@@ -227,7 +227,7 @@ PyObject *AerospikeClient_OperateOrdered(AerospikeClient *self, PyObject *args,
  *		def each_result(result):
  *			print result
  *
- *		scan = client.query(ns,set).where("a", between(1,100)).foreach(each_result)
+ *		query = client.query(ns,set).where("a", between(1,100)).foreach(each_result)
  *
  * Alternatively, you can use `results()` which is a generator that will yield a
  * result for each iteration:
