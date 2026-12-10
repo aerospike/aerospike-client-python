@@ -353,9 +353,6 @@ pyobject_to_policy_info(as_error *err, PyObject *py_policy,
             case SECOND_AS_POLICY_WRITE:
                 py_policy_valid_keys = py_info_and_write_policy_valid_keys;
                 break;
-            case SECOND_AS_POLICY_SCAN:
-                py_policy_valid_keys = py_info_and_scan_policy_valid_keys;
-                break;
             case SECOND_AS_POLICY_NONE:
                 py_policy_valid_keys = py_info_policy_valid_keys;
                 break;
@@ -544,68 +541,6 @@ as_status pyobject_to_policy_remove(AerospikeClient *self, as_error *err,
         POLICY_SET_FIELD(commit_level, as_policy_commit_level);
         POLICY_SET_FIELD(replica, as_policy_replica);
         POLICY_SET_FIELD(durable_delete, bool);
-    }
-
-    // Update the policy
-    POLICY_UPDATE();
-
-    return err->code;
-}
-
-/**
- * Converts a PyObject into an as_policy_scan object.
- * Returns AEROSPIKE_OK on success. On error, the err argument is populated.
- * We assume that the error object and the policy object are already allocated
- * and initialized (although, we do reset the error object here).
- */
-as_status
-pyobject_to_policy_scan(AerospikeClient *self, as_error *err,
-                        PyObject *py_policy, as_policy_scan *policy,
-                        as_policy_scan **policy_p,
-                        as_policy_scan *config_scan_policy, as_exp **exp_list_p,
-                        bool py_policy_also_supports_info_policy_fields)
-{
-    if (py_policy && py_policy != Py_None) {
-        // Initialize Policy
-        POLICY_INIT(as_policy_scan);
-    }
-    //Initialize policy with global defaults
-    as_policy_scan_copy(config_scan_policy, policy);
-
-    if (py_policy && py_policy != Py_None) {
-        if (self->validate_keys) {
-            PyObject *py_policy_valid_keys = NULL;
-            if (py_policy_also_supports_info_policy_fields) {
-                py_policy_valid_keys = py_info_and_scan_policy_valid_keys;
-            }
-            else {
-                py_policy_valid_keys = py_scan_policy_valid_keys;
-            }
-
-            as_status retval = does_py_dict_contain_valid_keys(
-                err, py_policy, py_policy_valid_keys,
-                POLICY_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE);
-            if (retval == -1) {
-                return as_error_update(err, AEROSPIKE_ERR,
-                                       ERR_MSG_FAILED_TO_VALIDATE_POLICY_KEYS);
-            }
-            else if (retval == 0) {
-                return err->code;
-            }
-        }
-
-        // Set policy fields
-        as_status retval = pyobject_to_policy_base(self, err, py_policy,
-                                                   &policy->base, exp_list_p);
-        if (retval != AEROSPIKE_OK) {
-            return retval;
-        }
-
-        POLICY_SET_FIELD(durable_delete, bool);
-        POLICY_SET_FIELD(records_per_second, uint32_t);
-        POLICY_SET_FIELD(max_records, uint64_t);
-        POLICY_SET_FIELD(replica, as_policy_replica);
-        POLICY_SET_FIELD(ttl, uint32_t);
     }
 
     // Update the policy
