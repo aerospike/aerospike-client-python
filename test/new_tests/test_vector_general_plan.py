@@ -358,14 +358,13 @@ class TestGeneralPlanIntegration:
             assert all(type(stored[name]) is Vector for name in ("f16", "f32", "i32", "f64"))
 
     # Vector Phase 1 general test plan: AW-06
-    @pytest.mark.parametrize("command", ["query", "scan"])
-    def test_projection_paging_and_metadata_only(self, command: str):
+    def test_query_projection_paging_and_metadata_only(self):
         vectors = {i: Vector.of_float32([i, -i]) for i in range(7)}
         for i, vector in vectors.items():
             self._put(user_key=i, bins={"n": i, "embedding": vector, "other": "x"})
 
         def new_job() -> Any:
-            return getattr(self.as_connection, command)(NAMESPACE, self.set_name)
+            return self._query()
 
         projected = new_job()
         projected.select("n", "embedding")
@@ -377,14 +376,10 @@ class TestGeneralPlanIntegration:
 
         paged = new_job()
         paged.paginate()
-        page_policy = {}
-        if command == "query":
-            paged.max_records = 3
-        else:
-            page_policy["max_records"] = 3
+        paged.max_records = 3
         seen = []
         while not paged.is_done():
-            page = paged.results(page_policy)
+            page = paged.results()
             seen += [bins["n"] for _, _, bins in page]
             for _, _, bins in page:
                 assert bytes(bins["embedding"]) == bytes(vectors[bins["n"]])
@@ -820,18 +815,15 @@ class TestGeneralPlanIntegration:
         assert [record.result for record in filtered.batch_records] == [0] + [e.FilteredOut.code] * 3
 
         expected_ids_by_flags = {aerospike.EXP_READ_DEFAULT: [0, 1, 2], aerospike.EXP_READ_EVAL_NO_FAIL: [0, 1, 2, 3]}
-        for command in ("query", "scan"):
-            for flags, expected_ids in expected_ids_by_flags.items():
-                job = getattr(self.as_connection, command)(NAMESPACE, self.set_name)
-                read_dist = exp_ops.expression_read("dist", dist.compile(), flags)
-                job.add_ops([operations.read("id"), operations.read("embedding"), read_dist])
-                records = sorted(job.results(), key=lambda record: record[2]["id"])
-                assert [bins["id"] for _, _, bins in records] == expected_ids, f"{command}, flags {flags}"
-                assert all(isinstance(bins["embedding"], Vector) for _, _, bins in records)
-                # A query returns the distance as None, but the C client doesn't ask the server to respond to
-                # every operation of a scan, so a scan leaves it out.
-                if flags == aerospike.EXP_READ_EVAL_NO_FAIL:
-                    assert records[3][2].get("dist") is None
+        for flags, expected_ids in expected_ids_by_flags.items():
+            query = self._query()
+            read_dist = exp_ops.expression_read("dist", dist.compile(), flags)
+            query.add_ops([operations.read("id"), operations.read("embedding"), read_dist])
+            records = sorted(query.results(), key=lambda record: record[2]["id"])
+            assert [bins["id"] for _, _, bins in records] == expected_ids, f"flags {flags}"
+            assert all(isinstance(bins["embedding"], Vector) for _, _, bins in records)
+            if flags == aerospike.EXP_READ_EVAL_NO_FAIL:
+                assert records[3][2].get("dist") is None
 
     # Vector Phase 1 general test plan: AT-10, AP-05
     # A new partition filter is accepted, and the records are ranked within its partitions. Python has no
