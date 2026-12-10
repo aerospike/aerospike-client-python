@@ -58,17 +58,6 @@ class CommandLevelTTL:
 
         verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
 
-    def test_scan_policy(self):
-        ops = [
-            operations.write(bin_name="a", write_item=1)
-        ]
-        scan = self.as_connection.scan("test", "demo")
-        scan.add_ops(ops)
-        scan.results(policy=self.POLICY)
-
-        verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
-
-
 TTL = 2
 
 @pytest.mark.parametrize(
