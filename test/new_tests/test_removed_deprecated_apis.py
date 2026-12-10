@@ -37,13 +37,6 @@ def test_removed_module_api_is_not_exposed() -> None:
     for name in removed_names:
         assert not hasattr(aerospike, name)
 
-    removed_operation_prefixes = (
-        "OP_LIST_",
-        "OP_MAP_",
-    )
-    for name in dir(aerospike):
-        assert not name.startswith(removed_operation_prefixes)
-
 
 def test_retained_operation_constants_are_exposed() -> None:
     retained_names = (
@@ -54,6 +47,30 @@ def test_retained_operation_constants_are_exposed() -> None:
     )
     for name in retained_names:
         assert hasattr(aerospike, name)
+
+
+def test_legacy_operation_constants_are_exposed() -> None:
+    private_only_names = (
+        "_OP_LIST_JOIN",
+        "_OP_LIST_JOIN_SEPARATOR",
+    )
+    private_prefixes = (
+        "_OP_LIST_",
+        "_OP_MAP_",
+    )
+    for private_name in dir(aerospike):
+        if private_name in private_only_names:
+            continue
+        if not private_name.startswith(private_prefixes):
+            continue
+
+        public_name = private_name[1:]
+        assert hasattr(aerospike, public_name)
+        public_value = getattr(aerospike, public_name)
+        private_value = getattr(aerospike, private_name)
+        assert public_value == private_value
+
+    assert aerospike.OP_MAP_DECREMENT == 1105
 
 
 def test_removed_client_methods_are_not_exposed() -> None:
