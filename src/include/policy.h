@@ -251,6 +251,14 @@ enum {
 #define _STR_EXP_COUNT_KEY "count"
 #define _STR_EXP_NUMERIC_TYPE_KEY "numeric_type"
 
+enum aerospike_regex_constants {
+    REGEX_NONE = 0,
+    REGEX_EXTENDED,
+    REGEX_ICASE,
+    REGEX_NOSUB = 4,
+    REGEX_NEWLINE = 8,
+};
+
 enum aerospike_cdt_ctx_identifiers {
     CDT_CTX_LIST_INDEX_CREATE = 0x14,
     CDT_CTX_MAP_KEY_CREATE = 0x24

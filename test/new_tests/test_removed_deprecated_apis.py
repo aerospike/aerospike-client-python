@@ -24,16 +24,27 @@ from aerospike_helpers.operations import operations
 
 
 def test_removed_module_api_is_not_exposed() -> None:
-    removed_names = (
-        "INDEX_NUMERIC",
-        "REGEX_EXTENDED",
-        "REGEX_ICASE",
-        "REGEX_NEWLINE",
-        "REGEX_NONE",
-        "REGEX_NOSUB",
-    )
+    removed_names = ("INDEX_NUMERIC",)
     for name in removed_names:
         assert not hasattr(aerospike, name)
+
+
+def test_legacy_regex_api_is_exposed() -> None:
+    regex_constants: dict[str, int] = {
+        "REGEX_EXTENDED": 1,
+        "REGEX_ICASE": 2,
+        "REGEX_NEWLINE": 8,
+        "REGEX_NONE": 0,
+        "REGEX_NOSUB": 4,
+    }
+    for name, value in regex_constants.items():
+        assert getattr(aerospike, name) == value
+
+    expression = base.CmpRegex(aerospike.REGEX_NONE, "^literal$", "literal")
+    assert expression.compile() == [
+        (7, None, {"regex_options": 0, "val": "^literal$"}, 1),
+        (200, None, {"val": "literal"}, 0),
+    ]
 
 
 def test_retained_operation_constants_are_exposed() -> None:
@@ -103,7 +114,6 @@ def test_removed_metrics_listener_api_is_not_exposed() -> None:
 
 
 def test_removed_helper_api_is_not_exposed() -> None:
-    assert not hasattr(base, "CmpRegex")
     assert "ttl" not in inspect.signature(operations.touch).parameters
 
 
