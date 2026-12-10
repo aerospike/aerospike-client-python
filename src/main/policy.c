@@ -26,7 +26,6 @@
 #include <aerospike/as_operations.h>
 #include <aerospike/as_exp_operations.h>
 #include <aerospike/aerospike_index.h>
-#include "aerospike/as_scan.h"
 #include "aerospike/as_job.h"
 #include <aerospike/as_metrics.h>
 
@@ -141,72 +140,6 @@
             }                                                                  \
         }                                                                      \
     }
-
-/**
- * Function for setting scan parameters in scan.
- * Like Percentage, Concurrent, Nobins
- *
- * @param err                   The as_error to be populated by the function
- *                              with the encountered error if any.
- * @scan_p                      Scan parameter.
- * @py_options                  The user's optional scan options.
- */
-void set_scan_options(as_error *err, as_scan *scan_p, PyObject *py_options)
-{
-    if (!scan_p) {
-        as_error_update(err, AEROSPIKE_ERR_CLIENT, "Scan is not initialized");
-        return;
-    }
-
-    if (PyDict_Check(py_options)) {
-        PyObject *key = NULL, *value = NULL;
-        Py_ssize_t pos = 0;
-        int64_t val = 0;
-        while (PyDict_Next(py_options, &pos, &key, &value)) {
-            char *key_name = (char *)PyUnicode_AsUTF8(key);
-            if (!PyUnicode_Check(key)) {
-                as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                "Policy key must be string");
-                break;
-            }
-
-            if (strcmp("concurrent", key_name) == 0) {
-                if (!PyBool_Check(value)) {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    "Invalid value(type) for concurrent");
-                    break;
-                }
-                val = (int64_t)PyObject_IsTrue(value);
-                if (val == -1 || (!as_scan_set_concurrent(scan_p, val))) {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    "Unable to set scan concurrent");
-                    break;
-                }
-            }
-            else if (strcmp("nobins", key_name) == 0) {
-                if (!PyBool_Check(value)) {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    "Invalid value(type) for nobins");
-                    break;
-                }
-                val = (int64_t)PyObject_IsTrue(value);
-                if (val == -1 || (!as_scan_set_nobins(scan_p, val))) {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    "Unable to set scan nobins");
-                    break;
-                }
-            }
-            else {
-                as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                "Invalid value for scan options");
-                break;
-            }
-        }
-    }
-    else {
-        as_error_update(err, AEROSPIKE_ERR_PARAM, "Invalid option(type)");
-    }
-}
 
 as_status set_query_options(as_error *err, PyObject *query_options,
                             as_query *query)
