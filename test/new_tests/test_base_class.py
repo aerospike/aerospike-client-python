@@ -227,11 +227,8 @@ class TestBaseClass(object):
         else:
             config[VALIDATE_KEYS_OPTION] = False
 
-        # Disable total_timeout and timeout
-        # config["timeout"] = 0
-        # config["total_timeout"] = 0
-        # Also have to set for every operation policy since
-        # total_timeout at the root level is deprecated
+        # Configure each command policy because root-level timeout defaults are
+        # no longer supported.
         policy_names = ("read", "write", "apply", "operate", "remove", "query", "batch")
         for policy_name in policy_names:
             config["policies"][policy_name] = {}

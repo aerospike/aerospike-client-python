@@ -324,19 +324,6 @@ bool opRequiresRange(int op)
             op == OP_MAP_GET_BY_VALUE_RANGE || op == OP_MAP_GET_BY_KEY_RANGE);
 }
 
-bool opReturnsResult(int op)
-{
-    return (op == AS_OPERATOR_READ || op == OP_LIST_APPEND ||
-            op == OP_LIST_SIZE || op == OP_LIST_APPEND_ITEMS ||
-            op == OP_LIST_REMOVE || op == OP_LIST_REMOVE_RANGE ||
-            op == OP_LIST_TRIM || op == OP_LIST_CLEAR || op == OP_LIST_GET ||
-            op == OP_LIST_GET_RANGE || op == OP_LIST_INSERT ||
-            op == OP_LIST_INSERT_ITEMS || op == OP_LIST_POP ||
-            op == OP_LIST_POP_RANGE || op == OP_LIST_SET ||
-            op == OP_MAP_GET_BY_KEY || op == OP_MAP_GET_BY_KEY_RANGE ||
-            op == OP_LIST_INCREMENT);
-}
-
 bool opRequiresMapPolicy(int op) { return (op == OP_MAP_SET_POLICY); }
 
 bool opRequiresKey(int op)
