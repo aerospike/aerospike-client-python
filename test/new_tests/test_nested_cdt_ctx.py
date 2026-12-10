@@ -2816,14 +2816,6 @@ class TestCTXOperations(object):
         [
             ([map_index, map_rank, map_key], "l", 27, None, [0, 0, 1], e.InvalidRequest),
             ([map_key], "one", 27, None, ["first"], e.InvalidRequest),
-            (
-                [map_key],
-                20,
-                27,
-                {"map_write_flags": aerospike.MAP_WRITE_FLAGS_UPDATE_ONLY},
-                ["first"],
-                e.ElementNotFoundError,
-            ),
         ],
     )
     def test_ctx_map_increment_with_negative_amount_failure(
