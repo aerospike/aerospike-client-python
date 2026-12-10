@@ -137,8 +137,7 @@ PyDoc_STRVAR(query_doc, "query(namespace[, set]) -> Query\n\
 \n\
 Return a `aerospike.Query` object to be used for executing queries over a specified set \
 (which can be omitted or None) in a namespace. \
-A query with a None set returns records which are not in any named set. \
-This is different than the meaning of a None set in a scan.");
+A query with a None set returns records which are not in any named set.");
 
 PyDoc_STRVAR(
     query_apply_doc,
