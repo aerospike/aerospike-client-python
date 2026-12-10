@@ -281,8 +281,7 @@ class TestQueryExpressions(object):
         assert len(results) == 1
         assert_each_record_bins(results, lambda b: all([b["map"][key] != 3 for key in b["map"]]))
 
-    @pytest.mark.xfail(reason="This only works when not running data in memory")  # TODO test this on device config
-    def test_rec_device_size(self):
+    def test_rec_record_size(self):
         long_str_len = 65 * 1024
         long_str = long_str_len * "a"  # A 65K string
 
@@ -297,7 +296,7 @@ class TestQueryExpressions(object):
             self.as_connection.put(key, {"string": "short"})
 
         query = self.as_connection.query("test", "dev_size")
-        expr = exp.GT(exp.DeviceSize(), 64 * 1024)
+        expr = exp.GT(exp.RecordSize(), 64 * 1024)
         results = query.results(policy={"expressions": expr.compile()})
         assert len(results) == 5
         assert_each_record_bins(

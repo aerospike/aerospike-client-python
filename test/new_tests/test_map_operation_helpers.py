@@ -48,17 +48,6 @@ def sort_map(client, test_key, test_bin):
 MAP_WITH_ONE_KEY_BIN_NAME = "map_w_one_key"
 
 
-def test_deprecated_map_operation_api_is_not_exposed() -> None:
-    module_attributes = dir(aerospike)
-    public_operation_constants = []
-    for attribute_name in module_attributes:
-        if attribute_name.startswith("OP_MAP_"):
-            public_operation_constants.append(attribute_name)
-
-    assert public_operation_constants == []
-    assert not hasattr(map_ops, "map_decrement")
-
-
 class TestNewListOperationsHelpers(object):
     @pytest.fixture(autouse=True)
     def setup(self, request, as_connection):

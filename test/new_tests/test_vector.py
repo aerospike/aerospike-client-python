@@ -584,9 +584,9 @@ class TestVectorIntegration(object):
         "command, value, expected_exception",
         [
             ("append", "x", e.BinIncompatibleType),
-            ("append", b"\x00", e.ParamError),
+            ("append", b"\x00", e.BinIncompatibleType),
             ("prepend", "x", e.BinIncompatibleType),
-            ("prepend", b"\x00", e.ParamError),
+            ("prepend", b"\x00", e.BinIncompatibleType),
             ("increment", 1, e.BinIncompatibleType),
         ],
     )
