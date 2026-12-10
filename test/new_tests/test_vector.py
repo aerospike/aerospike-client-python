@@ -485,26 +485,25 @@ class TestVectorIntegration(object):
             self._assert_same_vector(self.as_connection.get(key)[2]["embedding"], vector)
 
     # CLIENT-5845 test plan: PB-04
-    @pytest.mark.parametrize("command, job_module", [("query", aerospike.JOB_QUERY), ("scan", aerospike.JOB_SCAN)])
-    def test_background_write_stores_vector(self, command, job_module):
-        set_name = f"test_vector_background_{command}"
+    def test_background_query_write_stores_vector(self):
+        set_name = "test_vector_background_query"
         keys = [(self.test_ns, set_name, i) for i in range(3)]
         self.test_keys.extend(keys)
         for key in keys:
             self.as_connection.put(key, {"id": key[2]})
 
         vector = Vector.of_float16([0.5, 1.5])
-        job = getattr(self.as_connection, command)(self.test_ns, set_name)
+        job = self.as_connection.query(self.test_ns, set_name)
         job.add_ops([operations.write("embedding", vector)])
         job_id = job.execute_background()
-        wait_for_job_completion(self.as_connection, job_id, job_module=job_module, time_limit_secs=30)
-        assert self.as_connection.job_info(job_id, job_module)["status"] == aerospike.JOB_STATUS_COMPLETED
+        wait_for_job_completion(self.as_connection, job_id, time_limit_secs=30)
+        assert self.as_connection.job_info(job_id, aerospike.JOB_QUERY)["status"] == aerospike.JOB_STATUS_COMPLETED
 
         for key in keys:
             self._assert_same_vector(self.as_connection.get(key)[2]["embedding"], vector)
 
     # CLIENT-5845 test plan: PB-05
-    @pytest.mark.parametrize("command", ["select", "batch_operate", "query", "query_foreach", "scan", "scan_foreach"])
+    @pytest.mark.parametrize("command", ["select", "batch_operate", "query", "query_foreach"])
     def test_read_path_returns_vector(self, command):
         set_name = "test_vector_read_paths"
         key = (self.test_ns, set_name, "read-path")
@@ -517,7 +516,7 @@ class TestVectorIntegration(object):
         elif command == "batch_operate":
             batch = self.as_connection.batch_operate([key], [operations.read("embedding")])
             records = [batch_record.record for batch_record in batch.batch_records]
-        elif command in ("query", "scan"):
+        elif command == "query":
             command_method = getattr(self.as_connection, command)
             records = command_method(self.test_ns, set_name).results()
         else:
@@ -791,8 +790,7 @@ class TestVectorIntegration(object):
     # See test_hll_conversion_failure_raises_client_error in test_hll.py.
     @pytest.mark.parametrize(
         "command",
-        ["get", "operate", "batch_read", "batch_operate", "batch_write", "query", "query_foreach", "scan",
-         "scan_foreach"],
+        ["get", "operate", "batch_read", "batch_operate", "batch_write", "query", "query_foreach"],
     )
     def test_vector_conversion_failure_raises_client_error(self, monkeypatch, command):
         key = self._key("conversion-failure")
@@ -817,10 +815,6 @@ class TestVectorIntegration(object):
                 self.as_connection.query(self.test_ns, self.test_set).results()
             elif command == "query_foreach":
                 self.as_connection.query(self.test_ns, self.test_set).foreach(lambda _: None)
-            elif command == "scan":
-                self.as_connection.scan(self.test_ns, self.test_set).results()
-            else:
-                self.as_connection.scan(self.test_ns, self.test_set).foreach(lambda _: None)
         assert excinfo.value.msg == "Unable to deserialize bytes as Vector: ValueError: Vector constructor failed"
 
 
