@@ -101,8 +101,9 @@ jobs:
         "$PYTHON_BINARY" -m pytest ./new_tests
       working-directory: test
 
-    # The L0 command of discovery-tests.yml. A debug interpreter reports a reference count error or a call
-    # into Python without the GIL, which the discovery tests' providers and subprocesses would otherwise miss
+    # The L0 command of discovery-tests.yml. Running it with a debug interpreter checks provider callbacks
+    # and client lifecycle paths for reference count errors and calls into Python without the GIL. The
+    # client-running subprocess cases inherit the same interpreter through sys.executable.
     - name: Run the discovery L0 tests
       run: |
         "$PYTHON_BINARY" -m pip install -r discovery/requirements.txt
