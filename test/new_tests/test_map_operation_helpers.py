@@ -138,6 +138,17 @@ class TestNewListOperationsHelpers(object):
         res_map = self.as_connection.get(self.test_key)[2][self.test_bin]
         assert res_map["a"] == self.test_map["a"] - 100
 
+    def test_legacy_map_decrement_opcode(self) -> None:
+        operation = {
+            "op": aerospike.OP_MAP_DECREMENT,
+            "bin": self.test_bin,
+            "key": "a",
+            "val": 100,
+        }
+        self.as_connection.operate(self.test_key, [operation])
+        res_map = self.as_connection.get(self.test_key)[2][self.test_bin]
+        assert res_map["a"] == self.test_map["a"] - 100
+
     def test_map_size(self):
         operations = [map_ops.map_size(self.test_bin)]
         assert get_map_result_from_operation(self.as_connection, self.test_key, operations, self.test_bin) == len(
