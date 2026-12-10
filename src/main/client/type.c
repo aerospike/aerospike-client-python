@@ -875,14 +875,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
 
         // This does not match documentation (should not be in policies),
         //  but leave it for now for customers who may be using it
-        PyObject *py_max_threads =
-            PyDict_GetItemString(py_policies, "max_threads");
-        if (py_max_threads && PyLong_Check(py_max_threads)) {
-            config.max_conns_per_node = PyLong_AsLong(py_max_threads);
-        }
-
-        // This does not match documentation (should not be in policies),
-        //  but leave it for now for customers who may be using it
         PyObject *py_thread_pool_size =
             PyDict_GetItemString(py_policies, "thread_pool_size");
         if (py_thread_pool_size && PyLong_Check(py_thread_pool_size)) {
@@ -985,12 +977,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         PyDict_GetItemString(py_config, "thread_pool_size");
     if (py_thread_pool_size && PyLong_Check(py_thread_pool_size)) {
         config.thread_pool_size = PyLong_AsLong(py_thread_pool_size);
-    }
-
-    // max_threads (backward compatibility)
-    PyObject *py_max_threads = PyDict_GetItemString(py_config, "max_threads");
-    if (py_max_threads && PyLong_Check(py_max_threads)) {
-        config.max_conns_per_node = PyLong_AsLong(py_max_threads);
     }
 
     PyObject *py_min_conns_per_node =

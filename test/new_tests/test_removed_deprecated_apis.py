@@ -87,10 +87,13 @@ def test_removed_metrics_listener_api_is_not_exposed() -> None:
 
 def test_removed_helper_api_is_not_exposed() -> None:
     assert not hasattr(base, "CmpRegex")
-    assert not hasattr(map_operations, "map_decrement")
     assert "ttl" not in inspect.signature(operations.touch).parameters
 
 
 def test_map_operation_helpers_use_private_opcodes() -> None:
     increment_operation = map_operations.map_increment("bin", "key", -1)
     assert increment_operation["op"] == aerospike._OP_MAP_INCREMENT
+
+    decrement_operation = map_operations.map_decrement(bin_name="bin", key="key", amount=1)
+    assert decrement_operation["op"] == aerospike._OP_MAP_INCREMENT
+    assert decrement_operation["val"] == -1

@@ -701,7 +701,7 @@ class TestPredEveryWhere(object):
         with pytest.raises(e.FilteredOut):
             self.as_connection.select(self.keys[1], ["account_id", "acct_balance"], {"expressions": expr.compile()})
 
-    def test_exists_many_with_large_expressions(self):
+    def test_batch_read_exists_with_large_expressions(self):
         """
         Proper call to batch_read (only test if record exists) with expressions in policy.
         """

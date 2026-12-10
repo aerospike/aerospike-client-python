@@ -534,10 +534,8 @@ def test_query_invalid_expected_duration():
 # Some of these options may not be documented, but they are allowed in the code and customers may be using them
 def test_config_level_misc_options():
     config = copy.deepcopy(gconfig)
-    config["policies"]["max_threads"] = 16
     config["policies"]["thread_pool_size"] = 16
     config["thread_pool_size"] = 16
-    config["max_threads"] = 16
     config["max_conns_per_node"] = 16
     config["connect_timeout"] = 16
     config["use_shared_connection"] = False

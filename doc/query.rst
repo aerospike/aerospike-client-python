@@ -667,9 +667,6 @@ Assume this boilerplate code is run before all examples below:
 
         If no predicate is attached to the Query it will apply ops to all the records in the specified set.
 
-        If there are selected bins in this Query object via :meth:`~Query.select`, those selected bins will be ignored
-        during the query.
-
         This method cannot be used together with :meth:`~aerospike.Query.apply` on the same :class:`~aerospike.Query`
         object. Executing the query as either a foreground or background query will raise a
         :exc:`~aerospike.exception.ParamError` if both have been set.
