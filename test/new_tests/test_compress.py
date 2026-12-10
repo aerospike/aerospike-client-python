@@ -118,13 +118,13 @@ class TestCompress:
             bytearray(b"\xb7\xf4\xb88\x89\xe2\xdag\xdeh>\x1d\xf6\x91\x9a\x1e\xac\xc4F\xc8"),
         )
 
-    def test_scan_with_compress_policy(self):
+    def test_query_with_compress_policy(self):
         """
-        Invoke execute_background() for a scan with compression enabled.
+        Invoke execute_background() for a query with compression enabled.
         """
 
         ops = [operations.touch()]
 
-        scan_obj = self.as_connection.scan("test", "demo")
-        scan_obj.add_ops(ops)
-        scan_obj.execute_background({"compress": True})
+        query = self.as_connection.query("test", "demo")
+        query.add_ops(ops)
+        query.execute_background({"compress": True})
