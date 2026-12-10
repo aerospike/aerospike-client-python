@@ -83,13 +83,6 @@ as_status set_subpolicies(as_error *err, as_config *config,
         return set_policy_status;
     }
 
-    PyObject *scan_policy = PyDict_GetItemString(py_policies, "scan");
-    set_policy_status = set_scan_policy(err, &config->policies.scan,
-                                        scan_policy, validate_keys);
-    if (set_policy_status != AEROSPIKE_OK) {
-        return set_policy_status;
-    }
-
     PyObject *operate_policy = PyDict_GetItemString(py_policies, "operate");
     set_policy_status = set_operate_policy(err, &config->policies.operate,
                                            operate_policy, validate_keys);
@@ -460,52 +453,6 @@ as_status set_query_policy(as_error *err, as_policy_query *query_policy,
         }
         query_policy->expected_duration =
             (as_query_duration)PyLong_AsLong(py_expected_duration);
-    }
-
-    return AEROSPIKE_OK;
-}
-
-as_status set_scan_policy(as_error *err, as_policy_scan *scan_policy,
-                          PyObject *py_policy, int validate_keys)
-{
-
-    as_status status = AEROSPIKE_OK;
-
-    if (!py_policy) {
-        return AEROSPIKE_OK;
-    }
-    if (!PyDict_Check(py_policy)) {
-        return AEROSPIKE_ERR_PARAM;
-    }
-
-    if (validate_keys) {
-        int retval = does_py_dict_contain_valid_keys(
-            err, py_policy, py_scan_policy_valid_keys,
-            POLICY_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE);
-        if (retval != 1) {
-            return AEROSPIKE_ERR_PARAM;
-        }
-    }
-
-    status = set_base_policy(&scan_policy->base, py_policy);
-    if (status != AEROSPIKE_OK) {
-        return status;
-    }
-
-    status = set_optional_bool_property(&scan_policy->durable_delete, py_policy,
-                                        "durable_delete");
-    if (status != AEROSPIKE_OK) {
-        return status;
-    }
-
-    status = set_optional_uint32_property(&scan_policy->ttl, py_policy, "ttl");
-    if (status != AEROSPIKE_OK) {
-        return status;
-    }
-
-    status = set_optional_replica(&scan_policy->replica, py_policy, "replica");
-    if (status != AEROSPIKE_OK) {
-        return status;
     }
 
     return AEROSPIKE_OK;
