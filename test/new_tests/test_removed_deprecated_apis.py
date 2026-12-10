@@ -26,11 +26,13 @@ from aerospike_helpers.operations import operations
 def test_removed_module_api_is_not_exposed() -> None:
     removed_names = (
         "INDEX_NUMERIC",
+        "JOB_SCAN",
         "REGEX_EXTENDED",
         "REGEX_ICASE",
         "REGEX_NEWLINE",
         "REGEX_NONE",
         "REGEX_NOSUB",
+        "Scan",
     )
     for name in removed_names:
         assert not hasattr(aerospike, name)
@@ -58,6 +60,8 @@ def test_removed_client_methods_are_not_exposed() -> None:
     removed_methods = (
         "admin_query_role",
         "admin_query_roles",
+        "scan",
+        "scan_apply",
     )
     for name in removed_methods:
         assert not hasattr(aerospike.Client, name)

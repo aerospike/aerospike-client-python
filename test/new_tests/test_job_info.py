@@ -143,8 +143,14 @@ class TestJobInfo(object):
         """
         Invoke job_info() with a module out of the expected range
         """
-        with pytest.raises(e.ParamError):
+        with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.job_info(self.job_id, "invalid module")
+        assert excinfo.value.msg == "Module must be aerospike.JOB_QUERY"
+
+    def test_job_info_rejects_removed_scan_module(self):
+        with pytest.raises(e.ParamError) as excinfo:
+            self.as_connection.job_info(self.job_id, "scan")
+        assert excinfo.value.msg == "Module must be aerospike.JOB_QUERY"
 
     @pytest.mark.parametrize("module", (None, 1.5, {}, [], 0))
     def test_job_info_with_module_wrong_type(self, module):

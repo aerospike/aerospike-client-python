@@ -500,7 +500,6 @@ static struct module_constant_name_to_value module_constants[] = {
 
     EXPOSE_AS_MACRO_WITHOUT_AS_PREFIX_AS_PUBLIC_FIELD(TXN_STATE_COMMIT_FAILED),
 
-    {"JOB_SCAN", .is_str_value = true, .value.string = "scan"},
     {"JOB_QUERY", .is_str_value = true, .value.string = "query"},
 
     /*

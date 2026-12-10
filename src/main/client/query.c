@@ -607,10 +607,9 @@ PyObject *AerospikeClient_JobInfo(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    if (strcmp(module, "scan") && strcmp(module, "query")) {
+    if (strcmp(module, "query") != 0) {
         as_error_update(&err, AEROSPIKE_ERR_PARAM,
-                        "Module can have only two values: aerospike.JOB_SCAN "
-                        "or aerospike.JOB_QUERY");
+                        "Module must be aerospike.JOB_QUERY");
         goto CLEANUP;
     }
 

@@ -1555,10 +1555,6 @@ Specifies the type of authentication to be used when communicating with the serv
 Job Constants
 --------------
 
-.. data:: JOB_SCAN
-
-    Scan job type argument for the module parameter of :meth:`Client.job_info`
-
 .. data:: JOB_QUERY
 
     Query job type argument for the module parameter of :meth:`Client.job_info`

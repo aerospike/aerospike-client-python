@@ -1032,7 +1032,7 @@ User Defined Functions
             * ``"progress_pct"``: progress percentage of the job
 
         :param int job_id: the job ID returned by :meth:`query_apply`.
-        :param module: one of :ref:`aerospike_job_constants`.
+        :param module: :py:data:`aerospike.JOB_QUERY`.
         :param policy: optional :ref:`aerospike_info_policies`.
         :returns: :class:`dict`
         :raises: a subclass of :exc:`~aerospike.exception.AerospikeError`.
