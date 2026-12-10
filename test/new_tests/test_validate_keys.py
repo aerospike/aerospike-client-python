@@ -66,7 +66,6 @@ class TestValidateKeys:
             (aerospike.Client.info_all, {"command": "status", "policy": INVALID_POLICY}, nullcontext()),
             # UDF doesn't exist on server
             (aerospike.Client.apply, {"key": KEY, "module": "module", "function": "function", "args": [], "policy": INVALID_POLICY}, pytest.raises(e.UDFError)),
-            (aerospike.Scan.results, {"policy": INVALID_POLICY}, nullcontext()),
             (aerospike.Query.results, {"policy": INVALID_POLICY}, nullcontext()),
             (aerospike.Client.remove, {"key": KEY, "policy": INVALID_POLICY}, nullcontext()),
             # Batch policy
@@ -99,9 +98,7 @@ class TestValidateKeys:
         else:
             context = context_if_validate_keys_is_false
 
-        if api_method.__objclass__ == aerospike.Scan:
-            invoker = self.as_connection.scan("test", "demo")
-        elif api_method.__objclass__ == aerospike.Query:
+        if api_method.__objclass__ == aerospike.Query:
             invoker = self.as_connection.query("test", "demo")
         else:
             invoker = self.as_connection
