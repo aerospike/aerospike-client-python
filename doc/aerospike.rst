@@ -661,10 +661,11 @@ Only the `hosts` key is required; the rest of the keys are optional.
             * **login_timeout_ms** (:class:`int`)
                 Representing the node login timeout in milliseconds.
 
-                Only the login of a seed node keeps this timeout. The login of a new peer also has to finish within
-                **tend_interval**, so a cluster whose logins take longer than that, such as one with slow LDAP logins,
-                can fail to connect when **fail_if_not_connected** is ``True``. Raise **tend_interval** for such a
-                cluster.
+                Only the login of a seed node keeps this timeout. When a user is set, a new peer's TCP connect is
+                also bounded by this timeout. Both that connect and the peer's login have to finish within
+                **tend_interval**, so a cluster whose logins take longer than that, such as one with slow LDAP
+                logins, can fail to connect when **fail_if_not_connected** is ``True``. Raise **tend_interval** for
+                such a cluster.
 
                 Default: ``5000``.
             * **key**
@@ -1007,6 +1008,10 @@ Only the `hosts` key is required; the rest of the keys are optional.
             How the client translates the node addresses reported by the server. See :ref:`aerospike_discovery`.
         * **connect_timeout** (:class:`int`)
             Cluster tend info command timeout in milliseconds.
+
+            It also bounds the TCP connect of a clear-text tend or seed connection before login. Login uses
+            **login_timeout_ms** under **policies**. A new peer connection is bounded by **connect_timeout**, or by
+            **login_timeout_ms** when a user is set, and by **tend_interval**.
 
             Default: ``1000``.
         * **fail_if_not_connected** (:class:`bool`)
