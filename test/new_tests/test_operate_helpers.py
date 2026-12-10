@@ -83,7 +83,7 @@ class TestOperate(object):
             pytest.param(
                 ("test", "demo", 1),
                 [string_operations.prepend("name", "ram"), operations.increment("age", 3), operations.read("name")],
-                {"name": "ramname1"},
+                {"name": "ramname1", "age": None},
             ),
             (
                 ("test", "demo", 1),  # with_write_float_value
@@ -233,7 +233,7 @@ class TestOperate(object):
 
         _, _, bins = self.as_connection.operate(key, llist, {}, policy)
 
-        assert bins == {"name": "name1aa"}
+        assert bins == {"name": "name1aa", "age": None}
 
         self.as_connection.remove(key)
 
@@ -260,7 +260,7 @@ class TestOperate(object):
 
         key, meta, bins = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa"}
+        assert bins == {"name": "name1aa", "age": None}
 
     def test_pos_operate_with_policy_gen_EQ(self):
         """
@@ -275,7 +275,7 @@ class TestOperate(object):
         llist = [string_operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
         (key, meta, bins) = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa"}
+        assert bins == {"name": "name1aa", "age": None}
 
     @pytest.mark.parametrize(
         "key", [
@@ -367,7 +367,7 @@ class TestOperate(object):
         llist = [string_operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
         _, _, bins = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa"}
+        assert bins == {"name": "name1aa", "age": None}
 
     def test_pos_operate_with_nonexistent_key(self):
         """
