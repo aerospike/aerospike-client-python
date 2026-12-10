@@ -168,6 +168,6 @@ class TestSetWhitelist(TestBaseClass):
             with pytest.raises(e.NotWhitelisted) as excinfo:
                 aerospike.client(config)
             assert excinfo.value.code == 82
-            assert excinfo.value.msg == "Failed to connect"
+            assert excinfo.msg.startswith("Failed to connect to [")
         finally:
             admin_drop_user_and_poll(self.client, "test_whitelist_user")

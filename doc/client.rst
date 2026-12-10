@@ -121,7 +121,7 @@ Connection
 
         .. note::
             Python client 5.0.0 and up will fail to connect to Aerospike server 4.8.x or older.
-            If you see the error "-10, ‘Failed to connect’", please make sure you are using server 4.9 or later.
+            If you see the error "-10, ‘Failed to connect to ...’", please make sure you are using server 4.9 or later.
 
         .. seealso:: `Configure access control <https://aerospike.com/docs/database/manage/security/rbac/>`_.
 
@@ -2124,12 +2124,17 @@ Base Policies
 
             Default: ``3000``
         * **connect_timeout** (:class:`int`)
-            Socket connect timeout in milliseconds. If ``connect_timeout`` greater than zero, it will
-            be applied to creating a connection plus optional user authentication. Otherwise,
-            ``socket_timeout`` or ``total_timeout`` will be used depending on their values.
+            Socket connect timeout in milliseconds. If ``connect_timeout`` is greater than zero, it is applied to
+            creating a connection, including a TLS handshake, plus optional user authentication.
 
-            If base policy's ``connect_timeout`` (not the config-level ``connect_timeout``), socket and total timeouts
-            are zero, the actual socket connect timeout is hardcoded to ``2000ms``.
+            A synchronous clear-text connection must complete its TCP connect within this bound before
+            authentication or the command is sent. If ``connect_timeout`` is zero, the applicable
+            ``socket_timeout`` and ``total_timeout`` bound that TCP connect. A connect that does not complete within
+            its bound raises :py:exc:`~aerospike.exception.TimeoutError` and is retried according to the retry policy.
+
+            If the base policy's ``connect_timeout`` (not the config-level ``connect_timeout``), ``socket_timeout``
+            and ``total_timeout`` are all zero, a synchronous clear-text TCP connect is bounded by ``2000ms``. TLS
+            connects do not use that default.
 
             ``connect_timeout`` is useful when new connection creation is expensive (i.e TLS connections)
             and it's acceptable to allow extra time to create a new connection compared to using an

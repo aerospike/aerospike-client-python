@@ -232,16 +232,7 @@ class TestConnect(object):
             ({}, e.ParamError, -2, "Hosts must be a list"),
             ({"": [("127.0.0.1", 3000)]}, e.ParamError, -2, "Hosts must be a list"),
             ({"hosts": [3000]}, e.ParamError, -2, "Invalid host"),
-            # Errors that throw -10 can also throw 9
-            ({"hosts": [("127.0.0.1", 2000)]}, (e.ClientError, e.TimeoutError), (-10, 9), "Failed to connect"),
             ({"hosts": [("127.0.0.1", "3000")]}, e.ParamError, -2, "Invalid host -> The host port must be an integer"),
-            # String host formats (CLIENT-4841). These target an unused
-            # address/port so parsing succeeds but the connection attempt
-            # itself fails, proving the string was accepted rather than
-            # rejected as invalid.
-            ({"hosts": ["[::1]:2000"]}, (e.ClientError, e.TimeoutError), (-10, 9), "Failed to connect"),
-            ({"hosts": ["127.0.0.1:tls1:2000"]}, (e.ClientError, e.TimeoutError), (-10, 9), "Failed to connect"),
-            ({"hosts": ["[::1]:tls1:2000"]}, (e.ClientError, e.TimeoutError), (-10, 9), "Failed to connect"),
             ({"hosts": ["127.0.0.1:1:2:3"]}, e.ParamError, -2, "Invalid host"),
             (
                 {"hosts": [("127.0.0.1", 3000)], "user": "a" * 64, "password": "password"},
@@ -273,11 +264,7 @@ class TestConnect(object):
             "config empty dict",
             "config missing hosts key",
             "hosts missing address",
-            "hosts port is incorrect",
             "hosts port is string",
-            "string host ipv6 and port",
-            "string host, tls name, and port",
-            "string host ipv6, tls name, and port",
             "string host with too many colons",
             "username too long",
             "password too long",
@@ -289,11 +276,35 @@ class TestConnect(object):
         with pytest.raises(err) as err_info:
             self.client = aerospike.client(config).connect()
 
-        if type(err_code) == tuple:
-            assert err_info.value.code in err_code
-        else:
-            assert err_info.value.code == err_code
+        assert err_info.value.code == err_code
         assert err_info.value.msg == err_msg
+
+    # String host formats (CLIENT-4841). These target an unused address/port so parsing succeeds but the
+    # connection attempt itself fails, proving the string was accepted rather than rejected as invalid.
+    @pytest.mark.parametrize(
+        "hosts, host_and_port",
+        [
+            ([("127.0.0.1", 2000)], "127.0.0.1 2000"),
+            (["[::1]:2000"], "::1 2000"),
+            (["127.0.0.1:tls1:2000"], "127.0.0.1 2000"),
+            (["[::1]:tls1:2000"], "::1 2000"),
+        ],
+        ids=[
+            "hosts port is incorrect",
+            "string host ipv6 and port",
+            "string host, tls name, and port",
+            "string host ipv6, tls name, and port",
+        ],
+    )
+    def test_connect_unreachable_hosts(self, hosts: list, host_and_port: str) -> None:
+        with pytest.raises((e.ClientError, e.TimeoutError)) as err_info:
+            aerospike.client({"hosts": hosts}).connect()
+
+        # Errors that throw -10 can also throw 9
+        assert err_info.value.code in (-10, 9)
+        # The C client lists each seed it failed to connect to, then the error of that connection, which
+        # depends on the platform. Only the start of the message is checked.
+        assert err_info.value.msg.startswith(f"Failed to connect to [1] host(s): {host_and_port} ")
 
     @pytest.mark.parametrize(
         "username, password, err_msg",

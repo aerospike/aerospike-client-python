@@ -122,7 +122,6 @@ def test_neg_setting_rack_ids(rack_ids):
 @pytest.mark.parametrize(
     "setting",
     [
-        "use_services_alternate",
         "force_single_node",
         "fail_if_not_connected"
      ]
@@ -132,6 +131,26 @@ def test_bool_settings(setting):
     config[setting] = True
     client = aerospike.client(config)
     assert client is not None
+
+
+def test_use_services_alternate() -> None:
+    """
+    A node without an alternate-access-address is rejected
+    """
+    config = copy.deepcopy(gconfig)
+    client = aerospike.client(config)
+    command = "service-tls-alt" if TestBaseClass.using_tls else "service-clear-alt"
+    response = client.info_random_node(command)
+    client.close()
+    alternate = response.partition("\t")[2].strip()
+
+    config["use_services_alternate"] = True
+    if alternate:
+        assert aerospike.client(config) is not None
+        return
+    message = r"has no alternate-access-address and use_services_alternate \(useServicesAlternate\) is true"
+    with pytest.raises(e.AlternateAddressMissing, match=message):
+        aerospike.client(config)
 
 
 def test_setting_rack_aware_non_bool():
@@ -563,6 +582,19 @@ def test_config_level_misc_options():
         raise exc
     except:
         pass
+
+
+def test_tls_1_3_protocol_is_passed_to_c_client() -> None:
+    config: dict[str, object] = {
+        "hosts": [("127.0.0.1", 1)],
+        "tls": {"enable": True, "protocols": "TLSv1.3"},
+        "connect_timeout": 10,
+        "fail_if_not_connected": False,
+    }
+
+    client = aerospike.client(config)
+    client.close()
+
 
 KEY = ("test", "demo", 0)
 
