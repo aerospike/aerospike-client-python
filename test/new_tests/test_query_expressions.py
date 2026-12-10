@@ -219,6 +219,18 @@ class TestQueryExpressions(object):
         assert len(results) == 50
         assert_each_record_bins(results, lambda b: b["name"] in ("Bob", "John"))
 
+    def test_legacy_string_regex(self) -> None:
+        expr = exp.CmpRegex(
+            options=aerospike.REGEX_ICASE | aerospike.REGEX_NEWLINE,
+            regex_str=".*O.*",
+            cmp_str=exp.StrBin("name"),
+        )
+        with pytest.warns(DeprecationWarning, match="CmpRegex is deprecated"):
+            results = self.query.results(policy={"expressions": expr.compile()})
+
+        assert len(results) == 50
+        assert_each_record_bins(results, lambda b: b["name"] in ("Bob", "John"))
+
     # List Tests
     def test_list_or_int(self):
         expr = exp.GT(

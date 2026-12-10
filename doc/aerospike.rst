@@ -2193,6 +2193,33 @@ Permission codes define the type of permission granted for a user's role.
     See :data:`PRIV_BACKUP_ADMIN` for server version and preview requirements.
 
 
+.. _regex_constants:
+
+Regex Flag Values
+------------------
+Flags used by the :class:`aerospike_helpers.expressions.base.CmpRegex` Aerospike expression.
+See :ref:`aerospike_operation_helpers.expressions` for more information.
+
+.. data:: REGEX_NONE
+
+    Use default behavior.
+
+.. data:: REGEX_ICASE
+
+    Do not differentiate case.
+
+.. data:: REGEX_EXTENDED
+
+    Use POSIX Extended Regular Expression syntax when interpreting regex.
+
+.. data:: REGEX_NOSUB
+
+    Do not report position of matches.
+
+.. data:: REGEX_NEWLINE
+
+    Match-any-character operators don't match a newline.
+
 .. _query_duration_constants:
 
 Query Duration

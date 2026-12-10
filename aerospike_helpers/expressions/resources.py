@@ -16,6 +16,7 @@ class _Keys:
     LIST_POLICY_KEY = "list_policy"
     MAP_POLICY_KEY = "map_policy"
     LIST_ORDER_KEY = "list_order"
+    REGEX_OPTIONS_KEY = "regex_options"
 
 
 class _ExprOp:  # TODO replace this with an enum
@@ -27,6 +28,7 @@ class _ExprOp:  # TODO replace this with an enum
     GE = 4
     LT = 5
     LE = 6
+    CMP_REGEX = 7
     CMP_GEO = 8
 
     AND = 16

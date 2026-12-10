@@ -552,6 +552,13 @@ static struct module_constant_name_to_value module_constants[] = {
     {"AS_BYTES_GEOJSON", .value.integer = AS_BYTES_GEOJSON},
     {"AS_BYTES_TYPE_MAX", .value.integer = AS_BYTES_TYPE_MAX},
 
+    /* Regex constants from predexp, still used by expressions */
+    {"REGEX_NONE", .value.integer = REGEX_NONE},
+    {"REGEX_EXTENDED", .value.integer = REGEX_EXTENDED},
+    {"REGEX_ICASE", .value.integer = REGEX_ICASE},
+    {"REGEX_NOSUB", .value.integer = REGEX_NOSUB},
+    {"REGEX_NEWLINE", .value.integer = REGEX_NEWLINE},
+
     {"QUERY_DURATION_LONG", .value.integer = AS_QUERY_DURATION_LONG},
     {"QUERY_DURATION_LONG_RELAX_AP",
      .value.integer = AS_QUERY_DURATION_LONG_RELAX_AP},
