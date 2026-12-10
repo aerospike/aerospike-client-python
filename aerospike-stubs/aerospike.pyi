@@ -1,3 +1,4 @@
+from enum import IntEnum
 from typing import Any, Callable, Union, final, Literal, Optional, Final
 
 from aerospike_helpers.batch.records import BatchRecords
@@ -21,6 +22,7 @@ AS_BYTES_RUBY: Literal[10]
 AS_BYTES_STRING: Literal[3]
 AS_BYTES_TYPE_MAX: Literal[24]
 AS_BYTES_UNDEF: Literal[0]
+AS_BYTES_VECTOR: Literal[16]
 AUTH_EXTERNAL: Literal[1]
 AUTH_EXTERNAL_INSECURE: Literal[2]
 AUTH_INTERNAL: Literal[0]
@@ -84,6 +86,7 @@ LIST_RETURN_REVERSE_INDEX: Literal[2]
 LIST_RETURN_REVERSE_RANK: Literal[4]
 LIST_RETURN_VALUE: Literal[7]
 LIST_SORT_DEFAULT: Literal[0]
+LIST_SORT_DESCENDING: Literal[1]
 LIST_SORT_DROP_DUPLICATES: Literal[2]
 LIST_UNORDERED: Literal[0]
 LIST_WRITE_DEFAULT: Literal[0]
@@ -268,10 +271,12 @@ POLICY_REPLICA_SEQUENCE: Literal[2]
 POLICY_REPLICA_RANDOM: Literal[4]
 POLICY_RETRY_NONE: Literal[0]
 POLICY_RETRY_ONCE: Literal[1]
+PRIV_BACKUP_ADMIN: Literal[5]
 PRIV_DATA_ADMIN: Literal[2]
 PRIV_READ: Literal[10]
 PRIV_READ_WRITE: Literal[11]
 PRIV_READ_WRITE_UDF: Literal[12]
+PRIV_RESTORE_ADMIN: Literal[6]
 PRIV_SINDEX_ADMIN: Literal[4]
 PRIV_SYS_ADMIN: Literal[1]
 PRIV_TRUNCATE: Literal[14]
@@ -294,6 +299,10 @@ UDF_TYPE_LUA: Literal[0]
 QUERY_DURATION_LONG: Literal[0]
 QUERY_DURATION_SHORT: Literal[1]
 QUERY_DURATION_LONG_RELAX_AP: Literal[2]
+
+class QueryOrderByFlags(IntEnum):
+    DEFAULT = 0
+    CASE_INSENSITIVE = 1
 
 COMMIT_OK: Literal[0]
 COMMIT_ALREADY_COMMITTED: Literal[1]
@@ -505,9 +514,20 @@ class KeyOrderedDict(dict):
     def __init__(self, *args, **kwargs) -> None: ...
 
 class Query:
+    class BinDataType(IntEnum):
+        INTEGER = 1
+        DOUBLE = 2
+        STRING = 3
+        BYTES = 4
+
+    class Order(IntEnum):
+        ASC = 0
+        DESC = 1
+
     max_records: int
     records_per_second: int
     ttl: int
+    top_k: int
     def __init__(self, *args, **kwargs) -> None: ...
     def add_ops(self, ops: list) -> None: ...
     def apply(self, module: str, function: str, arguments: list = ...) -> Any: ...
@@ -515,10 +535,24 @@ class Query:
     def foreach(self, callback: Callable, policy: dict = ..., options: dict = ...) -> None: ...
     def get_partitions_status(self) -> tuple: ...
     def is_done(self) -> bool: ...
+    def order_by(
+        self,
+        bin: str,
+        type: Query.BinDataType,
+        direction: Query.Order,
+        flags: QueryOrderByFlags = ...,
+    ) -> Query: ...
     def paginate(self) -> None: ...
     def results(self, policy: dict = ..., options: dict = ...) -> list: ...
     # TODO: this isn't an infinite list of bins
     def select(self, *args, **kwargs) -> None: ...
+    def then_order_by(
+        self,
+        bin: str,
+        type: Query.BinDataType,
+        direction: Query.Order,
+        flags: QueryOrderByFlags = ...,
+    ) -> Query: ...
     def where(self, predicate: tuple, ctx: list = ...) -> None: ...
     # We cannot use aerospike_helpers's TypeExpression type because mypy's stubtest will complain
     def where_with_expr(self, expr, predicate: tuple) -> Query: ...

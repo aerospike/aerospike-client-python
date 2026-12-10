@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2019 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,7 +37,7 @@
 #include "hll_operations.h"
 #include "pythoncapi_compat.h"
 #include "expression_operations.h"
-#include "cdt_operation_utils.h"
+#include "dict_helpers.h"
 
 #include <aerospike/as_double.h>
 #include <aerospike/as_integer.h>
@@ -943,7 +943,7 @@ static PyObject *AerospikeClient_Operate_Invoke(AerospikeClient *self,
 
     as_operations ops;
     Py_ssize_t size = PyList_Size(py_list);
-    as_operations_inita(&ops, size);
+    as_operations_init_auto(&ops, size);
     // as_operations_inita defaults ttl to 0 (namespace default). Use the operate policy ttl instead.
     ops.ttl = AS_RECORD_CLIENT_DEFAULT_TTL;
 
@@ -1061,11 +1061,18 @@ PyObject *AerospikeClient_Operate(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
+    // AerospikeClient_Operate_Invoke() destroys the key
     if (py_list && PyList_Check(py_list)) {
+        Py_ssize_t ops_count = PyList_Size(py_list);
+        if (validate_operations_count(&err, ops_count) != AEROSPIKE_OK) {
+            as_key_destroy(&key);
+            goto CLEANUP;
+        }
         py_result = AerospikeClient_Operate_Invoke(self, &err, &key, py_list,
                                                    py_meta, py_policy);
     }
     else {
+        as_key_destroy(&key);
         as_error_update(&err, AEROSPIKE_ERR_PARAM,
                         "Operations should be of type list");
     }
@@ -1110,7 +1117,7 @@ AerospikeClient_OperateOrdered_Invoke(AerospikeClient *self, as_error *err,
 
     as_operations ops;
     Py_ssize_t ops_list_size = PyList_Size(py_list);
-    as_operations_inita(&ops, ops_list_size);
+    as_operations_init_auto(&ops, ops_list_size);
     // as_operations_inita defaults ttl to 0 (namespace default). Use the operate policy ttl instead.
     ops.ttl = AS_RECORD_CLIENT_DEFAULT_TTL;
 
@@ -1286,11 +1293,18 @@ PyObject *AerospikeClient_OperateOrdered(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
+    // AerospikeClient_OperateOrdered_Invoke() destroys the key
     if (py_list && PyList_Check(py_list)) {
+        Py_ssize_t ops_count = PyList_Size(py_list);
+        if (validate_operations_count(&err, ops_count) != AEROSPIKE_OK) {
+            as_key_destroy(&key);
+            goto CLEANUP;
+        }
         py_result = AerospikeClient_OperateOrdered_Invoke(
             self, &err, &key, py_list, py_meta, py_policy);
     }
     else {
+        as_key_destroy(&key);
         as_error_update(&err, AEROSPIKE_ERR_PARAM,
                         "Operations should be of type list");
         goto CLEANUP;

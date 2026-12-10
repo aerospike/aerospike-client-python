@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,7 @@
 #include "client.h"
 #include "policy.h"
 #include "conversions.h"
+#include "discovery.h"
 #include "exceptions.h"
 #include "tls_config.h"
 #include "policy_config.h"
@@ -540,8 +541,6 @@ internal_error:
     return -1;
 }
 
-#define CLIENT_CONFIG_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE "client config"
-
 static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
                                      PyObject *kwds)
 {
@@ -558,6 +557,8 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
     self->as = NULL;
     self->send_bool_as = SEND_BOOL_AS_AS_BOOL;
     self->validate_keys = false;
+    self->ip_map = NULL;
+    self->ip_map_size = 0;
 
     as_config config;
     as_config_init(&config);
@@ -711,10 +712,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
     PyObject *py_hosts = PyDict_GetItemString(py_config, "hosts");
     if (py_hosts && PyList_Check(py_hosts)) {
         int size = (int)PyList_Size(py_hosts);
-        if (!size) {
-            error_code = INIT_EMPTY_HOSTS_ERR;
-            goto CONSTRUCTOR_ERROR;
-        }
         for (int i = 0; i < size; i++) {
             char *addr = NULL;
             char *tls_name = NULL;
@@ -785,7 +782,7 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
             }
         }
     }
-    else {
+    else if (py_hosts) {
         error_code = INIT_HOST_TYPE_ERR;
         goto CONSTRUCTOR_ERROR;
     }
@@ -1121,6 +1118,79 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         goto CONSTRUCTOR_ERROR;
     }
 
+    PyObject *py_ip_map = NULL;
+    retval = PyDict_GetItemStringRef(py_config, "ip_map", &py_ip_map);
+    if (retval == -1) {
+        goto RAISE_EXCEPTION_WITHOUT_AS_ERROR;
+    }
+    else if (retval == 1) {
+        as_status status =
+            as_addr_map_new_from_pyobject(&constructor_err, py_ip_map, "ip_map",
+                                          &config.ip_map, &config.ip_map_size);
+        Py_DECREF(py_ip_map);
+        if (status != AEROSPIKE_OK) {
+            goto RAISE_EXCEPTION_WITH_AS_ERROR;
+        }
+    }
+
+    bool has_registered_providers = false;
+    PyObject *py_discovery = NULL;
+    retval = PyDict_GetItemStringRef(py_config, "discovery", &py_discovery);
+    if (retval == -1) {
+        goto RAISE_EXCEPTION_WITHOUT_AS_ERROR;
+    }
+    else if (retval == 1) {
+        as_status status = as_discovery_config_init_from_pyobject(
+            &constructor_err, &config, py_discovery, validate_keys,
+            &has_registered_providers);
+        Py_DECREF(py_discovery);
+        if (status != AEROSPIKE_OK) {
+            goto RAISE_EXCEPTION_WITH_AS_ERROR;
+        }
+    }
+
+    // Must run after ip_map is set
+    PyObject *py_translation = NULL;
+    retval = PyDict_GetItemStringRef(py_config, "translation", &py_translation);
+    if (retval == -1) {
+        goto RAISE_EXCEPTION_WITHOUT_AS_ERROR;
+    }
+    else if (retval == 1) {
+        as_status status = as_translation_config_init_from_pyobject(
+            &constructor_err, &config, py_translation, validate_keys);
+        Py_DECREF(py_translation);
+        if (status != AEROSPIKE_OK) {
+            goto RAISE_EXCEPTION_WITH_AS_ERROR;
+        }
+    }
+
+    // A seed provider can supply every seed, and so can one that the config
+    // file selects from the registered providers. aerospike_connect() fails
+    // if the file selects none.
+    bool has_hosts = config.hosts && config.hosts->size > 0;
+    if (!has_hosts && !config.discovery.provider_registered &&
+        !has_registered_providers) {
+        if (py_hosts) {
+            error_code = INIT_EMPTY_HOSTS_ERR;
+        }
+        else {
+            error_code = INIT_HOST_TYPE_ERR;
+        }
+        goto CONSTRUCTOR_ERROR;
+    }
+
+    // Shared connections are looked up by their configured seeds, so a client
+    // could share a cluster that discovers or translates addresses differently
+    if (self->use_shared_connection &&
+        (config.discovery.provider_registered ||
+         config.translation.provider_registered)) {
+        as_error_update(&constructor_err, AEROSPIKE_ERR_PARAM,
+                        "use_shared_connection cannot be used with a "
+                        "discovery.provider or translation.provider other than "
+                        "\"static\" or \"static-map\"");
+        goto RAISE_EXCEPTION_WITH_AS_ERROR;
+    }
+
     PyObject *py_max_socket_idle = NULL;
     py_max_socket_idle = PyDict_GetItemString(py_config, "max_socket_idle");
     if (py_max_socket_idle && PyLong_Check(py_max_socket_idle)) {
@@ -1175,6 +1245,8 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         as_config_set_user(&config, username, password);
     }
 
+    self->ip_map = config.ip_map;
+    self->ip_map_size = config.ip_map_size;
     self->as = aerospike_new(&config);
 
     if (AerospikeClientConnect(self) == -1) {
@@ -1277,7 +1349,12 @@ CONSTRUCTOR_ERROR:
 RAISE_EXCEPTION_WITH_AS_ERROR:
     raise_exception(&constructor_err);
 RAISE_EXCEPTION_WITHOUT_AS_ERROR:
+    destroy_ip_map(&config.ip_map, &config.ip_map_size);
+    // as_config.h: Python releases the GIL around aerospike_destroy(), and
+    // as_config_destroy() ends the registrations the same way
+    Py_BEGIN_ALLOW_THREADS
     as_config_destroy(&config);
+    Py_END_ALLOW_THREADS
     return -1;
 }
 
@@ -1388,7 +1465,11 @@ static void AerospikeClient_Type_Dealloc(PyObject *self)
     // It is safe to destroy the aerospike structure
     if (client->as) {
         if (!client->has_connected) {
+            destroy_ip_map(&client->ip_map, &client->ip_map_size);
+            // as_config.h: Python releases the GIL around aerospike_destroy()
+            Py_BEGIN_ALLOW_THREADS
             aerospike_destroy(client->as);
+            Py_END_ALLOW_THREADS
         }
         else {
 
@@ -1414,9 +1495,16 @@ static void AerospikeClient_Type_Dealloc(PyObject *self)
             }
             else {
                 if (client->is_conn_16) {
+                    // A seed provider refresh may be waiting for the GIL
+                    Py_BEGIN_ALLOW_THREADS
                     aerospike_close(client->as, &err);
+                    Py_END_ALLOW_THREADS
                 }
+                destroy_ip_map(&client->ip_map, &client->ip_map_size);
+                // as_config.h: Python releases the GIL around aerospike_destroy()
+                Py_BEGIN_ALLOW_THREADS
                 aerospike_destroy(client->as);
+                Py_END_ALLOW_THREADS
             }
         }
     }

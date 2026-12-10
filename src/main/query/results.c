@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include <aerospike/aerospike_query.h>
 #include <aerospike/as_error.h>
 #include <aerospike/as_query.h>
+#include <aerospike/as_query_topk.h>
 #include <aerospike/as_arraylist.h>
 
 #include "client.h"
@@ -35,6 +36,10 @@
 typedef struct {
     PyObject *py_results;
     AerospikeClient *client;
+    // The callback runs on a thread per node, so the first conversion error is
+    // kept under error_mutex.
+    as_error error;
+    pthread_mutex_t error_mutex;
 } LocalData;
 
 static bool each_result(const as_val *val, void *udata)
@@ -54,11 +59,18 @@ static bool each_result(const as_val *val, void *udata)
     gstate = PyGILState_Ensure();
 
     val_to_pyobject(data->client, &err, val, &py_result);
-
-    if (py_result) {
-        PyList_Append(py_results, py_result);
-        Py_DECREF(py_result);
+    if (err.code != AEROSPIKE_OK) {
+        pthread_mutex_lock(&data->error_mutex);
+        if (data->error.code == AEROSPIKE_OK) {
+            as_error_copy(&data->error, &err);
+        }
+        pthread_mutex_unlock(&data->error_mutex);
+        PyGILState_Release(gstate);
+        return false;
     }
+
+    PyList_Append(py_results, py_result);
+    Py_DECREF(py_result);
     PyGILState_Release(gstate);
 
     return true;
@@ -73,13 +85,15 @@ PyObject *AerospikeQuery_Results(AerospikeQuery *self, PyObject *args,
 
     static char *kwlist[] = {"policy", "options", NULL};
 
-    LocalData data;
-    data.client = self->client;
-
     if (PyArg_ParseTupleAndKeywords(args, kwds, "|OO:results", kwlist,
                                     &py_policy, &py_options) == false) {
         return NULL;
     }
+
+    LocalData data;
+    data.client = self->client;
+    as_error_init(&data.error);
+    pthread_mutex_init(&data.error_mutex, NULL);
 
     as_error err;
     as_error_init(&err);
@@ -121,8 +135,9 @@ PyObject *AerospikeQuery_Results(AerospikeQuery *self, PyObject *args,
         PyObject *py_partition_filter =
             PyDict_GetItemString(py_policy, "partition_filter");
         if (py_partition_filter) {
+            bool is_top_k_query = as_query_has_topk_settings(&self->query);
             if (convert_partition_filter(self->client, py_partition_filter,
-                                         &partition_filter, &ps,
+                                         &partition_filter, &ps, is_top_k_query,
                                          &err) == AEROSPIKE_OK) {
                 partition_filter_p = &partition_filter;
             }
@@ -158,7 +173,12 @@ PyObject *AerospikeQuery_Results(AerospikeQuery *self, PyObject *args,
 
     Py_END_ALLOW_THREADS
 
+    if (data.error.code != AEROSPIKE_OK) {
+        as_error_copy(&err, &data.error);
+    }
+
 CLEANUP: /*??trace()*/
+    pthread_mutex_destroy(&data.error_mutex);
     if (exp_list_p) {
         as_exp_destroy(exp_list_p);
     }

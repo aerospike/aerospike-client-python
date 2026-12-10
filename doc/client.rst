@@ -121,7 +121,7 @@ Connection
 
         .. note::
             Python client 5.0.0 and up will fail to connect to Aerospike server 4.8.x or older.
-            If you see the error "-10, ‘Failed to connect’", please make sure you are using server 4.9 or later.
+            If you see the error "-10, ‘Failed to connect to ...’", please make sure you are using server 4.9 or later.
 
         .. seealso:: `Configure access control <https://aerospike.com/docs/database/manage/security/rbac/>`_.
 
@@ -905,6 +905,11 @@ Transactions
         :param transaction: Transaction.
         :type transaction: :py:class:`aerospike.Transaction`
         :return: The status of the abort. One of :ref:`mrt_abort_status_constants`.
+        :raises: :py:exc:`~aerospike.exception.TransactionFailed` if a commit already failed
+            on this transaction with an in-doubt outcome. The server may still roll the
+            transaction forward, so abort is refused; check whether
+            ``transaction.state == aerospike.TXN_STATE_COMMIT_FAILED`` and, if so, call
+            :py:meth:`~aerospike.Client.commit` again to resolve the transaction safely.
 
     .. _aerospike_udf_operations:
 
@@ -2026,6 +2031,9 @@ Base Policies
             NOTE: this policy does not work for config level policies.
 
             Transaction command identifier.
+
+            A query or scan doesn't run inside a transaction, so its policy ignores this field:
+            it reads the committed records, not a transaction's uncommitted writes.
 
             Default: :py:obj:`None`
 

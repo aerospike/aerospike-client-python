@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 
 #include "client.h"
 #include "conversions.h"
+#include "discovery.h"
 #include "exceptions.h"
 #include "global_hosts.h"
 
@@ -157,4 +158,11 @@ void close_aerospike_object(aerospike *as, as_error *err, char *alias_to_search,
     else {
         ((AerospikeGlobalHosts *)py_persistent_item)->ref_cnt--;
     }
+}
+
+void destroy_ip_map(as_addr_map **ip_map, uint32_t *ip_map_size)
+{
+    as_addr_map_destroy(*ip_map, *ip_map_size);
+    *ip_map = NULL;
+    *ip_map_size = 0;
 }

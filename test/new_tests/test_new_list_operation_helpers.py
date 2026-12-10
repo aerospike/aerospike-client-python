@@ -304,14 +304,14 @@ class TestNewListOperationsHelpers(object):
 
     def test_remove_by_rank_range(self):
         """
-        Remove the 3 smallest items, a 7, 6, 6
+        Remove the 3 smallest items, 5, 6 and 7, in no guaranteed order
         """
 
         operation = list_operations.list_remove_by_rank_range(self.test_bin, 0, aerospike.LIST_RETURN_VALUE, count=3)
 
         result = get_list_result_from_operation(self.as_connection, self.test_key, operation, self.test_bin)
 
-        assert result == [7, 6, 5]
+        assert sorted(result) == [5, 6, 7]
         _, _, bins = self.as_connection.get(self.test_key)
         assert bins[self.test_bin] == self.test_list[3:]
 
@@ -464,6 +464,70 @@ class TestNewListOperationsHelpers(object):
         self.as_connection.operate(sort_key, [operation])
         _, _, bins = self.as_connection.get(sort_key)
         assert bins[self.test_bin] == [2, 5]
+
+    @pytest.mark.parametrize(
+        "sort_flags, expected",
+        (
+            (aerospike.LIST_SORT_DEFAULT, [10, 10, 20, 30, 40, 50]),
+            (aerospike.LIST_SORT_DESCENDING, [50, 40, 30, 20, 10, 10]),
+            (aerospike.LIST_SORT_DROP_DUPLICATES, [10, 20, 30, 40, 50]),
+        ),
+    )
+    def test_list_sort_flags(self, sort_flags: int, expected: list[int]):
+        unsorted_dups = [30, 10, 50, 20, 40, 10]
+        sort_key = "test", "demo", "dup_list"
+        self.keys.append(sort_key)
+        self.as_connection.put(sort_key, {self.test_bin: unsorted_dups})
+
+        operation = list_operations.list_sort(self.test_bin, sort_flags=sort_flags)
+
+        self.as_connection.operate(sort_key, [operation])
+        _, _, bins = self.as_connection.get(sort_key)
+        assert bins[self.test_bin] == expected
+
+    def test_list_sort_descending_ordered_list(self):
+        """
+        An ordered list is always kept in ascending order, so a descending sort is accepted but doesn't reorder it.
+        The list_set_order() call is what reorders the list here.
+        """
+        operations = [
+            list_operations.list_set_order(self.test_bin, aerospike.LIST_ORDERED),
+            list_operations.list_sort(self.test_bin, sort_flags=aerospike.LIST_SORT_DESCENDING),
+        ]
+
+        self.as_connection.operate(self.test_key, operations)
+        _, _, bins = self.as_connection.get(self.test_key)
+        assert bins[self.test_bin] == sorted(self.test_list)
+
+    def test_list_sort_descending_index_and_rank(self):
+        """
+        After a descending sort, index 0 is the largest value but rank 0 is still the smallest value
+        """
+        sort_operation = list_operations.list_sort(self.test_bin, sort_flags=aerospike.LIST_SORT_DESCENDING)
+        self.as_connection.operate(self.test_key, [sort_operation])
+
+        get_by_index_operation = list_operations.list_get_by_index(self.test_bin, 0, aerospike.LIST_RETURN_VALUE)
+        index_result = get_list_result_from_operation(
+            self.as_connection, self.test_key, get_by_index_operation, self.test_bin
+        )
+        assert index_result == max(self.test_list)
+
+        get_by_rank_operation = list_operations.list_get_by_rank(self.test_bin, 0, aerospike.LIST_RETURN_VALUE)
+        rank_result = get_list_result_from_operation(
+            self.as_connection, self.test_key, get_by_rank_operation, self.test_bin
+        )
+        assert rank_result == min(self.test_list)
+
+    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
+    def test_list_sort_descending_and_drop_duplicates_neg(self):
+        """
+        The server doesn't support combining descending order with dropping duplicates
+        """
+        sort_flags = aerospike.LIST_SORT_DESCENDING | aerospike.LIST_SORT_DROP_DUPLICATES
+        operation = list_operations.list_sort(self.test_bin, sort_flags=sort_flags)
+
+        with pytest.raises(e.InvalidRequest):
+            self.as_connection.operate(self.test_key, [operation])
 
     def test_list_create_pos(self):
         operation = list_operations.list_create(bin_name="new_list", list_order=aerospike.LIST_ORDERED, pad=False,
