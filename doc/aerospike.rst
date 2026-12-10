@@ -774,7 +774,11 @@ Only the `hosts` key is required; the rest of the keys are optional.
             * **protocols** (:class:`str`)
                 Specifies enabled protocols. This format is the same as Apache's SSLProtocol documented at https://httpd.apache.org/docs/current/mod/mod_ssl.html#sslprotocol .
 
-                If not specified the client will use "-all +TLSv1.2".
+                Use ``TLSv1.3`` to require TLS 1.3, or the space-separated value
+                ``TLSv1.2 +TLSv1.3`` to allow TLS 1.2 and TLS 1.3.
+
+                If not specified, the client uses ``-all +TLSv1.2 +TLSv1.3`` when
+                its OpenSSL build supports TLS 1.3. Otherwise, it uses TLS 1.2.
             * **cipher_suite** (:class:`str`)
                 Specifies enabled cipher suites.
 
