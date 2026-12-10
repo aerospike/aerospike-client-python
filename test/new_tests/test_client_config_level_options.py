@@ -583,6 +583,19 @@ def test_config_level_misc_options():
     except:
         pass
 
+
+def test_tls_1_3_protocol_is_passed_to_c_client() -> None:
+    config: dict[str, object] = {
+        "hosts": [("127.0.0.1", 1)],
+        "tls": {"enable": True, "protocols": "TLSv1.3"},
+        "connect_timeout": 10,
+        "fail_if_not_connected": False,
+    }
+
+    client = aerospike.client(config)
+    client.close()
+
+
 KEY = ("test", "demo", 0)
 
 class TestConfigTTL:
