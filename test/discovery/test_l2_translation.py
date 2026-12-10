@@ -655,8 +655,8 @@ def test_pe03_strict_miss_allows_unconnected_client_when_connection_is_not_requi
 
 
 # PE-04: a peer whose every address is another node's, spelled as the seed's listener or as an address
-# that reaches the same socket, is logged and retried on every tend, and the client is built on the seed
-# (N-18). Connecting raises TranslationCollision only when the seed is also the only node because another
+# that reaches the same socket, has the shared address skipped and is re-evaluated on every tend. The
+# client is built on the seed (N-18). Connecting raises TranslationCollision only when another
 # peer is unreachable. The port-map has no entry for that peer, so the client tries the address it
 # advertises and has no route to (N-1). The message names the nodes, the shared address and the translator
 @pytest.mark.l2("default")
