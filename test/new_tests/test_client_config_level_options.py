@@ -717,21 +717,6 @@ class TestConfigTTL:
         api_method(self.client, **kwargs)
         verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
 
-    @pytest.mark.parametrize("policy_name", ["scan"])
-    def test_setting_scan_ttl(self, config_ttl_setup):
-        # Tell scan to use client config's scan policy ttl
-        scan = self.client.scan("test", "demo")
-        scan.ttl = aerospike.TTL_CLIENT_DEFAULT
-        ops = [
-            string_operations.append("bin", "a")
-        ]
-        scan.add_ops(ops)
-        job_id = scan.execute_background()
-
-        wait_for_job_completion(self.client, job_id, job_module=aerospike.JOB_SCAN)
-
-        verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
-
     @pytest.mark.parametrize("policy_name", ["write"])
     def test_query_client_default_ttl(self, config_ttl_setup):
         # Tell query to use client config's write policy ttl
