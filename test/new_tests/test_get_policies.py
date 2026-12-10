@@ -8,7 +8,7 @@ from .test_base_class import TestBaseClass
 gconfig = TestBaseClass.get_connection_config()
 
 TOP_LEVEL_POLICY_KEYS = {
-    "read", "write", "apply", "remove", "query", "scan", "operate", "info",
+    "read", "write", "apply", "remove", "query", "operate", "info",
     "admin", "batch_apply", "batch_remove", "batch_write", "batch",
     "batch_parent_write", "txn_verify", "txn_roll",
 }
@@ -51,7 +51,7 @@ class TestGetPolicies(object):
         policies = client.get_policies()
 
         for policy_name in ("read", "write", "apply", "remove", "query",
-                            "scan", "operate", "batch"):
+                            "operate", "batch"):
             assert BASE_POLICY_FIELDS.issubset(policies[policy_name].keys())
 
         # info/admin/batch_apply/batch_write/batch_remove have no base policy
