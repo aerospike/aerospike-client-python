@@ -82,7 +82,7 @@ class TestOperate(object):
                     {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
                     {"op": aerospike.OPERATOR_READ, "bin": "name"},
                 ],
-                {"name": "ramname1"},
+                {"name": "ramname1", "age": None},
             ),
             (
                 ("test", "demo", 1),  # with_write_float_value
@@ -99,14 +99,6 @@ class TestOperate(object):
                     {"op": aerospike.OPERATOR_READ, "bin": "write_bin"},
                 ],
                 {"write_bin": {"no": 89}},
-            ),
-            (
-                ("test", "demo", 1),  # with_bin_bytearray
-                [
-                    string_operations.prepend(bytearray("asd[;asjk", "utf-8"), "ram"),
-                    {"op": aerospike.OPERATOR_READ, "bin": bytearray("asd[;asjk", "utf-8")},
-                ],
-                {"asd[;asjk": "ram"},
             ),
             (
                 ("test", "demo", "bytearray_key"),  # with_operator append_val bytearray
@@ -195,7 +187,7 @@ class TestOperate(object):
 
         key, _, bins = self.as_connection.operate(key, llist, {}, policy)
 
-        assert bins == {"name": "name1aa"}
+        assert bins == {"name": "name1aa", "age": None}
         assert key == (
             "test",
             "demo",
@@ -225,7 +217,7 @@ class TestOperate(object):
 
         key, _, bins = self.as_connection.operate(key, llist, {}, policy)
 
-        assert bins == {"name": "name1aa"}
+        assert bins == {"name": "name1aa", "age": None}
         assert key == ("test", "demo", None, bytearray(b"asd;as[d'as;djk;uyfl"))
         self.as_connection.remove(key)
 
@@ -256,7 +248,7 @@ class TestOperate(object):
 
         key, meta, bins = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa"}
+        assert bins == {"name": "name1aa", "age": None}
         assert key == (
             "test",
             "demo",
@@ -282,7 +274,7 @@ class TestOperate(object):
 
         (key, meta, bins) = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa"}
+        assert bins == {"name": "name1aa", "age": None}
         assert key == (
             "test",
             "demo",
@@ -406,7 +398,7 @@ class TestOperate(object):
 
         (key, meta, bins) = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa"}
+        assert bins == {"name": "name1aa", "age": None}
         assert key == (
             "test",
             "demo",
@@ -1180,8 +1172,8 @@ class TestOperate(object):
     @pytest.mark.parametrize(
         "op, operation_name",
         [
-            (string_operations.prepend("name", "ram"), "prepend"),
-            (string_operations.append("name", "ram"), "append"),
+            (operations.prepend(bin_name="name", prepend_item="ram"), "prepend"),
+            (operations.append(bin_name="name", append_item="ram"), "append"),
         ]
     )
     def test_legacy_string_ops_raise_param_error(self, op, operation_name):

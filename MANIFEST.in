@@ -2,6 +2,7 @@ include README.rst
 include LICENSE
 include VERSION
 recursive-include aerospike-client-c *
+global-exclude .git
 recursive-include scripts *
 recursive-include src *
 global-include *.pyi
