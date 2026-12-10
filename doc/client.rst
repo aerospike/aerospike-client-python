@@ -929,18 +929,18 @@ User Defined Functions
     }
     client2 = aerospike.client(config)
     # Register the UDF module and copy it to the Lua 'user_path'
-    client2.udf_put('./examples/scan/my_udf.lua')
+    client2.udf_put('./examples/lua/example.lua')
 
     print("Before remove:", client2.udf_list())
 
-    client2.udf_remove('my_udf.lua')
+    client2.udf_remove('example.lua')
     print("After remove:", client2.udf_list())
 
     client2.close()
 
 .. testoutput:: udf
 
-    Before remove: [{'name': 'my_udf.lua', 'hash': bytearray(b'...'), 'type': 0, 'content': bytearray(b'...')}]
+    Before remove: [{'name': 'example.lua', 'hash': bytearray(b'...'), 'type': 0, 'content': bytearray(b'...')}]
     After remove: []
 
 .. class:: Client
@@ -1001,25 +1001,6 @@ User Defined Functions
         .. seealso:: `Record UDFs <https://aerospike.com/docs/database/learn/architecture/udf/#record-udfs>`_ \
           and `Developing Record UDFs <https://aerospike.com/docs/database/advanced/udf/modules/record/develop>`_.
 
-    .. method:: scan_apply(ns, set, module, function[, args[, policy: dict[, options]]]) -> int
-
-        .. deprecated:: 7.0.0 :class:`aerospike.Query` should be used instead.
-
-        Initiate a scan and apply a record UDF to each record matched by the scan.
-
-        This method blocks until the scan is complete.
-
-        :param str ns: the namespace in the aerospike cluster.
-        :param str set: the set name. Should be :py:obj:`None` if the entire namespace is to be scanned.
-        :param str module: the name of the UDF module.
-        :param str function: the name of the UDF to apply to the records matched by the scan.
-        :param list args: the arguments to the UDF.
-        :param dict policy: optional dictionary that takes in both :ref:`aerospike_scan_policies` and :ref:`aerospike_info_policies`.
-        :param dict options: the :ref:`aerospike_scan_options` that will apply to the scan.
-        :rtype: :class:`int`
-        :return: a job ID that can be used with :meth:`job_info` to check the status of the :py:data:`aerospike.JOB_SCAN`.
-        :raises: a subclass of :exc:`~aerospike.exception.AerospikeError`.
-
     .. method:: query_apply(ns, set, predicate, module, function[, args[, policy: dict]]) -> int
 
         Initiate a query and apply a record UDF to each record matched by the query.
@@ -1044,10 +1025,10 @@ User Defined Functions
         The returned :class:`dict` contains these keys:
 
             * ``"status"``: see :ref:`aerospike_job_constants_status` for possible values.
-            * ``"records_read"``: number of scanned records.
+            * ``"records_read"``: number of records read.
             * ``"progress_pct"``: progress percentage of the job
 
-        :param int job_id: the job ID returned by :meth:`scan_apply` or :meth:`query_apply`.
+        :param int job_id: the job ID returned by :meth:`query_apply`.
         :param module: one of :ref:`aerospike_job_constants`.
         :param policy: optional :ref:`aerospike_info_policies`.
         :returns: :class:`dict`
@@ -1204,7 +1185,7 @@ Info Operations
         config, so it also reflects any changes applied via :class:`aerospike.ConfigProvider`.
 
         The returned :class:`dict` has one key per policy type (``"read"``, ``"write"``, ``"apply"``,
-        ``"remove"``, ``"query"``, ``"scan"``, ``"operate"``, ``"info"``, ``"admin"``, ``"batch"``,
+        ``"remove"``, ``"query"``, ``"operate"``, ``"info"``, ``"admin"``, ``"batch"``,
         ``"batch_parent_write"``, ``"batch_apply"``, ``"batch_write"``, ``"batch_remove"``,
         ``"txn_verify"``, ``"txn_roll"``), each mapping to a flat :class:`dict` of that policy's
         fields, using the same keys and constant values documented under :ref:`aerospike_policies`.
@@ -1224,7 +1205,7 @@ Info Operations
 
         .. testoutput::
 
-            ['admin', 'apply', 'batch', 'batch_apply', 'batch_parent_write', 'batch_remove', 'batch_write', 'info', 'operate', 'query', 'read', 'remove', 'scan', 'txn_roll', 'txn_verify', 'write']
+            ['admin', 'apply', 'batch', 'batch_apply', 'batch_parent_write', 'batch_remove', 'batch_write', 'info', 'operate', 'query', 'read', 'remove', 'txn_roll', 'txn_verify', 'write']
             1000
 
         .. versionadded:: 19.3.0
@@ -1661,25 +1642,11 @@ Metrics
 
         :raises: :exc:`~aerospike.exception.AerospikeError` or one of its subclasses.
 
-Scan and Query Constructors
----------------------------
+Query Constructor
+-----------------
 
 .. class:: Client
     :noindex:
-
-    .. method:: scan(namespace[, set]) -> Scan
-
-        .. deprecated:: 7.0.0 :class:`aerospike.Query` should be used instead.
-
-        Returns a :class:`aerospike.Scan` object to scan all records in a namespace / set.
-
-        If set is omitted or set to :py:obj:`None`, the object returns all records in the namespace.
-
-        :param str namespace: the namespace in the aerospike cluster.
-        :param str set: optional specified set name, otherwise the entire \
-            *namespace* will be scanned.
-
-        :return: an :py:class:`aerospike.Scan` class.
 
     .. method:: query(namespace[, set]) -> Query
 
@@ -1706,9 +1673,9 @@ The user dictionary has the following key-value pairs:
 
        * 1: single record read command rate (TPS) (:class:`int`)
 
-       * 2: read scan/query record per second rate (RPS) (:class:`int`)
+       * 2: read query record per second rate (RPS) (:class:`int`)
 
-       * 3: number of limitless read scans/queries (:class:`int`)
+       * 3: number of limitless read queries (:class:`int`)
 
     Future server releases may add additional statistics.
 
@@ -1719,9 +1686,9 @@ The user dictionary has the following key-value pairs:
 
        * 1: single record write command rate (TPS) (:class:`int`)
 
-       * 2: write scan/query record per second rate (RPS) (:class:`int`)
+       * 2: write query record per second rate (RPS) (:class:`int`)
 
-       * 3: number of limitless write scans/queries (:class:`int`)
+       * 3: number of limitless write queries (:class:`int`)
 
     Future server releases may add additional statistics.
 
@@ -1947,7 +1914,7 @@ Base Policies
             | converts zero timeouts to a hard-coded ``1000ms``. For long queries, there is no
             | timeout conversion on the server.
             |
-            | Default for :ref:`aerospike_query_policies` and :ref:`aerospike_scan_policies`: ``0``
+            | Default for :ref:`aerospike_query_policies`: ``0``
             | Default for the other policies: ``1000``
         * **timeout_delay** (:class:`int`)
             Number of milliseconds to wait after a socket read times out before closing the socket for
@@ -2011,7 +1978,7 @@ Base Policies
 
             Transaction command identifier.
 
-            A query or scan doesn't run inside a transaction, so its policy ignores this field:
+            A query doesn't run inside a transaction, so its policy ignores this field:
             it reads the committed records, not a transaction's uncommitted writes.
 
             Default: :py:obj:`None`
@@ -2782,7 +2749,7 @@ Partition Objects
 
 .. object:: partition_filter
 
-    A :class:`dict` of partition information used by the client to perform partition queries or scans.
+    A :class:`dict` of partition information used by the client to perform partition queries.
     Useful for resuming terminated queries and querying particular partitions or records.
 
     .. hlist::
@@ -2800,11 +2767,11 @@ Partition Objects
             * ``"value"``: :class:`bytearray` The bytearray value of the digest, should be 20 characters long.
 
             Default: ``{}`` (will start from first record in partition)
-        * ``"partition_status"``: **Optional** :class:`dict` containing partition_status tuples. These can be used to resume a query/scan.
+        * ``"partition_status"``: **Optional** :class:`dict` containing partition_status tuples. These can be used to resume a query.
 
             Default: ``{}`` (all partitions)
 
-    Default: ``{}`` (All partitions will be queried/scanned).
+    Default: ``{}`` (All partitions will be queried).
 
     .. TODO more thorough example needed here.
 
@@ -2832,13 +2799,13 @@ Partition Objects
     .. note:: Requires Aerospike server version >= 6.0.
 
     A :class:`dict` of partition status information used by the client
-    to set the partition status of a partition query or scan.
+    to set the partition status of a partition query.
 
-    This is useful for resuming either of those.
+    This is useful for resuming the query.
 
     The dictionary contains these key-value pairs:
 
-    * ``"retry"``: :class:`bool` represents the overall retry status of this partition query. (i.e. Does this query/scan need to be retried?)
+    * ``"retry"``: :class:`bool` represents the overall retry status of this partition query. (i.e. Does this query need to be retried?)
 
     * ``"done"``: :class:`bool` represents whether all partitions were finished.
 
