@@ -1238,6 +1238,9 @@ int set_as_metrics_policy_using_pyobject(as_error *err,
 {
     if (!is_pyobj_correct_as_helpers_type(py_metrics_policy, "metrics",
                                           "MetricsPolicy", false)) {
+        if (PyErr_Occurred()) {
+            PyErr_Clear();
+        }
         return as_error_update(
             err, AEROSPIKE_ERR_PARAM,
             "policy parameter must be an aerospike_helpers.MetricsPolicy type");
@@ -1252,11 +1255,13 @@ int set_as_metrics_policy_using_pyobject(as_error *err,
     }
     const char *report_dir = convert_pyobject_to_str(py_report_dir);
     if (!report_dir) {
+        Py_DECREF(py_report_dir);
         as_error_update(err, AEROSPIKE_ERR_PARAM, INVALID_ATTR_TYPE_ERROR_MSG,
                         "report_dir", "str");
         goto error;
     }
     if (strlen(report_dir) >= sizeof(metrics_policy->report_dir)) {
+        Py_DECREF(py_report_dir);
         as_error_update(err, AEROSPIKE_ERR_PARAM,
                         "MetricsPolicy.report_dir must be less than 256 chars");
         goto error;
@@ -1371,6 +1376,7 @@ int set_as_metrics_policy_using_pyobject(as_error *err,
         Py_DECREF(py_labels);
     }
     else {
+        Py_DECREF(py_labels);
         as_error_update(err, AEROSPIKE_ERR_PARAM, INVALID_ATTR_TYPE_ERROR_MSG,
                         labels_attr_name, "dict[str, str]");
         goto error;
@@ -1379,5 +1385,8 @@ int set_as_metrics_policy_using_pyobject(as_error *err,
     return 0;
 
 error:
+    if (PyErr_Occurred()) {
+        PyErr_Clear();
+    }
     return -1;
 }
