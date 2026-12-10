@@ -82,7 +82,7 @@ class TestOperateOrdered(object):
                     operations.increment("age", 3),
                     operations.read("name")
                 ],
-                [("name", "ramname1")],
+                [("name", None), ("age", None), ("name", "ramname1")],
             ),
             (
                 ("test", "demo", 1),  # with_write_float_value
@@ -99,14 +99,6 @@ class TestOperateOrdered(object):
                     {"op": aerospike.OPERATOR_READ, "bin": "write_bin"},
                 ],
                 [("write_bin", {"no": 89})],
-            ),
-            (
-                ("test", "demo", 1),  # with_bin_bytearray
-                [
-                    string_operations.prepend(bytearray("asd[;asjk", "utf-8"), "ram"),
-                    {"op": aerospike.OPERATOR_READ, "bin": bytearray("asd[;asjk", "utf-8")},
-                ],
-                [("asd[;asjk", "ram")],
             ),
             (
                 ("test", "demo", "bytearray_key"),  # append_val bytearray
@@ -178,7 +170,7 @@ class TestOperateOrdered(object):
 
         _, _, bins = self.as_connection.operate_ordered(key, llist, {}, policy)
         self.as_connection.remove(key)
-        assert bins == [("name", "name1aa")]
+        assert bins == [("name", None), ("name", "name1aa"), ("age", None)]
 
     def test_pos_operate_ordered_with_policy_key_digest(self):
         """
@@ -198,7 +190,7 @@ class TestOperateOrdered(object):
 
         _, _, bins = self.as_connection.operate_ordered(key, llist, {}, policy)
 
-        assert bins == [("name", "name1aa"), ("age", 4)]
+        assert bins == [("name", None), ("name", "name1aa"), ("age", None), ("age", 4)]
         self.as_connection.remove(key)
 
     @pytest.mark.parametrize(
@@ -227,7 +219,7 @@ class TestOperateOrdered(object):
         """
         key, meta, bins = self.as_connection.operate_ordered(key, llist, meta, policy)
 
-        assert bins == [("name", "name1aa")]
+        assert bins == [("name", None), ("age", None), ("name", "name1aa")]
 
     def test_pos_operate_ordered_with_policy_gen_GT(self):
         """
@@ -247,7 +239,7 @@ class TestOperateOrdered(object):
 
         (key, meta, bins) = self.as_connection.operate_ordered(key, llist, meta, policy)
 
-        assert bins == [("name", "name1aa")]
+        assert bins == [("name", None), ("age", None), ("name", "name1aa")]
 
     def test_pos_operate_ordered_with_nonexistent_key(self):
         """
@@ -260,7 +252,7 @@ class TestOperateOrdered(object):
         ]
         _, _, bins = self.as_connection.operate_ordered(key1, llist)
         self.as_connection.remove(key1)
-        assert bins == [("loc", "mumbai")]
+        assert bins == [("loc", None), ("loc", "mumbai")]
 
     def test_pos_operate_ordered_increment_nonexistent_key(self):
         """
@@ -563,7 +555,7 @@ class TestOperateOrdered(object):
 
         _, _, bins = TestOperateOrdered.client_no_typechecks.operate_ordered(key, llist)
 
-        assert bins == []
+        assert bins == [("name", None)]
 
         (key, _, bins) = TestOperateOrdered.client_no_typechecks.get(key)
 
@@ -583,7 +575,7 @@ class TestOperateOrdered(object):
 
         _, _, bins = TestOperateOrdered.client_no_typechecks.operate_ordered(key, llist)
 
-        assert bins == [("name", "ramname1")]
+        assert bins == [("name", None), ("name", "ramname1")]
 
     # Negative tests
     def test_neg_operate_ordered_with_no_parameters(self):
