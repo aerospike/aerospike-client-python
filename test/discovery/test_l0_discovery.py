@@ -864,7 +864,7 @@ def test_pc04_largest_numeric_option_is_accepted(discovery: dict[str, Any]) -> N
     client.close()
 
 
-# PC-11: the client only reads the dicts of its config, so one config builds two clients
+# PC-11: aerospike.client() only reads config_dict and its nested dicts, so one dict builds two clients
 @pytest.mark.parametrize(
     "config",
     [
@@ -887,13 +887,13 @@ def test_pc04_largest_numeric_option_is_accepted(discovery: dict[str, Any]) -> N
     ],
     ids=["ip_map", "dns-and-port-map", "aws-tags-and-static-map"],
 )
-def test_pc11_client_does_not_change_its_config(config: dict[str, Any]) -> None:
-    full_config = {**OFFLINE, "validate_keys": True, **config}
-    expected = copy.deepcopy(full_config)
+def test_pc11_client_does_not_change_config_dict(config: dict[str, Any]) -> None:
+    config_dict = {**OFFLINE, "validate_keys": True, **config}
+    expected = copy.deepcopy(config_dict)
     for _ in range(2):
-        client = aerospike.client(full_config)
+        client = aerospike.client(config_dict)
         client.close()
-        assert full_config == expected
+        assert config_dict == expected
 
 
 REFRESH_TIMEOUT_MS = 500
