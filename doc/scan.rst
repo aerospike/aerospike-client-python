@@ -101,11 +101,11 @@ Methods
 
             import aerospike
             from aerospike_helpers.operations import list_operations
-            from aerospike_helpers.operations import operations
+            from aerospike_helpers.operations import string_operations
             scan = client.scan('test', 'demo')
 
             ops =  [
-                operations.append(test_bin, 'val_to_append'),
+                string_operations.append(test_bin, 'val_to_append'),
                 list_operations.list_remove_by_index(test_bin, list_index_to_remove, aerospike.LIST_RETURN_NONE)
             ]
             scan.add_ops(ops)

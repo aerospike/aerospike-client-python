@@ -18,13 +18,16 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include <aerospike/aerospike_key.h>
-#include <aerospike/as_key.h>
-#include <aerospike/as_error.h>
-#include <aerospike/as_record.h>
-#include <aerospike/as_operations.h>
-#include <aerospike/as_map_operations.h>
 #include <aerospike/aerospike_info.h>
+#include <aerospike/aerospike_key.h>
+#include <aerospike/as_cluster.h>
+#include <aerospike/as_error.h>
+#include <aerospike/as_key.h>
+#include <aerospike/as_map_operations.h>
+#include <aerospike/as_node.h>
+#include <aerospike/as_operations.h>
+#include <aerospike/as_record.h>
+#include <aerospike/as_version.h>
 #include "client.h"
 #include "conversions.h"
 #include "exceptions.h"
@@ -119,6 +122,136 @@ static inline bool isExprOp(int op);
 
 static as_status invertIfSpecified(as_error *err, PyObject *op_dict,
                                    uint64_t *return_value);
+
+static as_status validate_client_string_operation_bin(as_error *err,
+                                                      PyObject *py_bin)
+{
+    if (PyUnicode_Check(py_bin) || PyByteArray_Check(py_bin)) {
+        return AEROSPIKE_OK;
+    }
+
+    return as_error_update(err, AEROSPIKE_ERR_PARAM,
+                           "Bin name should be of type string");
+}
+
+static bool cluster_supports_string_operations(AerospikeClient *self)
+{
+    as_cluster *cluster = self->as->cluster;
+    if (!cluster) {
+        return false;
+    }
+
+    as_nodes *nodes = as_nodes_reserve(cluster);
+    if (!nodes) {
+        return false;
+    }
+
+    bool supported = nodes->size > 0;
+    for (uint32_t i = 0; i < nodes->size; i++) {
+        as_node *node = nodes->array[i];
+        int comparison =
+            as_version_compare(&node->version, &as_server_version_8_2_0);
+        if (comparison < 0) {
+            supported = false;
+            break;
+        }
+    }
+
+    as_nodes_release(nodes);
+    return supported;
+}
+
+static as_status should_use_legacy_string_operation(AerospikeClient *self,
+                                                    as_error *err,
+                                                    PyObject *py_operation_dict,
+                                                    long operation,
+                                                    bool *use_legacy_operation)
+{
+    *use_legacy_operation = false;
+    if (operation != OP_STRING_APPEND && operation != OP_STRING_PREPEND) {
+        return AEROSPIKE_OK;
+    }
+
+    PyObject *py_policy = NULL;
+    int retval =
+        PyDict_GetItemStringRef(py_operation_dict, "policy", &py_policy);
+    if (retval == -1) {
+        PyErr_Clear();
+        return as_error_update(err, AEROSPIKE_ERR_CLIENT,
+                               "Unable to read string operation policy");
+    }
+    if (retval == 0) {
+        return AEROSPIKE_OK;
+    }
+
+    bool uses_default_policy = Py_IsNone(py_policy);
+    Py_DECREF(py_policy);
+    if (!uses_default_policy) {
+        return AEROSPIKE_OK;
+    }
+
+    PyObject *py_ctx = NULL;
+    retval = PyDict_GetItemStringRef(py_operation_dict, "ctx", &py_ctx);
+    if (retval == -1) {
+        PyErr_Clear();
+        return as_error_update(err, AEROSPIKE_ERR_CLIENT,
+                               "Unable to read string operation context");
+    }
+    if (retval == 1) {
+        bool uses_default_context = Py_IsNone(py_ctx);
+        Py_DECREF(py_ctx);
+        if (!uses_default_context) {
+            return AEROSPIKE_OK;
+        }
+    }
+
+    // TODO: Replace this workaround once the C client can select the legacy
+    // append/prepend wire operation for pre-8.2 servers.
+    *use_legacy_operation = !cluster_supports_string_operations(self);
+    return AEROSPIKE_OK;
+}
+
+static as_status add_legacy_string_operation(
+    AerospikeClient *self, as_error *err, PyObject *py_operation_dict,
+    as_vector *unicodeStrVector, as_operations *ops, long operation, long *op)
+{
+    char *bin = NULL;
+    if (get_bin(err, py_operation_dict, unicodeStrVector, &bin) !=
+        AEROSPIKE_OK) {
+        return err->code;
+    }
+    if (!bin) {
+        return as_error_update(err, AEROSPIKE_ERR_PARAM, "Bin is not given");
+    }
+
+    char *value = NULL;
+    if (get_str(err, "value", py_operation_dict, unicodeStrVector, &value,
+                false) != AEROSPIKE_OK) {
+        return err->code;
+    }
+
+    if (self->strict_types && strlen(bin) > AS_BIN_NAME_MAX_LEN) {
+        return as_error_update(
+            err, AEROSPIKE_ERR_BIN_NAME,
+            "A bin name should not exceed 15 characters limit");
+    }
+
+    bool success = false;
+    if (operation == OP_STRING_APPEND) {
+        success = as_operations_add_append_str(ops, bin, value);
+    }
+    else {
+        success = as_operations_add_prepend_str(ops, bin, value);
+    }
+
+    if (!success) {
+        return as_error_update(err, AEROSPIKE_ERR_CLIENT,
+                               "Unable to add string operation");
+    }
+
+    *op = operation;
+    return AEROSPIKE_OK;
+}
 
 /**
  *******************************************************************************************************
@@ -373,6 +506,17 @@ as_status add_op(AerospikeClient *self, as_error *err,
 
     if (get_operation(err, py_operation_dict, &operation) != AEROSPIKE_OK) {
         return err->code;
+    }
+
+    bool use_legacy_string_operation = false;
+    as_status status = should_use_legacy_string_operation(
+        self, err, py_operation_dict, operation, &use_legacy_string_operation);
+    if (status != AEROSPIKE_OK) {
+        return status;
+    }
+    if (use_legacy_string_operation) {
+        return add_legacy_string_operation(
+            self, err, py_operation_dict, unicodeStrVector, ops, operation, op);
     }
 
     if (use_operate_conversion_helper(operation)) {
@@ -930,6 +1074,7 @@ static PyObject *AerospikeClient_Operate_Invoke(AerospikeClient *self,
     as_record *rec = NULL;
     as_policy_operate operate_policy;
     as_policy_operate *operate_policy_p = NULL;
+    bool force_respond_all_ops = false;
 
     // For expressions conversion.
     as_exp *exp_list_p = NULL;
@@ -968,11 +1113,23 @@ static PyObject *AerospikeClient_Operate_Invoke(AerospikeClient *self,
                        &operation, &return_type) != AEROSPIKE_OK) {
                 goto CLEANUP;
             }
+            if (operation == OP_STRING_APPEND ||
+                operation == OP_STRING_PREPEND) {
+                force_respond_all_ops = true;
+            }
         }
     }
     if (err->code != AEROSPIKE_OK) {
         as_error_update(err, err->code, NULL);
         goto CLEANUP;
+    }
+
+    if (force_respond_all_ops) {
+        if (!operate_policy_p) {
+            operate_policy = self->as->config.policies.operate;
+            operate_policy_p = &operate_policy;
+        }
+        operate_policy_p->respond_all_ops = true;
     }
 
     Py_BEGIN_ALLOW_THREADS
@@ -1104,6 +1261,7 @@ AerospikeClient_OperateOrdered_Invoke(AerospikeClient *self, as_error *err,
     as_record *rec = NULL;
     as_policy_operate operate_policy;
     as_policy_operate *operate_policy_p = NULL;
+    bool force_respond_all_ops = false;
 
     as_vector *unicodeStrVector = as_vector_create(sizeof(char *), 128);
 
@@ -1150,6 +1308,10 @@ AerospikeClient_OperateOrdered_Invoke(AerospikeClient *self, as_error *err,
                        &ops, &operation, &return_type) != AEROSPIKE_OK) {
                 goto CLEANUP;
             }
+            if (operation == OP_STRING_APPEND ||
+                operation == OP_STRING_PREPEND) {
+                force_respond_all_ops = true;
+            }
         }
         else {
             as_error_update(err, AEROSPIKE_ERR_PARAM,
@@ -1161,6 +1323,14 @@ AerospikeClient_OperateOrdered_Invoke(AerospikeClient *self, as_error *err,
     if (err->code != AEROSPIKE_OK) {
         as_error_update(err, err->code, NULL);
         goto CLEANUP;
+    }
+
+    if (force_respond_all_ops) {
+        if (!operate_policy_p) {
+            operate_policy = self->as->config.policies.operate;
+            operate_policy_p = &operate_policy;
+        }
+        operate_policy_p->respond_all_ops = true;
     }
 
     Py_BEGIN_ALLOW_THREADS
@@ -1347,6 +1517,11 @@ PyObject *AerospikeClient_Append(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
+    if (validate_client_string_operation_bin(&err, py_bin) != AEROSPIKE_OK) {
+        as_key_destroy(&key);
+        goto CLEANUP;
+    }
+
     long operation = AS_OPERATOR_APPEND;
     if (PyUnicode_Check(py_append_str)) {
         operation = OP_STRING_APPEND;
@@ -1400,6 +1575,11 @@ PyObject *AerospikeClient_Prepend(AerospikeClient *self, PyObject *args,
     CHECK_CONNECTED(&err);
 
     if (pyobject_to_key(&err, py_key, &key) != AEROSPIKE_OK) {
+        goto CLEANUP;
+    }
+
+    if (validate_client_string_operation_bin(&err, py_bin) != AEROSPIKE_OK) {
+        as_key_destroy(&key);
         goto CLEANUP;
     }
 
