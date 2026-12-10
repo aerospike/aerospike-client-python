@@ -232,7 +232,7 @@ class TestBaseClass(object):
         # config["total_timeout"] = 0
         # Also have to set for every operation policy since
         # total_timeout at the root level is deprecated
-        policy_names = ("read", "write", "apply", "operate", "remove", "query", "scan", "batch")
+        policy_names = ("read", "write", "apply", "operate", "remove", "query", "batch")
         for policy_name in policy_names:
             config["policies"][policy_name] = {}
             # 3 minutes
