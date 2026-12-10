@@ -138,7 +138,13 @@ class TestInvalidClientConfig(object):
 
     def test_removed_scan_policy_is_rejected(self):
         with pytest.raises(e.ParamError):
-            aerospike.client({"hosts": [("localhost", 3000)], "policies": {"scan": {}}})
+            aerospike.client(
+                {
+                    "hosts": [("localhost", 3000)],
+                    "policies": {"scan": {}},
+                    "validate_keys": True,
+                }
+            )
 
     #  Keep this parametrized in case query gets additional policies
     @pytest.mark.parametrize(
