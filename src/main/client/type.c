@@ -150,17 +150,6 @@ PyDoc_STRVAR(job_info_doc, "job_info(job_id, module[, policy]) -> dict\n\
 \n\
 Return the status of a job running in the background.");
 
-PyDoc_STRVAR(scan_doc, "scan(namespace[, set]) -> Scan\n\
-\n\
-Return a `aerospike.Scan` object to be used for executing scans over a specified set \
-(which can be omitted or None) in a namespace. A scan with a None set returns all the records in the namespace.");
-
-PyDoc_STRVAR(
-    scan_apply_doc,
-    "scan_apply(ns, set, module, function[, args[, policy[, options,[ block]]]]) -> int\n\
-\n\
-Initiate a background scan and apply a record UDF to each record matched by the scan.");
-
 PyDoc_STRVAR(
     set_xdr_filter_doc,
     "set_xdr_filter(data_center, namespace, expression_filter[, policy]) -> {}\n\
@@ -399,13 +388,6 @@ static PyMethodDef AerospikeClient_Type_Methods[] = {
      METH_VARARGS | METH_KEYWORDS, query_apply_doc},
     {"job_info", (PyCFunction)AerospikeClient_JobInfo,
      METH_VARARGS | METH_KEYWORDS, job_info_doc},
-
-    // SCAN OPERATIONS
-
-    {"scan", (PyCFunction)AerospikeClient_Scan, METH_VARARGS | METH_KEYWORDS,
-     scan_doc},
-    {"scan_apply", (PyCFunction)AerospikeClient_ScanApply,
-     METH_VARARGS | METH_KEYWORDS, scan_apply_doc},
 
     // INFO OPERATIONS
 
