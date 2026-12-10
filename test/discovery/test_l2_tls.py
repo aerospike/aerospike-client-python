@@ -11,11 +11,13 @@ match. In the cn-only profile it carries the tls-name only as its CN.
 
 import os
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
 
 import aerospike
 import discovery_info as di
+from test_l2_translation import SeedProvider
 
 NAMESPACE = "test"
 SET_NAME = "l2-tls"
@@ -69,17 +71,21 @@ def nodes() -> list[ToxiproxyTlsNode]:
     return found
 
 
-def connect(nodes: list[ToxiproxyTlsNode], seed: ToxiproxyTlsNode, tls_name: str) -> aerospike.Client:
+def tls_config(nodes: list[ToxiproxyTlsNode]) -> dict[str, Any]:
+    """Return the config of a client that connects through the TLS listeners, without seeds."""
     host = os.environ["DISCOVERY_ENDPOINT_HOSTNAME"]
     port_map = {advertised: f"{host}:{node.tls_port}" for node in nodes for advertised in node.tls_advertised}
-    config = {
-        "hosts": [(host, seed.tls_port, tls_name)],
+    return {
         "tls": {"enable": True, "cafile": os.environ["DISCOVERY_TLS_CA_FILE"]},
         "translation": {"provider": "port-map", "port_map": port_map},
         "tend_interval": TEND_INTERVAL_MS,
         "connect_timeout": 1000,
     }
-    return aerospike.client(config)
+
+
+def connect(nodes: list[ToxiproxyTlsNode], seed: ToxiproxyTlsNode, tls_name: str) -> aerospike.Client:
+    host = os.environ["DISCOVERY_ENDPOINT_HOSTNAME"]
+    return aerospike.client({**tls_config(nodes), "hosts": [(host, seed.tls_port, tls_name)]})
 
 
 # N-6: TLS through the proxy. Seeded through the first node's TLS listener with its tls-name, every
@@ -134,3 +140,41 @@ def test_n17_cn_only_certificate_is_rejected(nodes: list[ToxiproxyTlsNode], warn
         assert legacy, "Accepted a CN-only certificate without the legacy name check warning"
     print(f"L2-N17-ERROR {raised.value}")
     assert f"Invalid TLS name: {first.tls_name}" in warnings
+
+
+# The following tests are from the legacy Python client QE test plan, not the general client libraries
+# testing strategy. They are in QE test plan ID order.
+
+
+# PS-15: the tls_name of a host that a Python seed provider returns reaches the C client. The provider is
+# the only source of seeds. With the tls-name of the node, every node joins at its TLS listener. A host
+# with no name, as a 2-tuple or with tls_name None, is validated against the endpoint hostname, which the
+# certificate is not valid for, so both fail the same way.
+@pytest.mark.l2("default", subset="ee")
+def test_ps15_tls_name_of_provider_host_reaches_the_c_client(
+    nodes: list[ToxiproxyTlsNode], warnings: list[str]
+) -> None:
+    host = os.environ["DISCOVERY_ENDPOINT_HOSTNAME"]
+    first = nodes[0]
+    config = {**tls_config(nodes), "hosts": []}
+
+    provider = SeedProvider((host, first.tls_port, first.tls_name))
+    client = aerospike.client({**config, "discovery": {"provider": provider}})
+    try:
+        di.wait_for_nodes(client, [node.name for node in nodes], JOIN_TIMEOUT_SEC, TEND_INTERVAL_MS)
+        held = di.client_nodes(client)
+        for node in nodes:
+            print(f"L2-PS15-NODE {node.name} client={held[node.name]} tlsName={node.tls_name}")
+            di.assert_at(held[node.name], f"{host}:{node.tls_port}")
+    finally:
+        client.close()
+
+    errors = []
+    for seed in [(host, first.tls_port), (host, first.tls_port, None)]:
+        warnings.clear()
+        with pytest.raises(aerospike.exception.AerospikeError) as raised:
+            aerospike.client({**config, "discovery": {"provider": SeedProvider(seed)}})
+        print(f"L2-PS15-ERROR {seed} {raised.value}")
+        assert f"Invalid TLS name: {host}" in warnings
+        errors.append((type(raised.value), raised.value.msg))
+    assert errors[0] == errors[1]
