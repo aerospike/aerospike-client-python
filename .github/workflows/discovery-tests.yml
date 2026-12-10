@@ -33,7 +33,7 @@ on:
 
 env:
   # The version of the jobs that run on one version. Keep in step with python-versions in the build job
-  PYTHON_VERSION: '3.12'
+  PYTHON_VERSION: '3.10'
   PLATFORM_TAG: manylinux_x86_64
   WHEEL_DIR: wheel
 
