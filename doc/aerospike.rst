@@ -788,13 +788,7 @@ Only the `hosts` key is required; the rest of the keys are optional.
                 :exc:`~aerospike.exception.TLSError` when the client is created.
                 Omit this option to use the default.
 
-                If not specified, the client uses ``-all +TLSv1.2 +TLSv1.3`` when
-                its OpenSSL build supports TLS 1.3. Otherwise, it uses TLS 1.2.
-
-                TLS 1.3 requires OpenSSL 1.1.1 or later. With an older OpenSSL,
-                ``all`` and the default omit TLS 1.3, while explicitly naming
-                ``TLSv1.3`` raises :exc:`~aerospike.exception.TLSError` when the
-                client is created.
+                If not specified, the client uses ``-all +TLSv1.2 +TLSv1.3``.
 
                 When ``TLSv1.3`` is selected with an older version, every version
                 between them must also be selected. For example,
@@ -820,7 +814,7 @@ Only the `hosts` key is required; the rest of the keys are optional.
                 * **TLS 1.3:** Use names beginning with ``TLS_``, such as
                   ``TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256``. Do not
                   prefix these names with ``!``, ``-``, or ``+``. Their order sets
-                  the preference. TLS 1.3 names require OpenSSL 1.1.1 or later.
+                  the preference.
 
                 If not specified, OpenSSL's default cipher suites are used.
 
