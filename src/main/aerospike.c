@@ -22,7 +22,6 @@
 #include "client.h"
 #include "query.h"
 #include "geo.h"
-#include "scan.h"
 #include "key_ordered_dict.h"
 #include "predicates.h"
 #include "exceptions.h"
@@ -796,7 +795,6 @@ static struct type_name_to_creation_method py_module_types[] = {
     // It's easier to just use a C string directly
     {"Client", AerospikeClient_Ready},
     {"Query", AerospikeQuery_Ready},
-    {"Scan", AerospikeScan_Ready},
     {"KeyOrderedDict", AerospikeKeyOrderedDict_Ready},
     {"GeoJSON", AerospikeGeospatial_Ready},
     {"null", AerospikeNullObject_Ready},
@@ -853,7 +851,7 @@ DEFINE_SET_OF_VALID_KEYS(client_config_lua, "system_path", "user_path", NULL
 
 // clang-format off
 DEFINE_SET_OF_VALID_KEYS(client_config_policies, "read", "write", "apply",
-                         "operate", "remove", "query", "scan", "batch",
+                         "operate", "remove", "query", "batch",
                          "batch_remove", "batch_apply", "batch_write",
                          "batch_parent_write", "info", "admin", "txn_verify",
                          "txn_roll", "auth_mode",
@@ -907,15 +905,6 @@ DEFINE_SET_OF_VALID_KEYS(remove_policy, BASE_POLICY_KEYS, "generation", "key",
                          NULL
 
 )
-
-#define SCAN_POLICY_KEYS                                                       \
-    "durable_delete", "records_per_second", "max_records", "replica", "ttl",   \
-        "partition_filter"
-
-DEFINE_SET_OF_VALID_KEYS(scan_policy, BASE_POLICY_KEYS, SCAN_POLICY_KEYS, NULL)
-
-DEFINE_SET_OF_VALID_KEYS(info_and_scan_policy, BASE_POLICY_KEYS,
-                         SCAN_POLICY_KEYS, INFO_POLICY_KEYS, NULL)
 
 #define WRITE_POLICY_KEYS                                                      \
     "key", "gen", "exists", "commit_level", "durable_delete", "replica",       \
@@ -1011,7 +1000,6 @@ static struct py_set_name_to_str_list py_set_name_to_str_lists[] = {
     PY_SET_NAME_TO_STR_LIST(query_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(read_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(remove_policy_valid_keys),
-    PY_SET_NAME_TO_STR_LIST(scan_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(write_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(operate_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(batch_policy_valid_keys),
@@ -1024,7 +1012,6 @@ static struct py_set_name_to_str_list py_set_name_to_str_lists[] = {
     PY_SET_NAME_TO_STR_LIST(list_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(hll_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(info_and_write_policy_valid_keys),
-    PY_SET_NAME_TO_STR_LIST(info_and_scan_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(record_metadata_valid_keys),
 };
 
