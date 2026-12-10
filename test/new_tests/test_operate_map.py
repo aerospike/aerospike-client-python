@@ -13,7 +13,6 @@ from aerospike_helpers.operations import map_operations
 # aerospike.OP_MAP_PUT
 # aerospike.OP_MAP_PUT_ITEMS
 # aerospike.OP_MAP_INCREMENT
-# aerospike.OP_MAP_DECREMENT
 # aerospike.OP_MAP_SIZE
 # aerospike.OP_MAP_CLEAR
 # aerospike.OP_MAP_REMOVE_BY_KEY
@@ -96,7 +95,7 @@ class TestOperate(object):
                 ("test", "map_test", 1),
                 [
                     {"op": aerospike.OP_MAP_PUT, "bin": "my_map", "key": "age", "val": 22},
-                    {"op": aerospike.OP_MAP_DECREMENT, "bin": "my_map", "key": "age", "val": 1},
+                    {"op": aerospike.OP_MAP_INCREMENT, "bin": "my_map", "key": "age", "val": -1},
                     {
                         "op": aerospike.OP_MAP_GET_BY_KEY,
                         "bin": "my_map",
@@ -156,7 +155,7 @@ class TestOperate(object):
                 ("test", "map_test", 1),
                 [
                     {"op": aerospike.OP_MAP_PUT, "bin": "my_map", "key": "age", "val": 22},
-                    {"op": aerospike.OP_MAP_DECREMENT, "bin": "my_map", "key": "age", "val": 1},
+                    {"op": aerospike.OP_MAP_INCREMENT, "bin": "my_map", "key": "age", "val": -1},
                     {
                         "op": aerospike.OP_MAP_GET_BY_KEY,
                         "bin": "my_map",
@@ -320,30 +319,14 @@ class TestOperate(object):
         with pytest.raises(e.ParamError):
             self.as_connection.operate(self.test_map_key, ops)
 
-    def test_map_decrement(self):
+    def test_map_increment_with_negative_amount(self):
         result_map = self.test_map.copy()
         result_map["a"] = result_map["a"] - 2
-        ops = [{"op": aerospike.OP_MAP_DECREMENT, "bin": self.test_map_bin, "key": "a", "val": 2}]
+        ops = [{"op": aerospike.OP_MAP_INCREMENT, "bin": self.test_map_bin, "key": "a", "val": -2}]
 
         self.as_connection.operate(self.test_map_key, ops)
         _, _, bins = self.as_connection.get(self.test_map_key)
         assert bins[self.test_map_bin] == result_map
-
-    @pytest.mark.parametrize("val", ("str", [1, 2, 3], (), {"a": "b"}))
-    def test_map_decrement_invalid_type(self, val):
-        ops = [{"op": aerospike.OP_MAP_DECREMENT, "bin": self.test_map_bin, "key": "a", "val": val}]
-
-        with pytest.raises(Exception):
-            self.as_connection.operate(self.test_map_key, ops)
-
-    @pytest.mark.parametrize("key", ("bin", "key", "val"))
-    def test_op_map_put_decr_missing_required_entry(self, key):
-        op = {"op": aerospike.OP_MAP_DECREMENT, "bin": self.test_map_bin, "key": "a", "val": 1}
-        del op[key]
-        ops = [op]
-
-        with pytest.raises(e.ParamError):
-            self.as_connection.operate(self.test_map_key, ops)
 
     def test_map_size(self):
         op = {"op": aerospike.OP_MAP_SIZE, "bin": self.test_map_bin}
