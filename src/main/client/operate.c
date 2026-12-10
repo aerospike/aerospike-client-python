@@ -342,9 +342,8 @@ bool opRequiresMapPolicy(int op) { return (op == OP_MAP_SET_POLICY); }
 bool opRequiresKey(int op)
 {
     return (op == OP_MAP_PUT || op == OP_MAP_INCREMENT ||
-            op == OP_MAP_DECREMENT || op == OP_MAP_REMOVE_BY_KEY ||
-            op == OP_MAP_REMOVE_BY_KEY_RANGE || op == OP_MAP_GET_BY_KEY ||
-            op == OP_MAP_GET_BY_KEY_RANGE);
+            op == OP_MAP_REMOVE_BY_KEY || op == OP_MAP_REMOVE_BY_KEY_RANGE ||
+            op == OP_MAP_GET_BY_KEY || op == OP_MAP_GET_BY_KEY_RANGE);
 }
 
 as_status add_op(AerospikeClient *self, as_error *err,
@@ -785,12 +784,6 @@ as_status add_op(AerospikeClient *self, as_error *err,
         CONVERT_VAL_TO_AS_VAL();
         CONVERT_KEY_TO_AS_VAL();
         as_operations_map_increment(ops, bin, ctx_ref, &map_policy, put_key,
-                                    put_val);
-        break;
-    case OP_MAP_DECREMENT:
-        CONVERT_VAL_TO_AS_VAL();
-        CONVERT_KEY_TO_AS_VAL();
-        as_operations_map_decrement(ops, bin, ctx_ref, &map_policy, put_key,
                                     put_val);
         break;
     case OP_MAP_SIZE:
