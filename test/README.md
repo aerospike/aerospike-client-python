@@ -84,7 +84,7 @@ The following entries are used if provided:
 * `certfile`: Path to the client's certificate chain file for mutual authentication. By default mutual authentication is disabled.
 * `keyfile`: Path to the client's key for mutual authentication. By default mutual authentication is disabled.
 * `protocols`: Passed to the client's `tls.protocols` option. See the [client configuration documentation](https://aerospike-python-client.readthedocs.io/en/latest/aerospike.html#client-configuration) for the supported values and default.
-* `cipher_suite`: Specifies enabled cipher suites. The format is the same as OpenSSL's Cipher List Format documented at https://www.openssl.org/docs/manmaster/apps/ciphers.html
+* `cipher_suite`: Passed to the client's `tls.cipher_suite` option. See the [client configuration documentation](https://aerospike-python-client.readthedocs.io/en/latest/aerospike.html#client-configuration) for the supported values and default.
 * `crl_check`: (True to enable) Enable CRL checking for the certificate chain leaf certificate. An error occurs if a suitable CRL cannot be found. By default CRL checking is disabled.
 * `crl_check_all`: (True to enable) Enable CRL checking for the entire certificate chain. An error occurs if a suitable CRL cannot be found. By default CRL checking is disabled.
 * `log_session_info`: (True to enable)
