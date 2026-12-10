@@ -214,32 +214,6 @@ PyObject *AerospikeClient_OperateOrdered(AerospikeClient *self, PyObject *args,
                                          PyObject *kwds);
 
 /*******************************************************************************
- * SCAN OPERATIONS
- ******************************************************************************/
-
-/**
- * Performs a `scan` operation. This will initialize a scan object, which can
- * be used to scan records in specified namespace and/or set.
- *
- * A scan can be executed by calling `foreach`, which will call a callback
- * each result returned:
- *
- *		def each_result(record):
- *			print record
- *
- *		scan = client.scan(ns,set).foreach(each_result)
- *
- * Alternatively, you can use `results()` which will return a list containing
- * all the results.
- *
- *
- */
-AerospikeScan *AerospikeClient_Scan(AerospikeClient *self, PyObject *args,
-                                    PyObject *kwds);
-PyObject *AerospikeClient_ScanApply(AerospikeClient *self, PyObject *args,
-                                    PyObject *kwds);
-
-/*******************************************************************************
  * QUERY OPERATIONS
  ******************************************************************************/
 
