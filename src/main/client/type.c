@@ -33,7 +33,6 @@
 #include "conversions.h"
 #include "discovery.h"
 #include "exceptions.h"
-#include "metrics.h"
 #include "tls_config.h"
 #include "policy_config.h"
 #include "metrics.h"
@@ -1294,6 +1293,7 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         }
     }
 
+    bool has_registered_providers = false;
     PyObject *py_discovery = NULL;
     retval = PyDict_GetItemStringRef(py_config, "discovery", &py_discovery);
     if (retval == -1) {
@@ -1301,7 +1301,8 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
     }
     else if (retval == 1) {
         as_status status = as_discovery_config_init_from_pyobject(
-            &constructor_err, &config, py_discovery, validate_keys);
+            &constructor_err, &config, py_discovery, validate_keys,
+            &has_registered_providers);
         Py_DECREF(py_discovery);
         if (status != AEROSPIKE_OK) {
             goto RAISE_EXCEPTION_WITH_AS_ERROR;
@@ -1323,9 +1324,12 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         }
     }
 
-    // A seed provider can supply every seed
+    // A seed provider can supply every seed, and so can one that the config
+    // file selects from the registered providers. aerospike_connect() fails
+    // if the file selects none.
     bool has_hosts = config.hosts && config.hosts->size > 0;
-    if (!has_hosts && !config.discovery.provider_registered) {
+    if (!has_hosts && !config.discovery.provider_registered &&
+        !has_registered_providers) {
         if (py_hosts) {
             error_code = INIT_EMPTY_HOSTS_ERR;
         }
@@ -1512,7 +1516,11 @@ RAISE_EXCEPTION_WITH_AS_ERROR:
 RAISE_EXCEPTION_WITHOUT_AS_ERROR:
     destroy_ip_map(&config.ip_map, &config.ip_map_size);
     as_metrics_policy_destroy_py_exporters(&config.policies.metrics);
+    // as_config.h: Python releases the GIL around aerospike_destroy(), and
+    // as_config_destroy() ends the registrations the same way
+    Py_BEGIN_ALLOW_THREADS
     as_config_destroy(&config);
+    Py_END_ALLOW_THREADS
     return -1;
 }
 
@@ -1626,7 +1634,10 @@ static void AerospikeClient_Type_Dealloc(PyObject *self)
             destroy_ip_map(&client->ip_map, &client->ip_map_size);
             as_metrics_policy_destroy_py_exporters(
                 &client->as->config.policies.metrics);
+            // as_config.h: Python releases the GIL around aerospike_destroy()
+            Py_BEGIN_ALLOW_THREADS
             aerospike_destroy(client->as);
+            Py_END_ALLOW_THREADS
         }
         else {
 
@@ -1660,7 +1671,10 @@ static void AerospikeClient_Type_Dealloc(PyObject *self)
                 destroy_ip_map(&client->ip_map, &client->ip_map_size);
                 as_metrics_policy_destroy_py_exporters(
                     &client->as->config.policies.metrics);
+                // as_config.h: Python releases the GIL around aerospike_destroy()
+                Py_BEGIN_ALLOW_THREADS
                 aerospike_destroy(client->as);
+                Py_END_ALLOW_THREADS
             }
         }
     }

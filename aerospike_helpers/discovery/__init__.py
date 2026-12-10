@@ -18,6 +18,9 @@
 
 A seed provider returns the seed hosts the client connects to. Pass an instance of a
 :class:`SeedCandidateProvider` subclass as the ``provider`` of the ``discovery`` client config.
+To let the dynamic config file select a provider by name, register a factory for it in the
+``registered_providers`` of the ``discovery`` client config; see
+:ref:`aerospike_discovery_registered_providers`.
 See :ref:`aerospike_discovery` for the other discovery and address translation options.
 """
 
@@ -62,6 +65,10 @@ class SeedCandidateProvider(ABC):
     def refresh_seed_candidates(self, context: SeedCandidateContext) -> List[SeedHost]:
         """Return the seed hosts to connect to, with the preferred host first.
 
+        The client connects to these hosts as given, so the client must be able to reach them. The address
+        translation does not apply to them; see
+        :ref:`seed host addresses <aerospike_discovery_seed_addresses>`.
+
         This method runs on the client's discovery thread, including the first call, which connecting
         waits for.
 
@@ -87,6 +94,9 @@ class SeedCandidateProvider(ABC):
 
         Called once when the client object is destroyed, but not by :meth:`aerospike.Client.close`
         because the client can connect again. It runs in the thread that destroys the client, or on
-        the discovery thread if a refresh is still running then. Exceptions raised by this method are
-        ignored. The default implementation does nothing.
+        the discovery thread if a refresh is still running then. A provider that a registered factory
+        built is the exception: :meth:`aerospike.Client.close` closes it, and the factory builds a new
+        provider when the client connects again. An exception raised by this method is passed to
+        :func:`sys.unraisablehook` and does not propagate. A provider object that several clients are given is
+        closed by each of them, while the other clients can still call it. The default implementation does nothing.
         """
