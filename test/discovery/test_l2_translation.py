@@ -619,16 +619,21 @@ def test_m5_close_during_blocked_refresh_returns(nodes: list[di.ToxiproxyNode], 
 # testing strategy. They are in QE test plan ID order.
 
 
-# PE-03: with on_miss strict and no mapping for any address of the seed, no seed host is left, so
-# connecting raises TranslationMiss, which names the translator, the node and the address. With
-# fail_if_not_connected false the client is created and no exception is raised.
-@pytest.mark.l2("default")
-def test_pe03_strict_miss_of_every_seed_address_raises(nodes: list[di.ToxiproxyNode]) -> None:
+def strict_miss_seed_and_translation(
+    nodes: list[di.ToxiproxyNode],
+) -> tuple[di.ToxiproxyNode, dict[str, Any]]:
     seed, others = nodes[0], nodes[1:]
     assert others, f"PE-03 needs a node that has a mapping: {nodes}"
     port_map = di.port_map_keyed_by_advertised(others)
     translation = {"provider": "port-map", "port_map": port_map, "on_miss": "strict"}
+    return seed, translation
 
+
+# PE-03: with on_miss strict, fail_if_not_connected true and no mapping for any address of the seed,
+# no seed host is left, so connecting raises TranslationMiss, which names the translator, node and address.
+@pytest.mark.l2("default")
+def test_pe03_strict_miss_raises_when_connection_is_required(nodes: list[di.ToxiproxyNode]) -> None:
+    seed, translation = strict_miss_seed_and_translation(nodes=nodes)
     with pytest.raises(aerospike.exception.TranslationMiss) as raised:
         connect(seed, translation=translation, fail_if_not_connected=True)
     message = raised.value.msg
@@ -638,6 +643,13 @@ def test_pe03_strict_miss_of_every_seed_address_raises(nodes: list[di.ToxiproxyN
     assert seed.name in message
     assert any(advertised in message for advertised in seed.advertised), message
 
+
+# PE-03: the same strict misses return an unconnected client when fail_if_not_connected is false.
+@pytest.mark.l2("default")
+def test_pe03_strict_miss_allows_unconnected_client_when_connection_is_not_required(
+    nodes: list[di.ToxiproxyNode],
+) -> None:
+    seed, translation = strict_miss_seed_and_translation(nodes=nodes)
     client = connect(seed, translation=translation, fail_if_not_connected=False)
     client.close()
 
