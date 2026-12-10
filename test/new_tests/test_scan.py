@@ -20,15 +20,9 @@ def setup(request, as_connection):
         as_connection.put(key, rec)
 
     key = ("test", "demo", 122)
+    llist = [{"op": aerospike.OPERATOR_APPEND, "bin": bytearray("asd;adk\0kj", "utf-8"), "val": "john"}]
+    # Creates a record with the key 122, with one bytearray key.
     request.cls.bytearray_bin = bytearray("asd;adk\0kj", "utf-8")
-    llist = [
-        {
-            "op": aerospike.OPERATOR_APPEND,
-            "bin": request.cls.bytearray_bin,
-            "val": b"john",
-        }
-    ]
-    # Creates a record with key 122 and one bytearray bin name.
     as_connection.operate(key, llist)
     request.cls.record_count = 20
 
