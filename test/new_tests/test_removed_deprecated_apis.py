@@ -18,7 +18,6 @@ import inspect
 
 import aerospike
 from aerospike_helpers.expressions import base
-from aerospike_helpers.operations import map_operations
 from aerospike_helpers.operations import operations
 
 
@@ -95,12 +94,3 @@ def test_removed_client_methods_are_not_exposed() -> None:
 
 def test_removed_helper_api_is_not_exposed() -> None:
     assert "ttl" not in inspect.signature(operations.touch).parameters
-
-
-def test_map_decrement_is_a_negated_map_increment() -> None:
-    increment_operation = map_operations.map_increment("bin", "key", -1)
-    assert increment_operation["op"] == aerospike.OP_MAP_INCREMENT
-
-    decrement_operation = map_operations.map_decrement(bin_name="bin", key="key", amount=1)
-    assert decrement_operation["op"] == aerospike.OP_MAP_INCREMENT
-    assert decrement_operation["val"] == -1

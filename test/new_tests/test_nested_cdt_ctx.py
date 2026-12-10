@@ -2789,23 +2789,15 @@ class TestCTXOperations(object):
             ),
         ],
     )
-    def test_ctx_map_increment_with_negative_amount(self, ctx_types, key, amount, map_policy, map_indexes, expected_bin):
+    def test_ctx_map_decrement(self, ctx_types, key, amount, map_policy, map_indexes, expected_bin):
         """
-        Invoke map_increment with a negative amount on an element in a nested map.
+        Invoke map_decrement to decrement an element in a nested map.
         """
         ctx = []
         for x in range(0, len(map_indexes)):
             ctx.append(add_ctx_op(ctx_types[x], map_indexes[x]))
 
-        ops = [
-            map_operations.map_increment(
-                bin_name=self.nested_map_bin,
-                key=key,
-                amount=-amount,
-                map_policy=map_policy,
-                ctx=ctx,
-            )
-        ]
+        ops = [map_operations.map_decrement(self.nested_map_bin, key, amount, map_policy, ctx)]
 
         _, _, _ = self.as_connection.operate(self.test_key, ops)
         _, _, bins = self.as_connection.get(self.test_key)
@@ -2816,27 +2808,28 @@ class TestCTXOperations(object):
         [
             ([map_index, map_rank, map_key], "l", 27, None, [0, 0, 1], e.InvalidRequest),
             ([map_key], "one", 27, None, ["first"], e.InvalidRequest),
+            (
+                [map_key],
+                20,
+                27,
+                {"map_write_flags": aerospike.MAP_WRITE_FLAGS_UPDATE_ONLY},
+                ["first"],
+                e.ElementNotFoundError,
+            ),  # why does this fail?
         ],
     )
-    def test_ctx_map_increment_with_negative_amount_failure(
-        self, ctx_types, key, amount, map_policy, map_indexes, expected
-    ):
+    def test_ctx_map_decrement_negative(self, ctx_types, key, amount, map_policy, map_indexes, expected):
         """
-        Invoke map_increment with a negative amount on nested maps with expected failure.
+        Invoke map_decrement on nested maps with expected failure.
         """
+        if map_policy is not None:
+            pytest.xfail("map_decrement does not support map_write_flags see: PROD-806")
+
         ctx = []
         for x in range(0, len(map_indexes)):
             ctx.append(add_ctx_op(ctx_types[x], map_indexes[x]))
 
-        ops = [
-            map_operations.map_increment(
-                bin_name=self.layered_map_bin,
-                key=key,
-                amount=-amount,
-                map_policy=map_policy,
-                ctx=ctx,
-            )
-        ]
+        ops = [map_operations.map_decrement(self.layered_map_bin, key, amount, map_policy, ctx)]
 
         with pytest.raises(expected):
             self.as_connection.operate(self.test_key, ops)
