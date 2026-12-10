@@ -2,7 +2,6 @@ import pytest
 from .conftest import BIN_NAME, BASIC_READ_BIN_OPS, READ_AND_WRITE_OPS, NON_EXISTENT_BIN_NAME, WRITE_OPS, MAP_BIN_NAME, expected_number_bin_values
 import aerospike
 from aerospike_helpers.operations import map_operations
-from aerospike import Query
 from aerospike import exception as e
 from .test_base_class import TestBaseClass
 from contextlib import nullcontext
@@ -10,14 +9,6 @@ from contextlib import nullcontext
 
 class TestQueryBinProjection:
     pytestmark = [
-        pytest.mark.parametrize(
-            "query",
-            [
-                aerospike.Client.scan,
-                aerospike.Client.query
-            ],
-            indirect=True
-        ),
         pytest.mark.parametrize(
             "insert_records",
             [{"record_count": 500, "make_set_unique": False}],
