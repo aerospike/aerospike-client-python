@@ -823,8 +823,8 @@ add_expr_macros(AerospikeClient *self, as_static_pool *static_pool,
                 "aerospike_helpers.expressions.string.RegexCompare instead. "
                 "CmpRegex uses POSIX regex; RegexCompare uses ICU regex and "
                 "requires Aerospike Database 8.2+.";
-            int warning_result = PyErr_WarnEx(PyExc_DeprecationWarning,
-                                              warning_message, STACK_LEVEL);
+            int warning_result =
+                PyErr_WarnEx(PyExc_DeprecationWarning, warning_message, 1);
             if (warning_result < 0) {
                 return as_error_update_from_raised_exc(
                     err, AEROSPIKE_ERR_CLIENT, "CmpRegex");

@@ -328,7 +328,15 @@ class TestStringOperations:
         ]
         self.add_read_op(ops, bin_name)
 
-        with self.expected_context_for_pos_tests:
+        expected_context = self.expected_context_for_pos_tests
+        if (
+            op in (str_ops.append, str_ops.prepend)
+            and kwargs_policy["policy"] is None
+            and kwargs_with_ctx.get("ctx") is None
+        ):
+            expected_context = nullcontext()
+
+        with expected_context:
             _, _, bins = self.as_connection.operate(KEY, ops)
 
             assert bins[bin_name] == expected_value
@@ -541,7 +549,11 @@ class TestStringOperations:
             operations.read(NON_EXISTENT_BIN_NAME)
         ]
 
-        with self.expected_context_for_pos_tests:
+        expected_context = self.expected_context_for_pos_tests
+        if op in (str_ops.append, str_ops.prepend):
+            expected_context = nullcontext()
+
+        with expected_context:
             _, _, bins = self.as_connection.operate(KEY, ops)
 
             if creates_bin is False:

@@ -4,7 +4,7 @@ import pytest
 from .test_base_class import TestBaseClass
 import aerospike
 from aerospike import exception as e
-from aerospike_helpers.operations import operations
+from aerospike_helpers.operations import operations, string_operations
 from aerospike_helpers.batch.records import Read, Write, BatchRecords
 from aerospike_helpers.metrics import MetricsPolicy
 from aerospike_helpers import expressions as exp
@@ -733,7 +733,7 @@ class TestConfigTTL:
         query = self.client.query("test", "demo")
         query.ttl = aerospike.TTL_CLIENT_DEFAULT
         ops = [
-            operations.append("bin", "a")
+            string_operations.append("bin", "a")
         ]
         query.add_ops(ops)
         job_id = query.execute_background()
