@@ -134,9 +134,13 @@ jobs:
       edition: ce
       conformance-ref: 82fcfacb4083007d8a6fcad49e8ec39bb62681d2
 
-  # PC-12: invalid memory access in the extension and C client during end-to-end discovery and translation.
-  # LeakSanitizer is disabled because CPython, pytest and the extension's process-lifetime static types produce
-  # baseline leak reports. The debug-interpreter and Valgrind jobs retain their narrower memory checks.
+  # PC-12: run one representative L2 topology under ASan to detect invalid memory access across the
+  # CPython extension/C-client boundary while real discovery, translation, provider callbacks and tend
+  # threads run. The C client's Valgrind L0 tests cover its C-only helper contracts and allocation paths,
+  # but do not exercise Python object ownership, GIL handoffs, callback cleanup or this asynchronous
+  # three-node lifecycle, so this job complements rather than repeats them.
+  # LeakSanitizer is disabled because CPython, pytest and the extension's process-lifetime static types
+  # produce baseline leak reports. The debug-interpreter and Valgrind jobs retain their narrower memory checks.
   l2-asan:
     name: L2 proxy ASan
     uses: aerospike/aerospike-client-conformance/.github/workflows/l2-proxy.yaml@82fcfacb4083007d8a6fcad49e8ec39bb62681d2 # main
