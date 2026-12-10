@@ -615,7 +615,8 @@ def test_m5_close_during_blocked_refresh_returns(nodes: list[di.ToxiproxyNode], 
     assert di.wait_for(provider.closed.is_set, JOIN_TIMEOUT_SEC, interval=0.05), "The provider was never closed"
 
 
-# Tests with an ID in the test plan only, in the order of their IDs there
+# The following tests are from the legacy Python client QE test plan, not the general client libraries
+# testing strategy. They are in QE test plan ID order.
 
 
 # PE-03: with on_miss strict and no mapping for any address of the seed, no seed host is left, so

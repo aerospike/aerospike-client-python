@@ -913,7 +913,8 @@ def test_invalid_registered_providers(factories: Any, message: str) -> None:
     assert message in actual
 
 
-# Tests with an ID in the test plan only, in the order of their IDs there
+# The following tests are from the legacy Python client QE test plan, not the general client libraries
+# testing strategy. They are in QE test plan ID order.
 
 MAX_UINT32 = 2**32 - 1
 

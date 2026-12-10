@@ -142,7 +142,8 @@ def test_n17_cn_only_certificate_is_rejected(nodes: list[ToxiproxyTlsNode], warn
     assert f"Invalid TLS name: {first.tls_name}" in warnings
 
 
-# Tests with an ID in the test plan only, in the order of their IDs there
+# The following tests are from the legacy Python client QE test plan, not the general client libraries
+# testing strategy. They are in QE test plan ID order.
 
 
 # PS-15: the tls_name of a host that a Python seed provider returns reaches the C client. The provider is
