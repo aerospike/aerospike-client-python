@@ -4,7 +4,7 @@ import pytest
 from .test_base_class import TestBaseClass
 import aerospike
 from aerospike import exception as e
-from aerospike_helpers.operations import operations, string_operations
+from aerospike_helpers.operations import operations
 from aerospike_helpers.batch.records import Read, Write, BatchRecords
 from aerospike_helpers.metrics import MetricsPolicy
 from aerospike_helpers import expressions as exp
@@ -572,6 +572,19 @@ def test_config_level_misc_options():
     except:
         pass
 
+
+def test_tls_1_3_protocol_is_passed_to_c_client() -> None:
+    config: dict[str, object] = {
+        "hosts": [("127.0.0.1", 1)],
+        "tls": {"enable": True, "protocols": "TLSv1.3"},
+        "connect_timeout": 10,
+        "fail_if_not_connected": False,
+    }
+
+    client = aerospike.client(config)
+    client.close()
+
+
 KEY = ("test", "demo", 0)
 
 class TestConfigTTL:
@@ -720,7 +733,7 @@ class TestConfigTTL:
         query = self.client.query("test", "demo")
         query.ttl = aerospike.TTL_CLIENT_DEFAULT
         ops = [
-            string_operations.append("bin", "a")
+            operations.append("bin", "a")
         ]
         query.add_ops(ops)
         job_id = query.execute_background()

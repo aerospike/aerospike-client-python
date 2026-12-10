@@ -21,16 +21,10 @@ Index orientation is left-to-right with Unicode codepoint addressing.
 Negative indexes count from the end of the string (-1 is the last
 codepoint). Out-of-bounds indexes are clamped by the server.
 
-String operations require server version 8.2.0 or later, except top-level
-:py:meth:`append` and :py:meth:`prepend` operations with ``policy=None`` and
-``ctx=None``. The client maps those two cases to the legacy wire operations on
-older servers. This compatibility path performs raw byte concatenation instead
-of Unicode-aware concatenation.
-
-When ctx is not :py:obj:`None` and not empty, the operation targets a string
-nested inside a list or map. The ctx-navigated leaf must already be an Aerospike
-string; operations on non-string leaves return
-:exc:`~aerospike.exception.BinIncompatibleType`.
+String operations require server version 8.2.0 or later. When ctx is not
+:py:obj:`None` and not empty, the operation targets a string nested inside a list or
+map. The ctx-navigated leaf must already be an Aerospike string; operations
+on non-string leaves return :exc:`~aerospike.exception.BinIncompatibleType`.
 
 :py:meth:`to_string` is a top-level conversion operation and does not
 accept ``ctx`` because it is sent as its own wire operation instead of a string
@@ -509,9 +503,6 @@ def append(bin_name: str, value: str, policy: StringPolicy | None = None, ctx: T
     uses Unicode codepoint semantics and supports string policy and ctx.
     If the bin doesn't exist, this operation will create a new bin.
 
-    On servers older than 8.2.0, ``policy=None`` and ``ctx=None`` use a
-    raw-byte-concatenation compatibility path.
-
     Args:
 
         bin_name: name of string bin.
@@ -535,9 +526,6 @@ def prepend(bin_name: str, value: str, policy: StringPolicy | None = None, ctx: 
     Unlike :func:`~aerospike_helpers.operations.operations.prepend`, this string-package operation
     uses Unicode codepoint semantics and supports string policy and ctx.
     If the bin doesn't exist, this operation will create a new bin.
-
-    On servers older than 8.2.0, ``policy=None`` and ``ctx=None`` use a
-    raw-byte-concatenation compatibility path.
 
     Args:
 

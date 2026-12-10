@@ -613,3 +613,82 @@ def test_m5_close_during_blocked_refresh_returns(nodes: list[di.ToxiproxyNode], 
     del client
     # The discovery thread calls close() once the blocked refresh returns
     assert di.wait_for(provider.closed.is_set, JOIN_TIMEOUT_SEC, interval=0.05), "The provider was never closed"
+
+
+# The following tests are from the legacy Python client QE test plan, not the general client libraries
+# testing strategy. They are in QE test plan ID order.
+
+
+def strict_miss_seed_and_translation(
+    nodes: list[di.ToxiproxyNode],
+) -> tuple[di.ToxiproxyNode, dict[str, Any]]:
+    seed, others = nodes[0], nodes[1:]
+    assert others, f"PE-03 needs a node that has a mapping: {nodes}"
+    port_map = di.port_map_keyed_by_advertised(others)
+    translation = {"provider": "port-map", "port_map": port_map, "on_miss": "strict"}
+    return seed, translation
+
+
+# PE-03: with on_miss strict, fail_if_not_connected true and no mapping for any address of the seed,
+# no seed host is left, so connecting raises TranslationMiss, which names the translator, node and address.
+@pytest.mark.l2("default")
+def test_pe03_strict_miss_raises_when_connection_is_required(nodes: list[di.ToxiproxyNode]) -> None:
+    seed, translation = strict_miss_seed_and_translation(nodes=nodes)
+    with pytest.raises(aerospike.exception.TranslationMiss) as raised:
+        connect(seed, translation=translation, fail_if_not_connected=True)
+    message = raised.value.msg
+    print(f"L2-PE03-ERROR {raised.value.code} {message}")
+    assert raised.value.code == -25
+    assert "port-map" in message
+    assert seed.name in message
+    assert any(advertised in message for advertised in seed.advertised), message
+
+
+# PE-03: the same strict misses return an unconnected client when fail_if_not_connected is false.
+@pytest.mark.l2("default")
+def test_pe03_strict_miss_allows_unconnected_client_when_connection_is_not_required(
+    nodes: list[di.ToxiproxyNode],
+) -> None:
+    seed, translation = strict_miss_seed_and_translation(nodes=nodes)
+    client = connect(seed, translation=translation, fail_if_not_connected=False)
+    client.close()
+
+
+# PE-04: a peer whose every address is another node's, spelled as the seed's listener or as an address
+# that reaches the same socket, has the shared address skipped and is re-evaluated on every tend. The
+# client is built on the seed (N-18). Connecting raises TranslationCollision only when another
+# peer is unreachable. The port-map has no entry for that peer, so the client tries the address it
+# advertises and has no route to (N-1). The message names the nodes, the shared address and the translator
+@pytest.mark.l2("default")
+@pytest.mark.parametrize("spelling", ["listener", "ip-address-of-listener"])
+def test_pe04_collision_with_the_seed_raises_when_another_peer_is_unreachable(
+    nodes: list[di.ToxiproxyNode], spelling: str
+) -> None:
+    assert len(nodes) >= 3, f"PE-04 needs a peer that collides and a peer that is unreachable: {nodes}"
+    seed, collider, unreachable = nodes[:3]
+    shared = seed.listener
+    if spelling == "ip-address-of-listener":
+        host, _, port = seed.listener.rpartition(":")
+        shared = f"{socket.gethostbyname(host)}:{port}"
+        assert shared != seed.listener
+    port_map = di.port_map_keyed_by_advertised([seed])
+    for advertised in collider.advertised:
+        port_map[advertised] = shared
+    for endpoint in unreachable.advertised:
+        assert endpoint not in port_map, f"{unreachable.name} must stay unmapped: {port_map}"
+        with pytest.raises(OSError):
+            socket.create_connection(di.split_endpoint(endpoint), timeout=1)
+
+    with pytest.raises(aerospike.exception.TranslationCollision) as raised:
+        connect(
+            seed,
+            translation={"provider": "port-map", "port_map": port_map},
+            fail_if_not_connected=True,
+        )
+    message = raised.value.msg
+    print(f"L2-PE04-ERROR {spelling} {raised.value.code} {message}")
+    assert raised.value.code == -26
+    assert "port-map" in message
+    assert shared in message, message
+    assert collider.name in message, message
+    assert seed.name in message, message

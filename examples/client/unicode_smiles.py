@@ -19,7 +19,6 @@
 
 from .. import Example
 import aerospike
-from aerospike_helpers.operations import string_operations
 from aerospike_helpers.operations import operations
 
 
@@ -73,7 +72,7 @@ class UnicodeSmiles(Example):
 
         # multiple operations on the record using the operate() method
         ops = [
-            string_operations.append(bin_name="smiley", value=smile),
+            operations.append(bin_name="smiley", append_item=smile),
             operations.increment(bin_name="smile_count", amount=5),
             operations.read(bin_name="smiley"),
         ]

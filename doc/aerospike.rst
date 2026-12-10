@@ -646,10 +646,11 @@ Only the `hosts` key is required; the rest of the keys are optional.
             * **login_timeout_ms** (:class:`int`)
                 Representing the node login timeout in milliseconds.
 
-                Only the login of a seed node keeps this timeout. The login of a new peer also has to finish within
-                **tend_interval**, so a cluster whose logins take longer than that, such as one with slow LDAP logins,
-                can fail to connect when **fail_if_not_connected** is ``True``. Raise **tend_interval** for such a
-                cluster.
+                Only the login of a seed node keeps this timeout. When a user is set, a new peer's TCP connect is
+                also bounded by this timeout. Both that connect and the peer's login have to finish within
+                **tend_interval**, so a cluster whose logins take longer than that, such as one with slow LDAP
+                logins, can fail to connect when **fail_if_not_connected** is ``True``. Raise **tend_interval** for
+                such a cluster.
 
                 Default: ``5000``.
 
@@ -717,15 +718,72 @@ Only the `hosts` key is required; the rest of the keys are optional.
 
                 See the OpenSSL SSL_CTX_load_verify_locations manual page for more information about the format of the directory.
             * **protocols** (:class:`str`)
-                Specifies enabled protocols. This format is the same as Apache's SSLProtocol documented at https://httpd.apache.org/docs/current/mod/mod_ssl.html#sslprotocol .
+                Specifies enabled protocols. This format is the same as Apache's
+                SSLProtocol documented at
+                https://httpd.apache.org/docs/current/mod/mod_ssl.html#sslprotocol .
 
-                If not specified the client will use "-all +TLSv1.2".
+                Separate versions with spaces, tabs, or commas. The supported names
+                are ``TLSv1``, ``TLSv1.1``, ``TLSv1.2``, ``TLSv1.3``, and ``all``.
+                ``all`` means TLS 1.0 through TLS 1.3. SSLv2 and SSLv3 are rejected.
+
+                Use ``TLSv1.3`` to require TLS 1.3, or the space-separated value
+                ``TLSv1.2 +TLSv1.3`` to allow TLS 1.2 and TLS 1.3.
+
+                A value that selects no version, such as an empty string, ``-all``,
+                or ``TLSv1.2 -TLSv1.2``, raises
+                :exc:`~aerospike.exception.TLSError` when the client is created.
+                Omit this option to use the default.
+
+                If not specified, the client uses ``-all +TLSv1.2 +TLSv1.3``.
+
+                When ``TLSv1.3`` is selected with an older version, every version
+                between them must also be selected. For example,
+                ``TLSv1.2 +TLSv1.3`` is valid, but ``TLSv1 +TLSv1.3`` is not. If
+                TLS 1.3 comes only from ``all`` and an intermediate version is
+                absent, TLS 1.3 is not offered and the client logs a warning. A gap
+                between older versions causes OpenSSL to use only the lowest
+                contiguous group of versions, also with a warning.
+
+                ``TLSv1`` and ``TLSv1.1`` are deprecated and will be removed in a
+                future major release. Naming either one explicitly logs a warning.
+
+                Require TLS 1.3 on a server only after every node and client using
+                that TLS port supports it. For strong-consistency namespaces,
+                upgrade the clients before requiring TLS 1.3 on the servers.
             * **cipher_suite** (:class:`str`)
-                Specifies enabled cipher suites.
+                Specifies enabled cipher suites for TLS 1.3 and older protocols in
+                one string. Separate names with colons. Commas, spaces, and
+                semicolons are also accepted.
 
-                The format is the same as OpenSSL's Cipher List Format documented at https://www.openssl.org/docs/man1.1.1/man1/ciphers.html .
+                * **TLS 1.2 and older:** Use OpenSSL's Cipher List Format documented
+                  at https://www.openssl.org/docs/manmaster/apps/ciphers.html .
+                * **TLS 1.3:** Use names beginning with ``TLS_``, such as
+                  ``TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256``. Do not
+                  prefix these names with ``!``, ``-``, or ``+``. Their order sets
+                  the preference.
 
-                If not specified, the OpenSSL default cipher suite described in the ciphers documentation will be used. If you are not sure what cipher suite to select, this option is best left unspecified.
+                If not specified, OpenSSL's default cipher suites are used.
+
+                If TLS 1.3 is enabled and the value contains no TLS 1.3 suite,
+                TLS 1.3 uses OpenSSL's default suites and the client logs a warning.
+                Name TLS 1.3 suites explicitly to restrict them. If the value
+                contains only TLS 1.3 suites while TLS 1.2 or older is enabled,
+                client creation fails; add an older cipher or remove the older
+                protocols. TLS 1.3 names are ignored with a warning when TLS 1.3 is
+                disabled.
+
+                Unknown TLS 1.3 names and names with ``!``, ``-``, or ``+`` prefixes
+                are ignored with a warning. When ``protocols`` explicitly names
+                ``TLSv1.3``, prefixed names instead cause client creation to fail.
+
+                If no usable TLS 1.3 suite remains:
+
+                * When ``protocols`` explicitly names ``TLSv1.3``, client creation
+                  fails.
+                * When TLS 1.3 comes only from the default or ``all``, the client
+                  logs a warning and uses OpenSSL's default TLS 1.3 suites.
+
+                If you are unsure which cipher suites to select, omit this option.
             * **keyfile** (:class:`str`)
                 Path to the client's key for mutual authentication.
 
@@ -948,6 +1006,10 @@ Only the `hosts` key is required; the rest of the keys are optional.
         * **connect_timeout** (:class:`int`)
             Cluster tend info command timeout in milliseconds.
 
+            It also bounds the TCP connect of a clear-text tend or seed connection before login. Login uses
+            **login_timeout_ms** under **policies**. A new peer connection is bounded by **connect_timeout**, or by
+            **login_timeout_ms** when a user is set, and by **tend_interval**.
+
             Default: ``1000``.
         * **fail_if_not_connected** (:class:`bool`)
             Flag to signify fail on cluster init if seed node and all peers are not reachable.
@@ -1014,12 +1076,12 @@ The **discovery** dict of the client config controls where the client gets its s
 * **refresh_timeout_ms** (:class:`int`)
     With ``"thread"``, in milliseconds, how long connecting waits for the first refresh before using **hosts**,
     and how long :meth:`Client.close` waits for a refresh in progress. A refresh that takes longer is logged as
-    a warning.
+    a warning. Must be greater than 0 with ``"thread"``, unless **provider** is ``"static"``.
 
     Default: ``10000``
 * **tend_refresh_deadline_ms** (:class:`int`)
-    With ``"tend"``, the most time one refresh can take, in milliseconds. Must be at most half of the
-    **tend_interval** of the client config.
+    With ``"tend"``, the most time one refresh can take, in milliseconds. Must be greater than 0 and at most half
+    of the **tend_interval** of the client config, unless **provider** is ``"static"``.
 
     Default: ``100``
 * **registered_providers** (:class:`dict` [:class:`str`, :class:`~collections.abc.Callable`])
@@ -1113,6 +1175,9 @@ documentation of the class and its methods.
     * ``"static-map"``: replace the host of an address with its entry in **static_map** or **ip_map**.
     * ``"port-map"``: replace an address with its entry in **port_map**.
     * ``"pass-through"``: use every address as is. No address is a miss.
+
+    A translator written in Python isn't supported, so any other value raises
+    :exc:`~aerospike.exception.ParamError`.
 
     A translator changes only the host and port of an address, never the TLS name; see
     :ref:`aerospike_discovery_tls`.

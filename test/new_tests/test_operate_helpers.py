@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 import pytest
 from .test_base_class import TestBaseClass
-from aerospike_helpers.operations import string_operations
 from aerospike_helpers.operations import list_operations, operations
 
 import aerospike
@@ -82,8 +81,8 @@ class TestOperate(object):
         [
             pytest.param(
                 ("test", "demo", 1),
-                [string_operations.prepend("name", "ram"), operations.increment("age", 3), operations.read("name")],
-                {"name": "ramname1", "age": None},
+                [operations.prepend("name", "ram"), operations.increment("age", 3), operations.read("name")],
+                {"name": "ramname1"},
             ),
             (
                 ("test", "demo", 1),  # with_write_float_value
@@ -97,7 +96,7 @@ class TestOperate(object):
             ),
             pytest.param(
                 ("test", "demo", 1),  # with_bin_bytearray
-                [string_operations.prepend("asd[;asjk", "ram"), operations.read("asd[;asjk")],
+                [operations.prepend("asd[;asjk", "ram"), operations.read("asd[;asjk")],
                 {"asd[;asjk": "ram"},
             ),
             (
@@ -168,21 +167,6 @@ class TestOperate(object):
         self.as_connection.remove(key)
 
     @pytest.mark.parametrize(
-        "operation_name, operation",
-        [
-            ("append", operations.append(bin_name="name", append_item="value")),
-            ("prepend", operations.prepend(bin_name="name", prepend_item="value")),
-        ],
-    )
-    def test_legacy_string_operations_are_rejected(self, operation_name, operation):
-        with pytest.raises(e.ParamError) as excinfo:
-            self.as_connection.operate(("test", "demo", 1), [operation])
-        assert excinfo.value.msg == (
-            f"Legacy {operation_name} operations only support bytes. "
-            f"Use aerospike_helpers.operations.string_operations.{operation_name} for strings."
-        )
-
-    @pytest.mark.parametrize(
         "key, llist, expected",
         [
             (
@@ -229,11 +213,11 @@ class TestOperate(object):
             "commit_level": aerospike.POLICY_COMMIT_LEVEL_MASTER,
         }
 
-        llist = [string_operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
+        llist = [operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
 
         _, _, bins = self.as_connection.operate(key, llist, {}, policy)
 
-        assert bins == {"name": "name1aa", "age": None}
+        assert bins == {"name": "name1aa"}
 
         self.as_connection.remove(key)
 
@@ -249,7 +233,7 @@ class TestOperate(object):
                     "ttl": 1200
                 },
                 {"gen": 10},
-                [string_operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
+                [operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
             ),
         ],
     )
@@ -260,7 +244,7 @@ class TestOperate(object):
 
         key, meta, bins = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa", "age": None}
+        assert bins == {"name": "name1aa"}
 
     def test_pos_operate_with_policy_gen_EQ(self):
         """
@@ -272,10 +256,10 @@ class TestOperate(object):
         gen = meta["gen"]
         meta = {"gen": gen}
 
-        llist = [string_operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
+        llist = [operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
         (key, meta, bins) = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa", "age": None}
+        assert bins == {"name": "name1aa"}
 
     @pytest.mark.parametrize(
         "key", [
@@ -308,7 +292,7 @@ class TestOperate(object):
             "gen": gen + 5,
         }
         llist = [
-            string_operations.append("name", "aa"),
+            operations.append("name", "aa"),
             operations.increment("age", 3),
         ]
 
@@ -329,7 +313,7 @@ class TestOperate(object):
         gen = meta["gen"]
         meta = {"gen": gen}
 
-        llist = [string_operations.append("name", "aa"), operations.increment("age", 3)]
+        llist = [operations.append("name", "aa"), operations.increment("age", 3)]
 
         with pytest.raises(e.RecordGenerationError):
             self.as_connection.operate(key, llist, meta, policy)
@@ -364,17 +348,17 @@ class TestOperate(object):
         gen = meta["gen"]
         meta = {"gen": gen + 5}
 
-        llist = [string_operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
+        llist = [operations.append("name", "aa"), operations.increment("age", 3), operations.read("name")]
         _, _, bins = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa", "age": None}
+        assert bins == {"name": "name1aa"}
 
     def test_pos_operate_with_nonexistent_key(self):
         """
         Invoke operate() with non-existent key
         """
         new_key = ("test", "demo", "key11")
-        llist = [string_operations.prepend("loc", "mumbai"), operations.read("loc")]
+        llist = [operations.prepend("loc", "mumbai"), operations.read("loc")]
         _, _, bins = self.as_connection.operate(new_key, llist)
 
         assert bins == {"loc": "mumbai"}
@@ -385,7 +369,7 @@ class TestOperate(object):
         Invoke operate() with non-existent bin
         """
         key = ("test", "demo", 1)
-        llist = [string_operations.append("addr", "pune"), operations.read("addr")]
+        llist = [operations.append("addr", "pune"), operations.read("addr")]
         _, _, bins = self.as_connection.operate(key, llist)
 
         assert bins == {"addr": "pune"}
@@ -523,7 +507,7 @@ class TestOperate(object):
 
         max_length = "a" * 21
 
-        llist = [string_operations.prepend("name", "ram"), operations.increment(max_length, 3)]
+        llist = [operations.prepend("name", "ram"), operations.increment(max_length, 3)]
 
         TestOperate.client_no_typechecks.operate(key, llist)
 
@@ -958,7 +942,7 @@ class TestOperate(object):
 
         max_length = "a" * 21
 
-        llist = [string_operations.prepend("name", "ram"), operations.increment(max_length, 3)]
+        llist = [operations.prepend("name", "ram"), operations.increment(max_length, 3)]
 
         with pytest.raises(e.BinNameError) as excinfo:
             self.as_connection.operate(key, llist)
@@ -968,7 +952,7 @@ class TestOperate(object):
         """
         Invoke operate() with empty string key
         """
-        llist = [string_operations.prepend("name", "ram")]
+        llist = [operations.prepend("name", "ram")]
         with pytest.raises(e.ParamError):
             self.as_connection.operate("", llist)
 
@@ -978,7 +962,7 @@ class TestOperate(object):
         """
         key = ("test", "demo", 1)
         policy = {"total_timeout": 180000}
-        llist = [string_operations.prepend("name", "ram")]
+        llist = [operations.prepend("name", "ram")]
         with pytest.raises(TypeError):
             self.as_connection.operate(key, llist, {}, policy, "")
 
@@ -987,7 +971,7 @@ class TestOperate(object):
         Invoke operate() with policy is string
         """
         key = ("test", "demo", 1)
-        llist = [string_operations.prepend("name", "ram")]
+        llist = [operations.prepend("name", "ram")]
         with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.operate(key, llist, {}, "")
         assert excinfo.value.code == -2
@@ -996,7 +980,7 @@ class TestOperate(object):
         """
         Invoke operate() with key is none
         """
-        llist = [string_operations.prepend("name", "ram")]
+        llist = [operations.prepend("name", "ram")]
         with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.operate(None, llist)
         assert excinfo.value.code == -2
@@ -1018,7 +1002,7 @@ class TestOperate(object):
         """
         key = ("test", "demo", 1)
         policy = {"total_timeout": 0.5}
-        llist = [string_operations.prepend("name", "ram")]
+        llist = [operations.prepend("name", "ram")]
 
         with pytest.raises(e.ParamError):
             self.as_connection.operate(key, llist, {}, policy)

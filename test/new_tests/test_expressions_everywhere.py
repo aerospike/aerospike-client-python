@@ -6,7 +6,6 @@ from .test_base_class import TestBaseClass
 
 from aerospike import exception as e
 from aerospike_helpers import expressions as exp
-from aerospike_helpers.string_helpers import RegexFlags
 from aerospike_helpers.operations import list_operations
 from aerospike_helpers.operations import map_operations
 from aerospike_helpers.operations import operations
@@ -186,11 +185,7 @@ class TestPredEveryWhere(object):
             ),
             (  # test string regex
                 [list_operations.list_append("charges", 2)],
-                exp.RegexCompare(
-                    pattern=".*4.*",
-                    bin=exp.StrBin("user_name"),
-                    regex_flags=RegexFlags.CASE_INSENSITIVE,
-                ),
+                exp.CmpRegex(aerospike.REGEX_ICASE, ".*4.*", exp.StrBin("user_name")),
                 {
                     "account_id": 4,
                     "user_name": "user4",
@@ -244,15 +239,11 @@ class TestPredEveryWhere(object):
             #         exp.ListGetByRank(None, aerospike.LIST_RETURN_VALUE, exp.ResultType.INTEGER, -1, 'charges'),
             #         120
             #     ),
-            #     exp.RegexCompare(
-            #         pattern='.*s.*',
-            #         bin=exp.StrBin('user_name'),
-            #         regex_flags=RegexFlags.CASE_INSENSITIVE,
-            #     ),
+            #     exp.CmpRegex(aerospike.REGEX_ICASE, '.*s.*', exp.StrBin('user_name')),
             #     [
             #         exp.string_var('list_val'),
             #         exp.string_value('.*s.*'),
-            #         exp.string_regex(RegexFlags.CASE_INSENSITIVE),
+            #         exp.string_regex(aerospike.REGEX_ICASE),
             #         exp.list_bin('string_list'),
             #         exp.list_iterate_and('list_val')
             #     ],
@@ -701,7 +692,7 @@ class TestPredEveryWhere(object):
         with pytest.raises(e.FilteredOut):
             self.as_connection.select(self.keys[1], ["account_id", "acct_balance"], {"expressions": expr.compile()})
 
-    def test_batch_read_exists_with_large_expressions(self):
+    def test_exists_many_with_large_expressions(self):
         """
         Proper call to batch_read (only test if record exists) with expressions in policy.
         """

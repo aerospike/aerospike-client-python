@@ -324,7 +324,7 @@ Record Commands
 
         .. testcode::
 
-            from aerospike_helpers.operations import operations, string_operations
+            from aerospike_helpers.operations import operations
 
             # Add name, update age, and return attributes
             keyTuple = ('test', 'demo', 6)
@@ -332,8 +332,8 @@ Record Commands
             ops = [
                 operations.increment("age", 1000),
                 operations.write("name", "J."),
-                string_operations.prepend("name", "Phillip "),
-                string_operations.append("name", " Fry"),
+                operations.prepend("name", "Phillip "),
+                operations.append("name", " Fry"),
                 operations.read("name"),
                 operations.read("career"),
                 operations.read("age")
@@ -350,7 +350,7 @@ Record Commands
 
             ('test', 'demo', 6, bytearray(b"..."))
             {'ttl': 2592000, 'gen': 2}
-            {'age': 1025, 'name': 'Phillip J. Fry', 'career': 'delivery boy'}
+            {'name': 'Phillip J. Fry', 'career': 'delivery boy', 'age': 1025}
 
         .. note::
 
@@ -366,8 +366,7 @@ Record Commands
         elements in the list will correspond to the order of the operations \
         from the input parameters.
 
-        Write operations normally do not return a ``(bin-name, result)`` tuple. Operations that require a
-        response for every operation, including string append and prepend, return ``None`` for write-only results.
+        Write operations or read operations that fail will not return a ``(bin-name, result)`` tuple.
 
         :param tuple key: a :ref:`aerospike_key_tuple` associated with the record.
         :param list list: See :ref:`aerospike_operation_helpers.operations`.
@@ -379,7 +378,7 @@ Record Commands
 
         .. testcode::
 
-            from aerospike_helpers.operations import operations, string_operations
+            from aerospike_helpers.operations import operations
 
             # Add name, update age, and return attributes
             keyTuple = ('test', 'demo', 7)
@@ -387,22 +386,21 @@ Record Commands
             ops = [
                 operations.increment("age", 1000),
                 operations.write("name", "J."),
-                string_operations.prepend("name", "Phillip "),
-                string_operations.append("name", " Fry"),
+                operations.prepend("name", "Phillip "),
+                operations.append("name", " Fry"),
                 operations.read("name"),
                 operations.read("career"),
                 operations.read("age")
             ]
             (key, meta, bins) = client.operate_ordered(keyTuple, ops)
 
-            # Same output for key and meta as operate().
-            # String operations cause every operation to return a bin-value pair.
-            # Write-only results are None.
+            # Same output for key and meta as operate()
+            # But read operations are outputted as bin-value pairs
             print(bins)
 
         .. testoutput::
 
-            [('age', None), ('name', None), ('name', None), ('name', None), ('name', 'Phillip J. Fry'), ('career', 'delivery boy'), ('age', 1025)]
+            [('name', 'Phillip J. Fry'), ('career', 'delivery boy'), ('age', 1025)]
 
         .. versionchanged:: 2.1.3
 
@@ -786,8 +784,7 @@ String Operations
 .. class:: Client
     :noindex:
 
-    .. note:: Use :mod:`aerospike_helpers.operations.string_operations` to compose string operations for
-        :meth:`~Client.operate` and :meth:`~Client.operate_ordered`.
+    .. note:: Please see :mod:`aerospike_helpers.operations.operations` for the new way to use string operations.
 
     .. method:: append(key, bin, val[, meta: dict[, policy: dict]])
 
@@ -1939,12 +1936,17 @@ Base Policies
 
             Default: ``3000``
         * **connect_timeout** (:class:`int`)
-            Socket connect timeout in milliseconds. If ``connect_timeout`` greater than zero, it will
-            be applied to creating a connection plus optional user authentication. Otherwise,
-            ``socket_timeout`` or ``total_timeout`` will be used depending on their values.
+            Socket connect timeout in milliseconds. If ``connect_timeout`` is greater than zero, it is applied to
+            creating a connection, including a TLS handshake, plus optional user authentication.
 
-            If base policy's ``connect_timeout`` (not the config-level ``connect_timeout``), socket and total timeouts
-            are zero, the actual socket connect timeout is hardcoded to ``2000ms``.
+            A synchronous clear-text connection must complete its TCP connect within this bound before
+            authentication or the command is sent. If ``connect_timeout`` is zero, the applicable
+            ``socket_timeout`` and ``total_timeout`` bound that TCP connect. A connect that does not complete within
+            its bound raises :py:exc:`~aerospike.exception.TimeoutError` and is retried according to the retry policy.
+
+            If the base policy's ``connect_timeout`` (not the config-level ``connect_timeout``), ``socket_timeout``
+            and ``total_timeout`` are all zero, a synchronous clear-text TCP connect is bounded by ``2000ms``. TLS
+            connects do not use that default.
 
             ``connect_timeout`` is useful when new connection creation is expensive (i.e TLS connections)
             and it's acceptable to allow extra time to create a new connection compared to using an

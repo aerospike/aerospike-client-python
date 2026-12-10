@@ -5,7 +5,6 @@ from .test_base_class import TestBaseClass
 import aerospike
 from aerospike import exception as e
 from aerospike_helpers.operations import list_operations
-from aerospike_helpers.operations import string_operations
 from aerospike_helpers.operations import operations
 
 
@@ -78,11 +77,11 @@ class TestOperate(object):
             pytest.param(
                 ("test", "demo", 1),
                 [
-                    string_operations.prepend("name", "ram"),
+                    operations.prepend("name", "ram"),
                     {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
                     {"op": aerospike.OPERATOR_READ, "bin": "name"},
                 ],
-                {"name": "ramname1", "age": None},
+                {"name": "ramname1"},
             ),
             (
                 ("test", "demo", 1),  # with_write_float_value
@@ -99,6 +98,14 @@ class TestOperate(object):
                     {"op": aerospike.OPERATOR_READ, "bin": "write_bin"},
                 ],
                 {"write_bin": {"no": 89}},
+            ),
+            (
+                ("test", "demo", 1),  # with_bin_bytearray
+                [
+                    {"op": aerospike.OPERATOR_PREPEND, "bin": bytearray("asd[;asjk", "utf-8"), "val": "ram"},
+                    {"op": aerospike.OPERATOR_READ, "bin": bytearray("asd[;asjk", "utf-8")},
+                ],
+                {"asd[;asjk": "ram"},
             ),
             (
                 ("test", "demo", "bytearray_key"),  # with_operator append_val bytearray
@@ -180,14 +187,14 @@ class TestOperate(object):
         }
 
         llist = [
-            string_operations.append("name", "aa"),
+            operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
 
         key, _, bins = self.as_connection.operate(key, llist, {}, policy)
 
-        assert bins == {"name": "name1aa", "age": None}
+        assert bins == {"name": "name1aa"}
         assert key == (
             "test",
             "demo",
@@ -210,14 +217,14 @@ class TestOperate(object):
         self.as_connection.put(key, rec)
 
         llist = [
-            string_operations.append("name", "aa"),
+            operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
 
         key, _, bins = self.as_connection.operate(key, llist, {}, policy)
 
-        assert bins == {"name": "name1aa", "age": None}
+        assert bins == {"name": "name1aa"}
         assert key == ("test", "demo", None, bytearray(b"asd;as[d'as;djk;uyfl"))
         self.as_connection.remove(key)
 
@@ -234,7 +241,7 @@ class TestOperate(object):
                 },
                 {"gen": 10},
                 [
-                    string_operations.append("name", "aa"),
+                    operations.append("name", "aa"),
                     {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
                     {"op": aerospike.OPERATOR_READ, "bin": "name"},
                 ],
@@ -248,7 +255,7 @@ class TestOperate(object):
 
         key, meta, bins = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa", "age": None}
+        assert bins == {"name": "name1aa"}
         assert key == (
             "test",
             "demo",
@@ -267,14 +274,14 @@ class TestOperate(object):
         meta = {"gen": gen}
 
         llist = [
-            string_operations.append("name", "aa"),
+            operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
 
         (key, meta, bins) = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa", "age": None}
+        assert bins == {"name": "name1aa"}
         assert key == (
             "test",
             "demo",
@@ -313,7 +320,7 @@ class TestOperate(object):
         gen = meta["gen"]
         meta = {"gen": gen + 5}
         llist = [
-            string_operations.append("name", "aa"),
+            operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -341,7 +348,7 @@ class TestOperate(object):
         meta = {"gen": gen}
 
         llist = [
-            string_operations.append("name", "aa"),
+            operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -391,14 +398,14 @@ class TestOperate(object):
         meta = {"gen": gen + 5}
 
         llist = [
-            string_operations.append("name", "aa"),
+            operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
 
         (key, meta, bins) = self.as_connection.operate(key, llist, meta, policy)
 
-        assert bins == {"name": "name1aa", "age": None}
+        assert bins == {"name": "name1aa"}
         assert key == (
             "test",
             "demo",
@@ -412,7 +419,7 @@ class TestOperate(object):
         """
         key1 = ("test", "demo", "key11")
         llist = [
-            string_operations.prepend("loc", "mumbai"),
+            operations.prepend("loc", "mumbai"),
             {"op": aerospike.OPERATOR_READ, "bin": "loc"},
         ]
         _, _, bins = self.as_connection.operate(key1, llist)
@@ -426,7 +433,7 @@ class TestOperate(object):
         """
         key = ("test", "demo", 1)
         llist = [
-            string_operations.append("addr", "pune"),
+            operations.append("addr", "pune"),
             {"op": aerospike.OPERATOR_READ, "bin": "addr"},
         ]
         key, _, bins = self.as_connection.operate(key, llist)
@@ -470,7 +477,7 @@ class TestOperate(object):
         client1 = aerospike.client(config)
         client1.close()
         llist = [
-            string_operations.prepend("name", "ram"),
+            operations.prepend("name", "ram"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -630,7 +637,7 @@ class TestOperate(object):
             max_length = max_length + "a"
 
         llist = [
-            string_operations.prepend("name", "ram"),
+            operations.prepend("name", "ram"),
             {"op": aerospike.OPERATOR_INCR, "bin": max_length, "val": 3},
         ]
 
@@ -647,7 +654,7 @@ class TestOperate(object):
         key = ("test", "demo", 1)
 
         llist = [
-            string_operations.prepend("name", "ram"),
+            operations.prepend("name", "ram"),
             {"op": 999, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -997,7 +1004,7 @@ class TestOperate(object):
         key = ("test", "demo", 1)
 
         llist = [
-            string_operations.prepend("name", "ram"),
+            operations.prepend("name", "ram"),
             {"op": 999, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -1017,7 +1024,7 @@ class TestOperate(object):
             max_length = max_length + "a"
 
         llist = [
-            string_operations.prepend("name", "ram"),
+            operations.prepend("name", "ram"),
             {"op": aerospike.OPERATOR_INCR, "bin": max_length, "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -1032,7 +1039,7 @@ class TestOperate(object):
         Invoke operate() with empty string key
         """
         llist = [
-            string_operations.prepend("name", "ram"),
+            operations.prepend("name", "ram"),
         ]
         with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.operate("", llist)
@@ -1045,7 +1052,7 @@ class TestOperate(object):
         key = ("test", "demo", 1)
         policy = {}
         llist = [
-            string_operations.prepend("name", "ram")
+            operations.prepend("name", "ram")
         ]
         with pytest.raises(TypeError) as typeError:
             self.as_connection.operate(key, llist, {}, policy, "")
@@ -1058,7 +1065,7 @@ class TestOperate(object):
         """
         key = ("test", "demo", 1)
         llist = [
-            string_operations.prepend("name", "ram")
+            operations.prepend("name", "ram")
         ]
         with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.operate(key, llist, {}, "")
@@ -1069,7 +1076,7 @@ class TestOperate(object):
         Invoke operate() with key is none
         """
         llist = [
-            string_operations.prepend("name", "ram")
+            operations.prepend("name", "ram")
         ]
         with pytest.raises(e.ParamError) as excinfo:
             self.as_connection.operate(None, llist)
@@ -1142,7 +1149,7 @@ class TestOperate(object):
         key = ("test", "demo", 1)
         policy = {"total_timeout": 0.5}
         llist = [
-            string_operations.prepend("name", "ram"),
+            operations.prepend("name", "ram"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -1158,8 +1165,8 @@ class TestOperate(object):
         key = ("test", "demo", 1)
         policy = {}
         llist = [
-            string_operations.prepend("name", "ram"),
-            string_operations.append("name", "aa"),
+            operations.prepend("name", "ram"),
+            operations.append("name", "aa"),
             {"op": aerospike.OPERATOR_INCR, "bin": "age", "val": 3},
             {"op": aerospike.OPERATOR_READ, "bin": "name"},
         ]
@@ -1170,18 +1177,16 @@ class TestOperate(object):
             assert exception.code == 4
 
     @pytest.mark.parametrize(
-        "op, operation_name",
+        "op",
         [
-            (operations.prepend(bin_name="name", prepend_item="ram"), "prepend"),
-            (operations.append(bin_name="name", append_item="ram"), "append"),
+            operations.prepend("name", "ram"),
+            operations.append("name", "ram")
         ]
     )
-    def test_legacy_string_ops_raise_param_error(self, op, operation_name):
+    def test_deprecated_ops_raise_warning(self, op):
         key = ("test", "demo", 1)
-        ops = [op]
-        with pytest.raises(e.ParamError) as excinfo:
+        ops = [
+            op
+        ]
+        with pytest.warns(DeprecationWarning):
             self.as_connection.operate(key, ops)
-        assert excinfo.value.msg == (
-            f"Legacy {operation_name} operations only support bytes. Use "
-            f"aerospike_helpers.operations.string_operations.{operation_name} for strings."
-        )

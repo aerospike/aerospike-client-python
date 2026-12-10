@@ -101,6 +101,17 @@ jobs:
         "$PYTHON_BINARY" -m pytest ./new_tests
       working-directory: test
 
+    # The L0 command of discovery-tests.yml. Running it with a debug interpreter checks provider callbacks
+    # and client lifecycle paths for reference count errors and calls into Python without the GIL. The
+    # client-running subprocess cases inherit the same interpreter through sys.executable.
+    - name: Run the discovery L0 tests
+      run: |
+        "$PYTHON_BINARY" -m pip install -r discovery/requirements.txt
+        "$PYTHON_BINARY" -m pytest discovery/test_l0_naming.py discovery/test_l0_discovery.py discovery/test_l0_l5_driver.py -p no:cacheprovider -rA
+      working-directory: test
+      env:
+        DISCOVERY_FAIL_ON_SKIP: '1'
+
   generate-coverage-report:
     runs-on: ubuntu-22.04
     steps:

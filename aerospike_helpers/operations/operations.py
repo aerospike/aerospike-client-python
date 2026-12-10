@@ -71,12 +71,14 @@ def delete():
     }
 
 
-def append(bin_name: str, append_item: bytes | bytearray) -> dict[str, Any]:
+def append(bin_name: str, append_item: str | bytes | bytearray) -> dict[str, Any]:
     """Create an append operation dictionary.
 
-    The append operation appends the bytes in `append_item` to the blob in
-    `bin_name`. Use :func:`aerospike_helpers.operations.string_operations.append`
-    for strings.
+    The append operation appends `append_item` to the value in bin_name.
+
+    .. deprecated:: 19.3.0 Passing a string argument to ``append_item`` is deprecated.
+        This legacy operation performs raw byte concatenation, is not Unicode/DBCS-aware, and does not
+        support string policy or ctx.
 
     Args:
         bin_name (str): The name of the bin to be used.
@@ -87,12 +89,14 @@ def append(bin_name: str, append_item: bytes | bytearray) -> dict[str, Any]:
     return {"op": aerospike.OPERATOR_APPEND, "bin": bin_name, "val": append_item}
 
 
-def prepend(bin_name: str, prepend_item: bytes | bytearray) -> dict[str, Any]:
+def prepend(bin_name: str, prepend_item: str | bytes | bytearray) -> dict[str, Any]:
     """Create a prepend operation dictionary.
 
-    The prepend operation prepends the bytes in `prepend_item` to the blob in
-    `bin_name`. Use :func:`aerospike_helpers.operations.string_operations.prepend`
-    for strings.
+    The prepend operation prepends `prepend_item` to the value in bin_name.
+
+    .. deprecated:: 19.3.0 Passing a string argument to ``prepend_item`` is deprecated.
+        This legacy operation performs raw byte concatenation, is not Unicode/DBCS-aware, and does not
+        support string policy or ctx.
 
     Args:
         bin_name (str): The name of the bin to be used.
