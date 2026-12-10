@@ -12,6 +12,16 @@ def get_list_result_from_operation(client, key, operation, bin):
     return result_bins[bin]
 
 
+def test_deprecated_list_operation_constants_are_not_exposed() -> None:
+    module_attributes = dir(aerospike)
+    public_operation_constants = []
+    for attribute_name in module_attributes:
+        if attribute_name.startswith("OP_LIST_"):
+            public_operation_constants.append(attribute_name)
+
+    assert public_operation_constants == []
+
+
 class TestNewListOperationsHelpers(object):
     @pytest.fixture(autouse=True)
     def setup(self, request, as_connection):

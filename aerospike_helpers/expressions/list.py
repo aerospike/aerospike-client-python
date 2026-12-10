@@ -1,5 +1,5 @@
 ##########################################################################
-# Copyright 2013-2021 Aerospike, Inc.
+# Copyright 2013-2026 Aerospike, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -46,7 +46,7 @@ TypePolicy = Union[Dict[str, Any], None]
 class ListAppend(_BaseExpr):
     """Create an expression that appends value to end of list."""
 
-    _op = aerospike.OP_LIST_APPEND
+    _op = aerospike._OP_LIST_APPEND
 
     def __init__(self, ctx: "TypeCTX", policy: "TypePolicy", value: "TypeValue", bin: "TypeBinName"):
         """Args:
@@ -86,7 +86,7 @@ class ListAppend(_BaseExpr):
 class ListAppendItems(_BaseExpr):
     """Create an expression that appends a list of items to the end of a list."""
 
-    _op = aerospike.OP_LIST_APPEND_ITEMS
+    _op = aerospike._OP_LIST_APPEND_ITEMS
 
     def __init__(self, ctx: "TypeCTX", policy: "TypePolicy", value: "TypeValue", bin: "TypeBinName"):
         """Args:
@@ -128,7 +128,7 @@ class ListAppendItems(_BaseExpr):
 class ListInsert(_BaseExpr):
     """Create an expression that inserts value to specified index of list."""
 
-    _op = aerospike.OP_LIST_INSERT
+    _op = aerospike._OP_LIST_INSERT
 
     def __init__(
         self, ctx: "TypeCTX", policy: "TypePolicy", index: "TypeIndex", value: "TypeValue", bin: "TypeBinName"
@@ -172,7 +172,7 @@ class ListInsert(_BaseExpr):
 class ListInsertItems(_BaseExpr):
     """Create an expression that inserts each input list item starting at specified index of list."""
 
-    _op = aerospike.OP_LIST_INSERT_ITEMS
+    _op = aerospike._OP_LIST_INSERT_ITEMS
 
     def __init__(
         self, ctx: "TypeCTX", policy: "TypePolicy", index: "TypeIndex", values: "TypeListValue", bin: "TypeBinName"
@@ -216,7 +216,7 @@ class ListInsertItems(_BaseExpr):
 class ListIncrement(_BaseExpr):
     """Create an expression that increments list[index] by value."""
 
-    _op = aerospike.OP_LIST_INCREMENT
+    _op = aerospike._OP_LIST_INCREMENT
 
     def __init__(
         self, ctx: "TypeCTX", policy: "TypePolicy", index: "TypeIndex", value: "TypeValue", bin: "TypeBinName"
@@ -267,7 +267,7 @@ class ListIncrement(_BaseExpr):
 class ListSet(_BaseExpr):
     """Create an expression that sets item value at specified index in list."""
 
-    _op = aerospike.OP_LIST_SET
+    _op = aerospike._OP_LIST_SET
 
     def __init__(
         self, ctx: "TypeCTX", policy: "TypePolicy", index: "TypeIndex", value: "TypeValue", bin: "TypeBinName"
@@ -312,7 +312,7 @@ class ListSet(_BaseExpr):
 class ListClear(_BaseExpr):
     """Create an expression that removes all items in a list."""
 
-    _op = aerospike.OP_LIST_CLEAR
+    _op = aerospike._OP_LIST_CLEAR
 
     def __init__(self, ctx: "TypeCTX", bin: "TypeBinName"):
         """Args:
@@ -342,7 +342,7 @@ class ListClear(_BaseExpr):
 class ListSort(_BaseExpr):
     """Create an expression that sorts a list."""
 
-    _op = aerospike.OP_LIST_SORT
+    _op = aerospike._OP_LIST_SORT
 
     def __init__(self, ctx: "TypeCTX", order: int, bin: "TypeBinName"):
         """Args:
@@ -372,7 +372,7 @@ class ListSort(_BaseExpr):
 class ListRemoveByValue(_BaseExpr):
     """Create an expression that removes list items identified by value."""
 
-    _op = aerospike.OP_LIST_REMOVE_BY_VALUE
+    _op = aerospike._OP_LIST_REMOVE_BY_VALUE
 
     def __init__(self, ctx: "TypeCTX", value: "TypeValue", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -405,7 +405,7 @@ class ListRemoveByValue(_BaseExpr):
 class ListRemoveByValueList(_BaseExpr):
     """Create an expression that removes list items identified by values."""
 
-    _op = aerospike.OP_LIST_REMOVE_BY_VALUE_LIST
+    _op = aerospike._OP_LIST_REMOVE_BY_VALUE_LIST
 
     def __init__(self, ctx: "TypeCTX", values: "TypeListValue", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -440,7 +440,7 @@ class ListRemoveByValueRange(_BaseExpr):
     If end is None, the range is greater than or equal to begin.
     """
 
-    _op = aerospike.OP_LIST_REMOVE_BY_VALUE_RANGE
+    _op = aerospike._OP_LIST_REMOVE_BY_VALUE_RANGE
 
     def __init__(
             self,
@@ -483,7 +483,7 @@ class ListRemoveByValueRange(_BaseExpr):
 class ListRemoveByValueRelRankToEnd(_BaseExpr):
     """Create an expression that removes list items nearest to value and greater by relative rank."""
 
-    _op = aerospike.OP_LIST_REMOVE_BY_REL_RANK_RANGE_TO_END
+    _op = aerospike._OP_LIST_REMOVE_BY_REL_RANK_RANGE_TO_END
 
     def __init__(
             self,
@@ -528,7 +528,7 @@ class ListRemoveByValueRelRankRange(_BaseExpr):
     count limit.
     """
 
-    _op = aerospike.OP_LIST_REMOVE_BY_REL_RANK_RANGE
+    _op = aerospike._OP_LIST_REMOVE_BY_REL_RANK_RANGE
 
     def __init__(
             self,
@@ -572,7 +572,7 @@ class ListRemoveByValueRelRankRange(_BaseExpr):
 class ListRemoveByIndex(_BaseExpr):
     """Create an expression that removes "count" list items starting at specified index."""
 
-    _op = aerospike.OP_LIST_REMOVE_BY_INDEX
+    _op = aerospike._OP_LIST_REMOVE_BY_INDEX
 
     def __init__(self, ctx: "TypeCTX", index: "TypeIndex", bin: "TypeBinName"):
         """Args:
@@ -601,7 +601,7 @@ class ListRemoveByIndex(_BaseExpr):
 class ListRemoveByIndexRangeToEnd(_BaseExpr):
     """Create an expression that removes list items starting at specified index to the end of list."""
 
-    _op = aerospike.OP_LIST_REMOVE_BY_INDEX_RANGE_TO_END
+    _op = aerospike._OP_LIST_REMOVE_BY_INDEX_RANGE_TO_END
 
     def __init__(self, ctx: "TypeCTX", index: "TypeIndex", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -633,7 +633,7 @@ class ListRemoveByIndexRangeToEnd(_BaseExpr):
 class ListRemoveByIndexRange(_BaseExpr):
     """Create an expression that removes "count" list items starting at specified index."""
 
-    _op = aerospike.OP_LIST_REMOVE_BY_INDEX_RANGE
+    _op = aerospike._OP_LIST_REMOVE_BY_INDEX_RANGE
 
     def __init__(
             self,
@@ -673,7 +673,7 @@ class ListRemoveByIndexRange(_BaseExpr):
 class ListRemoveByRank(_BaseExpr):
     """Create an expression that removes list item identified by rank."""
 
-    _op = aerospike.OP_LIST_REMOVE_BY_RANK
+    _op = aerospike._OP_LIST_REMOVE_BY_RANK
 
     def __init__(self, ctx: "TypeCTX", rank: "TypeRank", bin: "TypeBinName"):
         """Args:
@@ -702,7 +702,7 @@ class ListRemoveByRank(_BaseExpr):
 class ListRemoveByRankRangeToEnd(_BaseExpr):
     """Create an expression that removes list items starting at specified rank to the last ranked item."""
 
-    _op = aerospike.OP_LIST_REMOVE_BY_RANK_RANGE_TO_END
+    _op = aerospike._OP_LIST_REMOVE_BY_RANK_RANGE_TO_END
 
     def __init__(self, ctx: "TypeCTX", rank: "TypeRank", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -736,7 +736,7 @@ class ListRemoveByRankRangeToEnd(_BaseExpr):
 class ListRemoveByRankRange(_BaseExpr):
     """Create an expression that removes "count" list items starting at specified rank."""
 
-    _op = aerospike.OP_LIST_REMOVE_BY_RANK_RANGE
+    _op = aerospike._OP_LIST_REMOVE_BY_RANK_RANGE
 
     def __init__(
             self,
@@ -781,7 +781,7 @@ class ListRemoveByRankRange(_BaseExpr):
 class ListSize(_BaseExpr):
     """Create an expression that returns list size."""
 
-    _op = aerospike.OP_LIST_SIZE
+    _op = aerospike._OP_LIST_SIZE
 
     def __init__(self, ctx: "TypeCTX", bin: "TypeBinName"):
         """Args:
@@ -811,7 +811,7 @@ class ListGetByValue(_BaseExpr):
     data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_VALUE
+    _op = aerospike._OP_LIST_GET_BY_VALUE
 
     def __init__(
         self,
@@ -854,7 +854,7 @@ class ListGetByValueRange(_BaseExpr):
     data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_VALUE_RANGE
+    _op = aerospike._OP_LIST_GET_BY_VALUE_RANGE
 
     def __init__(
         self,
@@ -902,7 +902,7 @@ class ListGetByValueList(_BaseExpr):
     data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_VALUE_LIST
+    _op = aerospike._OP_LIST_GET_BY_VALUE_LIST
 
     def __init__(
         self,
@@ -945,7 +945,7 @@ class ListGetByValueList(_BaseExpr):
 class ListGetByValueRelRankRangeToEnd(_BaseExpr):
     """Create an expression that selects list items nearest to value and greater by relative rank"""
 
-    _op = aerospike.OP_LIST_GET_BY_VALUE_RANK_RANGE_REL_TO_END
+    _op = aerospike._OP_LIST_GET_BY_VALUE_RANK_RANGE_REL_TO_END
 
     def __init__(
         self,
@@ -1015,7 +1015,7 @@ class ListGetByValueRelRankRange(_BaseExpr):
     count limit and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_VALUE_RANK_RANGE_REL
+    _op = aerospike._OP_LIST_GET_BY_VALUE_RANK_RANGE_REL
 
     def __init__(
         self,
@@ -1067,7 +1067,7 @@ class ListGetByIndex(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_INDEX
+    _op = aerospike._OP_LIST_GET_BY_INDEX
 
     def __init__(
         self,
@@ -1109,7 +1109,7 @@ class ListGetByIndexRangeToEnd(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_INDEX_RANGE_TO_END
+    _op = aerospike._OP_LIST_GET_BY_INDEX_RANGE_TO_END
 
     def __init__(
         self,
@@ -1152,7 +1152,7 @@ class ListGetByIndexRange(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_INDEX_RANGE
+    _op = aerospike._OP_LIST_GET_BY_INDEX_RANGE
 
     def __init__(
         self,
@@ -1197,7 +1197,7 @@ class ListGetByRank(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_RANK
+    _op = aerospike._OP_LIST_GET_BY_RANK
 
     def __init__(
         self,
@@ -1239,7 +1239,7 @@ class ListGetByRankRangeToEnd(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_RANK_RANGE_TO_END
+    _op = aerospike._OP_LIST_GET_BY_RANK_RANGE_TO_END
 
     def __init__(self, ctx: "TypeCTX", return_type: int, rank: "TypeRank", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -1275,7 +1275,7 @@ class ListGetByRankRange(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_LIST_GET_BY_RANK_RANGE
+    _op = aerospike._OP_LIST_GET_BY_RANK_RANGE
 
     def __init__(
         self, ctx: "TypeCTX",
