@@ -1,5 +1,5 @@
 ##########################################################################
-# Copyright 2013-2021 Aerospike, Inc.
+# Copyright 2013-2026 Aerospike, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -48,7 +48,7 @@ TypePolicy = Union[Dict[str, Any], None]
 class MapPut(_BaseExpr):
     """Create an expression that writes key/val to map bin."""
 
-    _op = aerospike.OP_MAP_PUT
+    _op = aerospike._OP_MAP_PUT
 
     def __init__(self, ctx: "TypeCTX", policy: "TypePolicy", key: "TypeKey", value: "TypeValue", bin: "TypeBinName"):
         """Args:
@@ -89,7 +89,7 @@ class MapPut(_BaseExpr):
 class MapPutItems(_BaseExpr):
     """Create an expression that writes each map item to map bin."""
 
-    _op = aerospike.OP_MAP_PUT_ITEMS
+    _op = aerospike._OP_MAP_PUT_ITEMS
 
     def __init__(self, ctx: "TypeCTX", policy: "TypePolicy", map: map, bin: "TypeBinName"):
         """Args:
@@ -130,7 +130,7 @@ class MapIncrement(_BaseExpr):
     Valid only for numbers.
     """
 
-    _op = aerospike.OP_MAP_INCREMENT
+    _op = aerospike._OP_MAP_INCREMENT
 
     def __init__(self, ctx: "TypeCTX", policy: "TypePolicy", key: "TypeKey", value: "TypeValue", bin: "TypeBinName"):
         """Args:
@@ -171,7 +171,7 @@ class MapIncrement(_BaseExpr):
 class MapClear(_BaseExpr):
     """Create an expression that removes all items in map."""
 
-    _op = aerospike.OP_MAP_CLEAR
+    _op = aerospike._OP_MAP_CLEAR
 
     def __init__(self, ctx: "TypeCTX", bin: "TypeBinName"):
         """Args:
@@ -199,7 +199,7 @@ class MapClear(_BaseExpr):
 class MapRemoveByKey(_BaseExpr):
     """Create an expression that removes a map item identified by key."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_KEY
+    _op = aerospike._OP_MAP_REMOVE_BY_KEY
 
     def __init__(self, ctx: "TypeCTX", key: "TypeKey", bin: "TypeBinName"):
         """Args:
@@ -231,7 +231,7 @@ class MapRemoveByKey(_BaseExpr):
 class MapRemoveByKeyList(_BaseExpr):
     """Create an expression that removes map items identified by keys."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_KEY_LIST
+    _op = aerospike._OP_MAP_REMOVE_BY_KEY_LIST
 
     def __init__(self, ctx: "TypeCTX", keys: List[TypeKey], bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -267,7 +267,7 @@ class MapRemoveByKeyRange(_BaseExpr):
     If end is None, the range is greater than equal to begin.
     """
 
-    _op = aerospike.OP_MAP_REMOVE_BY_KEY_RANGE
+    _op = aerospike._OP_MAP_REMOVE_BY_KEY_RANGE
 
     def __init__(
         self,
@@ -312,7 +312,7 @@ class MapRemoveByKeyRange(_BaseExpr):
 class MapRemoveByKeyRelIndexRangeToEnd(_BaseExpr):
     """Create an expression that removes map items nearest to key and greater by index."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_KEY_REL_INDEX_RANGE_TO_END
+    _op = aerospike._OP_MAP_REMOVE_BY_KEY_REL_INDEX_RANGE_TO_END
 
     def __init__(self, ctx: "TypeCTX", key: "TypeKey", index: "TypeIndex", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -348,7 +348,7 @@ class MapRemoveByKeyRelIndexRangeToEnd(_BaseExpr):
 class MapRemoveByKeyRelIndexRange(_BaseExpr):
     """Create an expression that removes map items nearest to key and greater by index with a count limit."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_KEY_REL_INDEX_RANGE
+    _op = aerospike._OP_MAP_REMOVE_BY_KEY_REL_INDEX_RANGE
 
     def __init__(
         self,
@@ -395,7 +395,7 @@ class MapRemoveByKeyRelIndexRange(_BaseExpr):
 class MapRemoveByValue(_BaseExpr):
     """Create an expression that removes map items identified by value."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_VALUE
+    _op = aerospike._OP_MAP_REMOVE_BY_VALUE
 
     def __init__(self, ctx: "TypeCTX", value: "TypeValue", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -428,7 +428,7 @@ class MapRemoveByValue(_BaseExpr):
 class MapRemoveByValueList(_BaseExpr):
     """Create an expression that removes map items identified by values."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_VALUE_LIST
+    _op = aerospike._OP_MAP_REMOVE_BY_VALUE_LIST
 
     def __init__(self, ctx: "TypeCTX", values: "TypeListValue", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -464,7 +464,7 @@ class MapRemoveByValueRange(_BaseExpr):
     If end is aerospike.CDTInfinite(), the range is greater than equal to begin.
     """
 
-    _op = aerospike.OP_MAP_REMOVE_BY_VALUE_RANGE
+    _op = aerospike._OP_MAP_REMOVE_BY_VALUE_RANGE
 
     def __init__(
         self,
@@ -506,7 +506,7 @@ class MapRemoveByValueRange(_BaseExpr):
 class MapRemoveByValueRelRankRangeToEnd(_BaseExpr):
     """Create an expression that removes map items nearest to value and greater by relative rank."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_VALUE_REL_RANK_RANGE_TO_END
+    _op = aerospike._OP_MAP_REMOVE_BY_VALUE_REL_RANK_RANGE_TO_END
 
     def __init__(
         self,
@@ -549,7 +549,7 @@ class MapRemoveByValueRelRankRange(_BaseExpr):
     count limit.
     """
 
-    _op = aerospike.OP_MAP_REMOVE_BY_VALUE_REL_RANK_RANGE
+    _op = aerospike._OP_MAP_REMOVE_BY_VALUE_REL_RANK_RANGE
 
     def __init__(
         self,
@@ -594,7 +594,7 @@ class MapRemoveByValueRelRankRange(_BaseExpr):
 class MapRemoveByIndex(_BaseExpr):
     """Create an expression that removes map item identified by index."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_INDEX
+    _op = aerospike._OP_MAP_REMOVE_BY_INDEX
 
     def __init__(self, ctx: "TypeCTX", index: "TypeIndex", bin: "TypeBinName"):
         """Args:
@@ -626,7 +626,7 @@ class MapRemoveByIndex(_BaseExpr):
 class MapRemoveByIndexRangeToEnd(_BaseExpr):
     """Create an expression that removes map items starting at specified index to the end of map."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_INDEX_RANGE_TO_END
+    _op = aerospike._OP_MAP_REMOVE_BY_INDEX_RANGE_TO_END
 
     def __init__(self, ctx: "TypeCTX", index: "TypeIndex", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -659,7 +659,7 @@ class MapRemoveByIndexRangeToEnd(_BaseExpr):
 class MapRemoveByIndexRange(_BaseExpr):
     """Create an expression that removes count map items starting at specified index."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_INDEX_RANGE
+    _op = aerospike._OP_MAP_REMOVE_BY_INDEX_RANGE
 
     def __init__(
             self,
@@ -701,7 +701,7 @@ class MapRemoveByIndexRange(_BaseExpr):
 class MapRemoveByRank(_BaseExpr):
     """Create an expression that removes map item identified by its value's rank."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_RANK
+    _op = aerospike._OP_MAP_REMOVE_BY_RANK
 
     def __init__(self, ctx: "TypeCTX", rank: "TypeRank", bin: "TypeBinName"):
         """Args:
@@ -733,7 +733,7 @@ class MapRemoveByRank(_BaseExpr):
 class MapRemoveByRankRangeToEnd(_BaseExpr):
     """Create an expression that removes map items starting at specified rank to the last ranked item."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_RANK_RANGE_TO_END
+    _op = aerospike._OP_MAP_REMOVE_BY_RANK_RANGE_TO_END
 
     def __init__(self, ctx: "TypeCTX", rank: "TypeRank", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -766,7 +766,7 @@ class MapRemoveByRankRangeToEnd(_BaseExpr):
 class MapRemoveByRankRange(_BaseExpr):
     """Create an expression that removes "count" map items starting at specified rank."""
 
-    _op = aerospike.OP_MAP_REMOVE_BY_RANK_RANGE
+    _op = aerospike._OP_MAP_REMOVE_BY_RANK_RANGE
 
     def __init__(
             self,
@@ -813,7 +813,7 @@ class MapRemoveByRankRange(_BaseExpr):
 class MapSize(_BaseExpr):
     """Create an expression that returns map size."""
 
-    _op = aerospike.OP_MAP_SIZE
+    _op = aerospike._OP_MAP_SIZE
 
     def __init__(self, ctx: "TypeCTX", bin: "TypeBinName"):
         """Args:
@@ -843,7 +843,7 @@ class MapGetByKey(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_KEY
+    _op = aerospike._OP_MAP_GET_BY_KEY
 
     def __init__(self, ctx: "TypeCTX", return_type: int, value_type: int, key: "TypeKey", bin: "TypeBinName"):
         """Args:
@@ -883,7 +883,7 @@ class MapGetByKeyRange(_BaseExpr):
     Expression returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_KEY_RANGE
+    _op = aerospike._OP_MAP_GET_BY_KEY_RANGE
 
     def __init__(
         self,
@@ -932,7 +932,7 @@ class MapGetByKeyList(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_KEY_LIST
+    _op = aerospike._OP_MAP_GET_BY_KEY_LIST
 
     def __init__(
         self,
@@ -979,7 +979,7 @@ class MapGetByKeyRelIndexRangeToEnd(_BaseExpr):
     Expression returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_KEY_REL_INDEX_RANGE_TO_END
+    _op = aerospike._OP_MAP_GET_BY_KEY_REL_INDEX_RANGE_TO_END
 
     def __init__(
         self,
@@ -1029,7 +1029,7 @@ class MapGetByKeyRelIndexRange(_BaseExpr):
     Expression returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_KEY_REL_INDEX_RANGE
+    _op = aerospike._OP_MAP_GET_BY_KEY_REL_INDEX_RANGE
 
     def __init__(
         self,
@@ -1086,7 +1086,7 @@ class MapGetByValue(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_VALUE
+    _op = aerospike._OP_MAP_GET_BY_VALUE
 
     def __init__(
         self,
@@ -1131,7 +1131,7 @@ class MapGetByValueRange(_BaseExpr):
     Expression returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_VALUE_RANGE
+    _op = aerospike._OP_MAP_GET_BY_VALUE_RANGE
 
     def __init__(
         self,
@@ -1179,7 +1179,7 @@ class MapGetByValueList(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_VALUE_LIST
+    _op = aerospike._OP_MAP_GET_BY_VALUE_LIST
 
     def __init__(
         self,
@@ -1222,7 +1222,7 @@ class MapGetByValueRelRankRangeToEnd(_BaseExpr):
     Expression returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_VALUE_RANK_RANGE_REL_TO_END
+    _op = aerospike._OP_MAP_GET_BY_VALUE_RANK_RANGE_REL_TO_END
 
     def __init__(
         self,
@@ -1267,7 +1267,7 @@ class MapGetByValueRelRankRange(_BaseExpr):
     count limit. Expression returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_VALUE_RANK_RANGE_REL
+    _op = aerospike._OP_MAP_GET_BY_VALUE_RANK_RANGE_REL
 
     def __init__(
         self,
@@ -1316,7 +1316,7 @@ class MapGetByIndex(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_INDEX
+    _op = aerospike._OP_MAP_GET_BY_INDEX
 
     def __init__(
         self,
@@ -1358,7 +1358,7 @@ class MapGetByIndexRangeToEnd(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_INDEX_RANGE_TO_END
+    _op = aerospike._OP_MAP_GET_BY_INDEX_RANGE_TO_END
 
     def __init__(
         self,
@@ -1401,7 +1401,7 @@ class MapGetByIndexRange(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_INDEX_RANGE
+    _op = aerospike._OP_MAP_GET_BY_INDEX_RANGE
 
     def __init__(
         self,
@@ -1446,7 +1446,7 @@ class MapGetByRank(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_RANK
+    _op = aerospike._OP_MAP_GET_BY_RANK
 
     def __init__(
         self,
@@ -1488,7 +1488,7 @@ class MapGetByRankRangeToEnd(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_RANK_RANGE_TO_END
+    _op = aerospike._OP_MAP_GET_BY_RANK_RANGE_TO_END
 
     def __init__(self, ctx: "TypeCTX", return_type: int, rank: "TypeRank", bin: "TypeBinName", inverted: bool = False):
         """Args:
@@ -1524,7 +1524,7 @@ class MapGetByRankRange(_BaseExpr):
     and returns selected data specified by return_type.
     """
 
-    _op = aerospike.OP_MAP_GET_BY_RANK_RANGE
+    _op = aerospike._OP_MAP_GET_BY_RANK_RANGE
 
     def __init__(
         self,
