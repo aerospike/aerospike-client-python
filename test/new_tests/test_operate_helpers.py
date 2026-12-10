@@ -337,9 +337,9 @@ class TestOperate(object):
         _, _, bins = self.as_connection.get(key)
         assert bins == {"age": 1, "name": "name1"}
 
-    def test_pos_operate_touch_with_meta(self):
+    def test_pos_operate_touch_with_ttl_policy(self):
         """
-        Invoke operate() OPERATE_TOUCH using meta to pass in ttl.
+        Invoke operate() OPERATE_TOUCH using a policy to pass in ttl.
         """
         key = ("test", "demo", 1)
         policy = {"ttl": 1200}

@@ -784,7 +784,8 @@ String Operations
 .. class:: Client
     :noindex:
 
-    .. note:: Please see :mod:`aerospike_helpers.operations.operations` for the new way to use string operations.
+    .. note:: Use :mod:`aerospike_helpers.operations.string_operations` to compose string operations for
+        :meth:`~Client.operate` and :meth:`~Client.operate_ordered`.
 
     .. method:: append(key, bin, val[, meta: dict[, policy: dict]])
 
@@ -2043,11 +2044,7 @@ Write Policies
             |
             | Default: :data:`aerospike.POLICY_EXISTS_IGNORE`
         * **ttl**
-            The default time-to-live (expiration) of the record in seconds. This field will only be used if
-            the write command:
-
-            1. Doesn't contain a metadata dictionary with a ``ttl`` value.
-            2. Contains a metadata dictionary with a ``ttl`` value set to :data:`aerospike.TTL_CLIENT_DEFAULT`.
+            The time-to-live (expiration) of the record in seconds.
 
             There are also special values that can be set for this option. See :ref:`TTL_CONSTANTS`.
         * **gen**
@@ -2155,11 +2152,8 @@ Operate Policies
             |
             | Default: :data:`aerospike.POLICY_GEN_IGNORE`
         * **ttl** (:class:`int`)
-            The default time-to-live (expiration) of the record in seconds. This field will only be used if an
-            operate command contains a write operation and either:
-
-            1. Doesn't contain a metadata dictionary with a ``ttl`` value.
-            2. Contains a metadata dictionary with a ``ttl`` value set to :data:`aerospike.TTL_CLIENT_DEFAULT`.
+            The time-to-live (expiration) of the record in seconds. This field is used when an operate command
+            contains a write operation.
 
             There are also special values that can be set for this option. See :ref:`TTL_CONSTANTS`.
 
@@ -2420,15 +2414,17 @@ Batch Write Policies
         * **ttl** :class:`int`
             The time-to-live (expiration) in seconds to apply to every record in the batch. This field will only be
             used if:
-            1. A :meth:`~aerospike.Client.batch_write` call contains a :class:`~aerospike_helpers.batch.records.Write` that:
 
-               a. Doesn't contain a metadata dictionary with a ``ttl`` value.
-               b. Contains a metadata dictionary with a ``ttl`` value set to :data:`aerospike.TTL_CLIENT_DEFAULT`.
+            1. A :meth:`~aerospike.Client.batch_write` call contains a :class:`~aerospike_helpers.batch.records.Write`
+               whose policy:
+
+               a. Doesn't contain a ``ttl`` value.
+               b. Contains a ``ttl`` value set to :data:`aerospike.TTL_CLIENT_DEFAULT`.
 
             2. A :meth:`~aerospike.Client.batch_operate` call:
 
-               a. Doesn't pass in a `ttl` argument.
-               b. Passes in `aerospike.TTL_CLIENT_DEFAULT` to the `ttl` parameter.
+               a. Doesn't pass in a ``ttl`` argument.
+               b. Passes in :data:`aerospike.TTL_CLIENT_DEFAULT` to the ``ttl`` parameter.
 
             There are also special values that can be set for this field. See :ref:`TTL_CONSTANTS`.
 

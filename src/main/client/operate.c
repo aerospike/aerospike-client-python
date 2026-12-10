@@ -119,9 +119,10 @@ static inline bool isExprOp(int op);
 
 static as_status invertIfSpecified(as_error *err, PyObject *op_dict,
                                    uint64_t *return_value);
+
 /**
  *******************************************************************************************************
- * Create a one-operation Python list used by the legacy Client helpers.
+ * Create a one-operation Python list used by the Client helpers.
  *
  * @param operation             The operation to perform.
  * @param py_bin                The bin name to perform operation.
@@ -1346,7 +1347,12 @@ PyObject *AerospikeClient_Append(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    PyObject *py_list = create_pylist(OP_STRING_APPEND, py_bin, py_append_str);
+    long operation = AS_OPERATOR_APPEND;
+    if (PyUnicode_Check(py_append_str)) {
+        operation = OP_STRING_APPEND;
+    }
+
+    PyObject *py_list = create_pylist(operation, py_bin, py_append_str);
     if (!py_list) {
         as_key_destroy(&key);
         return NULL;
@@ -1397,8 +1403,12 @@ PyObject *AerospikeClient_Prepend(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    PyObject *py_list =
-        create_pylist(OP_STRING_PREPEND, py_bin, py_prepend_str);
+    long operation = AS_OPERATOR_PREPEND;
+    if (PyUnicode_Check(py_prepend_str)) {
+        operation = OP_STRING_PREPEND;
+    }
+
+    PyObject *py_list = create_pylist(operation, py_bin, py_prepend_str);
     if (!py_list) {
         as_key_destroy(&key);
         return NULL;
