@@ -37,8 +37,7 @@ AerospikeScan *AerospikeScan_Add_Ops(AerospikeScan *self, PyObject *args,
     if (self->scan.select.size) {
         as_error_update(&err, AEROSPIKE_ERR_PARAM,
                         SELECT_AND_ADD_OPS_ARE_MUTUALLY_EXCLUSIVE_MESSAGE);
-        raise_exception(&err);
-        return NULL;
+        goto CLEANUP;
     }
 
     // Python function arguments.
