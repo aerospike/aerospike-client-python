@@ -21,6 +21,15 @@ cluster_from_disable_listener: Optional[Cluster] = None
 cluster_from_snapshot_listener: Optional[Cluster] = None
 
 
+def get_namespace_metrics(cluster: Cluster, ns: str) -> list[NamespaceMetrics]:
+    ns_metrics: list[NamespaceMetrics] = []
+    for node in cluster.nodes:
+        for ns_metric in node.metrics:
+            if ns_metric.ns == ns:
+                ns_metrics.append(ns_metric)
+    return ns_metrics
+
+
 class Unstringable:
     def __str__(self):
         raise Exception()
@@ -278,6 +287,59 @@ class TestMetrics:
             assert sum(ns_metric.read_latency) == 0
             assert sum(ns_metric.batch_latency) == 0
             assert sum(ns_metric.query_latency) == 0
+
+    # The namespace counters are cumulative for the lifetime of a client's nodes,
+    # so these tests use their own client instead of the one shared by the other tests.
+    def test_batch_metrics_use_namespace_of_keys(self):
+        self.metrics_log_folder = "./metrics-logs"
+        policy = MetricsPolicy(metrics_listeners=self.listeners, report_dir=self.metrics_log_folder)
+        keys = [("test", "demo-metrics-batch", i) for i in range(3)]
+        for key in keys:
+            self.as_connection.put(key, {"bin": 1})
+
+        client = TestBaseClass.get_new_connection()
+        try:
+            client.enable_metrics(policy=policy)
+            client.batch_read(keys)
+            client.disable_metrics()
+        finally:
+            client.close()
+            for key in keys:
+                self.as_connection.remove(key)
+
+        batch_latency_total = 0
+        for ns_metric in get_namespace_metrics(cluster_from_disable_listener, ns="test"):
+            batch_latency_total += sum(ns_metric.batch_latency)
+        assert batch_latency_total > 0
+
+        empty_ns_batch_latency_total = 0
+        for ns_metric in get_namespace_metrics(cluster_from_disable_listener, ns=""):
+            empty_ns_batch_latency_total += sum(ns_metric.batch_latency)
+        assert empty_ns_batch_latency_total == 0
+
+    def test_failed_command_counts_error_without_bytes(self):
+        self.metrics_log_folder = "./metrics-logs"
+        policy = MetricsPolicy(metrics_listeners=self.listeners, report_dir=self.metrics_log_folder)
+        key = ("test", "demo-metrics-failed", 1)
+        self.as_connection.put(key, {"bin": 1})
+
+        client = TestBaseClass.get_new_connection()
+        try:
+            client.enable_metrics(policy=policy)
+            with pytest.raises(e.RecordExistsError):
+                client.put(key, {"bin": 2}, policy={"exists": aerospike.POLICY_EXISTS_CREATE})
+            client.disable_metrics()
+        finally:
+            client.close()
+            self.as_connection.remove(key)
+
+        error_count_total = 0
+        bytes_total = 0
+        for ns_metric in get_namespace_metrics(cluster_from_disable_listener, ns="test"):
+            error_count_total += ns_metric.error_count
+            bytes_total += ns_metric.bytes_in + ns_metric.bytes_out
+        assert error_count_total == 1
+        assert bytes_total == 0
 
     # Unable to test the case where an exception value could not be retrieved
     # Having the callback raise an Exception without a value does not trigger this
