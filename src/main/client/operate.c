@@ -146,25 +146,25 @@ static PyObject *create_pylist(long operation, PyObject *py_bin,
 
     PyObject *py_operation = PyLong_FromLong(operation);
     if (!py_operation) {
-        goto ERROR;
+        goto CLEANUP;
     }
 
     int retval = PyDict_SetItemString(py_dict, "op", py_operation);
     Py_DECREF(py_operation);
     if (retval == -1) {
-        goto ERROR;
+        goto CLEANUP;
     }
 
     if (py_bin) {
         retval = PyDict_SetItemString(py_dict, "bin", py_bin);
         if (retval == -1) {
-            goto ERROR;
+            goto CLEANUP;
         }
     }
 
     retval = PyDict_SetItemString(py_dict, "val", py_value);
     if (retval == -1) {
-        goto ERROR;
+        goto CLEANUP;
     }
 
     retval = PyList_Append(py_list, py_dict);
@@ -176,7 +176,7 @@ static PyObject *create_pylist(long operation, PyObject *py_bin,
 
     return py_list;
 
-ERROR:
+CLEANUP:
     Py_DECREF(py_dict);
     Py_DECREF(py_list);
     return NULL;
