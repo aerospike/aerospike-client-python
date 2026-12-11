@@ -798,8 +798,8 @@ Only the `hosts` key is required; the rest of the keys are optional.
                 between older versions causes OpenSSL to use only the lowest
                 contiguous group of versions, also with a warning.
 
-                ``TLSv1`` and ``TLSv1.1`` are deprecated and will be removed in a
-                future major release. Naming either one explicitly logs a warning.
+                ``TLSv1`` and ``TLSv1.1`` are deprecated, and Database 9.0.0 removes
+                them. Naming either one explicitly logs a warning.
 
                 Require TLS 1.3 on a server only after every node and client using
                 that TLS port supports it. For strong-consistency namespaces,
