@@ -210,10 +210,6 @@ as_status set_error_details_in_py_batch_record(as_error *err,
                                                uint32_t subcode,
                                                const char *message);
 
-PyObject *create_py_cluster_from_as_cluster(as_error *error_p,
-                                            struct as_cluster_s *cluster);
-PyObject *create_py_node_from_as_node(as_error *error_p,
-                                      struct as_node_s *node);
 PyObject *
 create_py_conn_stats_from_as_conn_stats(as_error *error_p,
                                         struct as_conn_stats_s *stats);
