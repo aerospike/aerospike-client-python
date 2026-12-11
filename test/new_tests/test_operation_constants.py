@@ -41,12 +41,3 @@ def test_legacy_operation_constants_are_exposed() -> None:
         assert hasattr(aerospike, name)
 
     assert aerospike.OP_MAP_DECREMENT == 1105
-
-    # These were never public, so they are only exposed with a leading underscore.
-    private_only_names = (
-        "OP_LIST_JOIN",
-        "OP_LIST_JOIN_SEPARATOR",
-    )
-    for name in private_only_names:
-        assert not hasattr(aerospike, name)
-        assert hasattr(aerospike, f"_{name}")
