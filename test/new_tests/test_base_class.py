@@ -229,7 +229,7 @@ class TestBaseClass(object):
 
         # Configure each command policy because root-level timeout defaults are
         # no longer supported.
-        policy_names = ("read", "write", "apply", "operate", "remove", "query", "scan", "batch")
+        policy_names = ("read", "write", "apply", "operate", "remove", "query", "batch")
         for policy_name in policy_names:
             config["policies"][policy_name] = {}
             # 3 minutes

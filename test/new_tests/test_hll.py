@@ -513,8 +513,7 @@ class TestHLL(object):
     # See test_vector_conversion_failure_raises_client_error in test_vector.py.
     @pytest.mark.parametrize(
         "command",
-        ["get", "operate", "batch_read", "batch_operate", "batch_write", "query", "query_foreach", "scan",
-         "scan_foreach"],
+        ["get", "operate", "batch_read", "batch_operate", "batch_write", "query", "query_foreach"],
     )
     def test_hll_conversion_failure_raises_client_error(self, monkeypatch, command):
         def failing_new(cls, value):
@@ -538,8 +537,4 @@ class TestHLL(object):
                 self.as_connection.query("test", "demo").results()
             elif command == "query_foreach":
                 self.as_connection.query("test", "demo").foreach(lambda _: None)
-            elif command == "scan":
-                self.as_connection.scan("test", "demo").results()
-            else:
-                self.as_connection.scan("test", "demo").foreach(lambda _: None)
         assert excinfo.value.msg == "Unable to deserialize bytes as HyperLogLog: ValueError: HyperLogLog constructor failed"

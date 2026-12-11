@@ -228,7 +228,6 @@ def test_setting_rack_aware():
     config["rack_aware"] = True
     config["rack_id"] = 1
     config["policies"]["batch"]["replica"] = aerospike.POLICY_REPLICA_PREFER_RACK
-    config["policies"]["scan"]["replica"] = aerospike.POLICY_REPLICA_PREFER_RACK
     config["policies"]["query"]["replica"] = aerospike.POLICY_REPLICA_PREFER_RACK
     aerospike.client(config)
 
@@ -728,21 +727,6 @@ class TestConfigTTL:
     def test_apis_with_policy_parameter(self, config_ttl_setup, api_method, kwargs):
         kwargs |= {"module": "test_record_udf", "function": "bin_udf_operation_string", "args": ["bin", "a"]}
         api_method(self.client, **kwargs)
-        verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
-
-    @pytest.mark.parametrize("policy_name", ["scan"])
-    def test_setting_scan_ttl(self, config_ttl_setup):
-        # Tell scan to use client config's scan policy ttl
-        scan = self.client.scan("test", "demo")
-        scan.ttl = aerospike.TTL_CLIENT_DEFAULT
-        ops = [
-            operations.append("bin", "a")
-        ]
-        scan.add_ops(ops)
-        job_id = scan.execute_background()
-
-        wait_for_job_completion(self.client, job_id, job_module=aerospike.JOB_SCAN)
-
         verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
 
     @pytest.mark.parametrize("policy_name", ["write"])

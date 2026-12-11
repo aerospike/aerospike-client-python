@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,19 +15,83 @@
  ******************************************************************************/
 
 #include <Python.h>
-#include <stdbool.h>
+#include <string.h>
 
 #include <aerospike/as_arraylist.h>
 #include <aerospike/as_error.h>
-#include "cdt_types.h"
 
+#include "cdt_types.h"
 #include "client.h"
 #include "conversions.h"
 #include "exceptions.h"
-#include "query.h"
 #include "policy.h"
+#include "query.h"
 
-extern bool Illegal_UDF_Args_Check(PyObject *py_args);
+static int check_for_illegal_udf_arg(PyObject *py_arg)
+{
+    if (PyList_Check(py_arg)) {
+        int recursion_status =
+            Py_EnterRecursiveCall(" while validating UDF arguments");
+        if (recursion_status != 0) {
+            return -1;
+        }
+
+        Py_ssize_t size = PyList_Size(py_arg);
+        if (size == -1) {
+            Py_LeaveRecursiveCall();
+            return -1;
+        }
+
+        for (Py_ssize_t i = 0; i < size; i++) {
+            PyObject *py_item = PyList_GetItem(py_arg, i);
+            if (py_item == NULL) {
+                Py_LeaveRecursiveCall();
+                return -1;
+            }
+
+            int item_status = check_for_illegal_udf_arg(py_item);
+            if (item_status != 0) {
+                Py_LeaveRecursiveCall();
+                return item_status;
+            }
+        }
+
+        Py_LeaveRecursiveCall();
+        return 0;
+    }
+
+    if (PyDict_Check(py_arg)) {
+        int recursion_status =
+            Py_EnterRecursiveCall(" while validating UDF arguments");
+        if (recursion_status != 0) {
+            return -1;
+        }
+
+        PyObject *py_values = PyDict_Values(py_arg);
+        if (py_values == NULL) {
+            Py_LeaveRecursiveCall();
+            return -1;
+        }
+
+        int values_status = check_for_illegal_udf_arg(py_values);
+        Py_DECREF(py_values);
+        Py_LeaveRecursiveCall();
+        return values_status;
+    }
+
+    if (PyLong_Check(py_arg) || PyFloat_Check(py_arg) ||
+        PyUnicode_Check(py_arg) || PyBool_Check(py_arg) ||
+        !strcmp(py_arg->ob_type->tp_name, "aerospike.Geospatial") ||
+        PyByteArray_Check(py_arg) || py_arg == Py_None ||
+        !strcmp(py_arg->ob_type->tp_name, "aerospike.null") ||
+        AS_Matches_Classname(py_arg, AS_CDT_WILDCARD_NAME) ||
+        AS_Matches_Classname(py_arg, AS_CDT_INFINITE_NAME) ||
+        PyBytes_Check(py_arg)) {
+        return 0;
+    }
+
+    return 1;
+}
 
 AerospikeQuery *AerospikeQuery_Apply(AerospikeQuery *self, PyObject *args,
                                      PyObject *kwds)
@@ -76,7 +140,14 @@ AerospikeQuery *AerospikeQuery_Apply(AerospikeQuery *self, PyObject *args,
 
     if (PyUnicode_Check(py_module)) {
         py_umodule = PyUnicode_AsUTF8String(py_module);
+        if (py_umodule == NULL) {
+            goto CLEANUP;
+        }
+
         module = PyBytes_AsString(py_umodule);
+        if (module == NULL) {
+            goto CLEANUP;
+        }
     }
     else {
         as_error_update(
@@ -87,7 +158,14 @@ AerospikeQuery *AerospikeQuery_Apply(AerospikeQuery *self, PyObject *args,
 
     if (PyUnicode_Check(py_function)) {
         py_ufunction = PyUnicode_AsUTF8String(py_function);
+        if (py_ufunction == NULL) {
+            goto CLEANUP;
+        }
+
         function = PyBytes_AsString(py_ufunction);
+        if (function == NULL) {
+            goto CLEANUP;
+        }
     }
     else {
         as_error_update(
@@ -100,8 +178,15 @@ AerospikeQuery *AerospikeQuery_Apply(AerospikeQuery *self, PyObject *args,
         if (PyList_Check(py_args)) {
 
             Py_ssize_t size = PyList_Size(py_args);
+            if (size == -1) {
+                goto CLEANUP;
+            }
 
-            if (Illegal_UDF_Args_Check(py_args)) {
+            int udf_args_status = check_for_illegal_udf_arg(py_args);
+            if (udf_args_status == -1) {
+                goto CLEANUP;
+            }
+            if (udf_args_status == 1) {
                 as_error_update(&err, AEROSPIKE_ERR_CLIENT,
                                 "udf function argument type must be supported "
                                 "by Aerospike");
@@ -109,18 +194,39 @@ AerospikeQuery *AerospikeQuery_Apply(AerospikeQuery *self, PyObject *args,
             }
 
             arglist = as_arraylist_new(size, 0);
-            for (int i = 0; i < size; i++) {
-                PyObject *py_val = PyList_GetItem(py_args, (Py_ssize_t)i);
+            if (arglist == NULL) {
+                as_error_update(&err, AEROSPIKE_ERR_CLIENT,
+                                "Unable to allocate UDF argument list");
+                goto CLEANUP;
+            }
+
+            for (Py_ssize_t i = 0; i < size; i++) {
+                PyObject *py_val = PyList_GetItem(py_args, i);
+                if (py_val == NULL) {
+                    as_arraylist_destroy(arglist);
+                    goto CLEANUP;
+                }
+
                 as_val *val = NULL;
                 as_val_new_from_pyobject(self->client, &err, py_val, &val,
                                          &static_pool, SERIALIZER_PYTHON);
+                if (PyErr_Occurred() != NULL) {
+                    as_arraylist_destroy(arglist);
+                    goto CLEANUP;
+                }
                 if (err.code != AEROSPIKE_OK) {
                     as_error_update(&err, err.code, NULL);
                     as_arraylist_destroy(arglist);
                     goto CLEANUP;
                 }
-                else {
-                    as_arraylist_append(arglist, val);
+
+                int append_status = as_arraylist_append(arglist, val);
+                if (append_status != AS_ARRAYLIST_OK) {
+                    as_val_destroy(val);
+                    as_error_update(&err, AEROSPIKE_ERR_CLIENT,
+                                    "Unable to append UDF argument");
+                    as_arraylist_destroy(arglist);
+                    goto CLEANUP;
                 }
             }
         }
@@ -128,7 +234,6 @@ AerospikeQuery *AerospikeQuery_Apply(AerospikeQuery *self, PyObject *args,
             as_error_update(
                 &err, AEROSPIKE_ERR_CLIENT,
                 "udf function arguments must be enclosed in a list");
-            as_arraylist_destroy(arglist);
             goto CLEANUP;
         }
     }
@@ -144,6 +249,10 @@ CLEANUP:
 
     if (py_umodule) {
         Py_DECREF(py_umodule);
+    }
+
+    if (PyErr_Occurred() != NULL) {
+        return NULL;
     }
 
     if (err.code != AEROSPIKE_OK) {

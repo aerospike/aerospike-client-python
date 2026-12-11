@@ -77,7 +77,7 @@ class TestInvalidClientConfig(object):
                 }
             )
 
-    @pytest.mark.parametrize("policy", ["read", "write", "operate", "batch", "scan", "query", "apply", "remove"])
+    @pytest.mark.parametrize("policy", ["read", "write", "operate", "batch", "query", "apply", "remove"])
     @pytest.mark.parametrize(
         "key, value",
         [("total_timeout", "5"), ("socket_timeout", "5"), ("max_retries", "5"), ("sleep_between_retries", "5")],
@@ -136,11 +136,15 @@ class TestInvalidClientConfig(object):
         with pytest.raises(e.ParamError):
             aerospike.client({"hosts": [("localhost", 3000)], "policies": {"batch": subpolicy}})
 
-    @pytest.mark.parametrize("key, value", [("durable_delete", "durable")])  # should be bool
-    def test_invalid_scan_policy_types(self, key, value):
-        subpolicy = {key: value}
+    def test_removed_scan_policy_is_rejected(self):
         with pytest.raises(e.ParamError):
-            aerospike.client({"hosts": [("localhost", 3000)], "policies": {"scan": subpolicy}})
+            aerospike.client(
+                {
+                    "hosts": [("localhost", 3000)],
+                    "policies": {"scan": {}},
+                    "validate_keys": True,
+                }
+            )
 
     #  Keep this parametrized in case query gets additional policies
     @pytest.mark.parametrize(
@@ -211,7 +215,6 @@ class TestInvalidClientConfig(object):
                     "apply",
                     "remove",
                     "query",
-                    "scan",
                     "operate",
                     "info",
                     "admin",

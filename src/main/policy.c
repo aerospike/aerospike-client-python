@@ -26,7 +26,6 @@
 #include <aerospike/as_operations.h>
 #include <aerospike/as_exp_operations.h>
 #include <aerospike/aerospike_index.h>
-#include "aerospike/as_scan.h"
 #include "aerospike/as_job.h"
 #include <aerospike/as_metrics.h>
 #include <aerospike/as_cluster.h>
@@ -142,72 +141,6 @@
             }                                                                  \
         }                                                                      \
     }
-
-/**
- * Function for setting scan parameters in scan.
- * Like Percentage, Concurrent, Nobins
- *
- * @param err                   The as_error to be populated by the function
- *                              with the encountered error if any.
- * @scan_p                      Scan parameter.
- * @py_options                  The user's optional scan options.
- */
-void set_scan_options(as_error *err, as_scan *scan_p, PyObject *py_options)
-{
-    if (!scan_p) {
-        as_error_update(err, AEROSPIKE_ERR_CLIENT, "Scan is not initialized");
-        return;
-    }
-
-    if (PyDict_Check(py_options)) {
-        PyObject *key = NULL, *value = NULL;
-        Py_ssize_t pos = 0;
-        int64_t val = 0;
-        while (PyDict_Next(py_options, &pos, &key, &value)) {
-            char *key_name = (char *)PyUnicode_AsUTF8(key);
-            if (!PyUnicode_Check(key)) {
-                as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                "Policy key must be string");
-                break;
-            }
-
-            if (strcmp("concurrent", key_name) == 0) {
-                if (!PyBool_Check(value)) {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    "Invalid value(type) for concurrent");
-                    break;
-                }
-                val = (int64_t)PyObject_IsTrue(value);
-                if (val == -1 || (!as_scan_set_concurrent(scan_p, val))) {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    "Unable to set scan concurrent");
-                    break;
-                }
-            }
-            else if (strcmp("nobins", key_name) == 0) {
-                if (!PyBool_Check(value)) {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    "Invalid value(type) for nobins");
-                    break;
-                }
-                val = (int64_t)PyObject_IsTrue(value);
-                if (val == -1 || (!as_scan_set_nobins(scan_p, val))) {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    "Unable to set scan nobins");
-                    break;
-                }
-            }
-            else {
-                as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                "Invalid value for scan options");
-                break;
-            }
-        }
-    }
-    else {
-        as_error_update(err, AEROSPIKE_ERR_PARAM, "Invalid option(type)");
-    }
-}
 
 as_status set_query_options(as_error *err, PyObject *query_options,
                             as_query *query)
@@ -328,8 +261,8 @@ static inline as_status pyobject_to_policy_base(AerospikeClient *self,
     POLICY_SET_FIELD(connect_timeout, uint32_t);
     POLICY_SET_FIELD(error_detail_verbosity, uint8_t);
 
-    // Setting txn field to a non-NULL value in a query or scan policy is a no-op,
-    // so this is safe to call for a scan/query policy's base policy
+    // Setting txn field to a non-NULL value in a query policy is a no-op,
+    // so this is safe to call for a query policy's base policy.
     check_and_set_txn_field(err, policy, py_policy);
     if (err->code != AEROSPIKE_OK) {
         return err->code;
@@ -420,9 +353,6 @@ pyobject_to_policy_info(as_error *err, PyObject *py_policy,
             switch (other_policy) {
             case SECOND_AS_POLICY_WRITE:
                 py_policy_valid_keys = py_info_and_write_policy_valid_keys;
-                break;
-            case SECOND_AS_POLICY_SCAN:
-                py_policy_valid_keys = py_info_and_scan_policy_valid_keys;
                 break;
             case SECOND_AS_POLICY_NONE:
                 py_policy_valid_keys = py_info_policy_valid_keys;
@@ -612,68 +542,6 @@ as_status pyobject_to_policy_remove(AerospikeClient *self, as_error *err,
         POLICY_SET_FIELD(commit_level, as_policy_commit_level);
         POLICY_SET_FIELD(replica, as_policy_replica);
         POLICY_SET_FIELD(durable_delete, bool);
-    }
-
-    // Update the policy
-    POLICY_UPDATE();
-
-    return err->code;
-}
-
-/**
- * Converts a PyObject into an as_policy_scan object.
- * Returns AEROSPIKE_OK on success. On error, the err argument is populated.
- * We assume that the error object and the policy object are already allocated
- * and initialized (although, we do reset the error object here).
- */
-as_status
-pyobject_to_policy_scan(AerospikeClient *self, as_error *err,
-                        PyObject *py_policy, as_policy_scan *policy,
-                        as_policy_scan **policy_p,
-                        as_policy_scan *config_scan_policy, as_exp **exp_list_p,
-                        bool py_policy_also_supports_info_policy_fields)
-{
-    if (py_policy && py_policy != Py_None) {
-        // Initialize Policy
-        POLICY_INIT(as_policy_scan);
-    }
-    //Initialize policy with global defaults
-    as_policy_scan_copy(config_scan_policy, policy);
-
-    if (py_policy && py_policy != Py_None) {
-        if (self->validate_keys) {
-            PyObject *py_policy_valid_keys = NULL;
-            if (py_policy_also_supports_info_policy_fields) {
-                py_policy_valid_keys = py_info_and_scan_policy_valid_keys;
-            }
-            else {
-                py_policy_valid_keys = py_scan_policy_valid_keys;
-            }
-
-            as_status retval = does_py_dict_contain_valid_keys(
-                err, py_policy, py_policy_valid_keys,
-                POLICY_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE);
-            if (retval == -1) {
-                return as_error_update(err, AEROSPIKE_ERR,
-                                       ERR_MSG_FAILED_TO_VALIDATE_POLICY_KEYS);
-            }
-            else if (retval == 0) {
-                return err->code;
-            }
-        }
-
-        // Set policy fields
-        as_status retval = pyobject_to_policy_base(self, err, py_policy,
-                                                   &policy->base, exp_list_p);
-        if (retval != AEROSPIKE_OK) {
-            return retval;
-        }
-
-        POLICY_SET_FIELD(durable_delete, bool);
-        POLICY_SET_FIELD(records_per_second, uint32_t);
-        POLICY_SET_FIELD(max_records, uint64_t);
-        POLICY_SET_FIELD(replica, as_policy_replica);
-        POLICY_SET_FIELD(ttl, uint32_t);
     }
 
     // Update the policy

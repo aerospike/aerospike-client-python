@@ -17,8 +17,7 @@ It can be created by calling :meth:`aerospike.Client.query`.
 
 .. warning:: :meth:`aerospike.Query` should not be called directly to create a :class:`~aerospike.Query` object.
 
-A query without a secondary index filter will apply to all records in the namespace,
-similar to a :class:`~aerospike.Scan`.
+A query without a secondary index filter will apply to all records in the namespace.
 
 Secondary Index Filters
 -----------------------
@@ -79,7 +78,7 @@ Fields
     max_records (:class:`int`)
         Approximate number of records to return to client.
 
-        This number is divided by the number of nodes involved in the scan.
+        This number is divided by the number of nodes involved in the query.
         The actual number of records returned may be less than ``max_records`` if node record counts are small and unbalanced across nodes.
 
         Default: ``0`` (no limit)
@@ -88,7 +87,7 @@ Fields
             Requires server version >= 6.0.0
 
     records_per_second (:class:`int`)
-        Limit the scan to process records at records_per_second.
+        Limit the query to process records at records_per_second.
         Requires server version >= 6.0.0
 
         Default: ``0`` (no limit)
@@ -236,7 +235,7 @@ Assume this boilerplate code is run before all examples below:
         You can only assign at most one predicate to the query.
         If this method is called more than once on the same query instance, a :py:exc:`~aerospike.exception.ClientError` exception will be raised.
 
-        If this function isn't called, the query will behave similar to :class:`aerospike.Scan`.
+        If this function isn't called, the query will apply to all records in the namespace and set.
 
         :param tuple predicate: the :class:`tuple` produced by either :meth:`~aerospike.predicates.equals` or :meth:`~aerospike.predicates.between`.
         :param list ctx: the :class:`list` produced by one of the :mod:`aerospike_helpers.cdt_ctx` methods.
