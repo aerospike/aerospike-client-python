@@ -25,6 +25,7 @@
 #include "conversions.h"
 #include "global_hosts.h"
 #include "exceptions.h"
+#include "metrics.h"
 
 #define MAX_PORT_SIZE 6
 /**
@@ -73,6 +74,8 @@ int AerospikeClientConnect(AerospikeClient *self)
                 // So it is not safe to destroy it
                 if (!self->has_connected) {
                     destroy_ip_map(&self->ip_map, &self->ip_map_size);
+                    as_metrics_policy_destroy_py_exporters(
+                        &initial_as->config.policies.metrics);
                     // as_config.h: Python releases the GIL around
                     // aerospike_destroy(). Another thread cannot close the
                     // global host entry meanwhile, as it is counted above.
