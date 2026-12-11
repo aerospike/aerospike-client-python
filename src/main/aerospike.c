@@ -821,7 +821,7 @@ static struct type_name_to_creation_method py_module_types[] = {
 // clang-format off
 DEFINE_SET_OF_VALID_KEYS(
     client_config, "lua", "config_provider", "tls", "hosts", "shm",
-    "serialization", "policies", "thread_pool_size", "max_threads",
+    "serialization", "policies", "thread_pool_size",
     "min_conns_per_node", "max_conns_per_node", "max_error_rate",
     "error_rate_window", "connect_timeout", "use_shared_connection",
     "send_bool_as", "tend_interval", "cluster_name",
@@ -866,7 +866,7 @@ DEFINE_SET_OF_VALID_KEYS(client_config_policies, "read", "write", "apply",
                          "txn_roll", "auth_mode",
                          "login_timeout_ms",
                          "metrics",
-                         "max_threads", "thread_pool_size",
+                         "thread_pool_size",
                          NULL)
 // clang-format on
 
