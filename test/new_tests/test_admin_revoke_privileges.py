@@ -71,14 +71,14 @@ class TestRevokePrivilege(TestBaseClass):
 
         assert status == 0
         time.sleep(2)
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [{"code": 0, "ns": "", "set": ""}, {"code": 1, "ns": "", "set": ""}, *privs]
 
         status = self.client.admin_revoke_privileges("usr-sys-admin-test", privs)
 
         assert status == 0
         time.sleep(2)
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [{"code": 0, "ns": "", "set": ""}, {"code": 1, "ns": "", "set": ""}]
 
     def test_admin_revoke_privileges_positive(self):
@@ -89,7 +89,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         assert status == 0
         time.sleep(2)
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [
             {"code": 0, "ns": "", "set": ""},
             {"code": 1, "ns": "", "set": ""},
@@ -100,7 +100,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         assert status == 0
         time.sleep(2)
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [{"code": 0, "ns": "", "set": ""}, {"code": 1, "ns": "", "set": ""}]
 
     def test_admin_revoke_privileges_positive_write(self):
@@ -111,7 +111,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         assert status == 0
         time.sleep(2)
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [
             {"code": 0, "ns": "", "set": ""},
             {"code": 1, "ns": "", "set": ""},
@@ -122,7 +122,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         assert status == 0
         time.sleep(2)
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [{"code": 0, "ns": "", "set": ""}, {"code": 1, "ns": "", "set": ""}]
 
     def test_admin_revoke_privileges_positive_with_policy(self):
@@ -135,7 +135,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         assert status == 0
         time.sleep(2)
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [
             {"code": 0, "ns": "", "set": ""},
             {"code": 1, "ns": "", "set": ""},
@@ -148,7 +148,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         time.sleep(1)
         assert status == 0
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [{"code": 0, "ns": "", "set": ""}, {"code": 1, "ns": "", "set": ""}]
 
     def test_admin_revoke_privileges_positive_with_policy_write(self):
@@ -161,7 +161,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         assert status == 0
         time.sleep(2)
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [
             {"code": 0, "ns": "", "set": ""},
             {"code": 1, "ns": "", "set": ""},
@@ -174,7 +174,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         time.sleep(1)
         assert status == 0
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [{"code": 0, "ns": "", "set": ""}, {"code": 1, "ns": "", "set": ""}]
 
     def test_admin_revoke_privileges_positive_with_ns_set(self):
@@ -187,7 +187,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         assert status == 0
         time.sleep(1)
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [
             {"code": 0, "ns": "", "set": ""},
             {"code": 1, "ns": "", "set": ""},
@@ -200,7 +200,7 @@ class TestRevokePrivilege(TestBaseClass):
 
         time.sleep(1)
         assert status == 0
-        roles = self.client.admin_query_role("usr-sys-admin-test")
+        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert roles == [{"code": 0, "ns": "", "set": ""}, {"code": 1, "ns": "", "set": ""}]
 
     def test_revoke_privileges_incorrect_role_type(self):
