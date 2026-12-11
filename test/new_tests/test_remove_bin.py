@@ -405,6 +405,14 @@ class TestRemovebin(object):
         with pytest.raises(e.ClientError):
             self.as_connection.remove_bin(key, [1.5])
 
+    def test_remove_bin_with_gen_too_large(self, put_data):
+        key = ("test", "demo", 1)
+        record = {"Name": "Herry", "age": 60}
+        put_data(self.as_connection, key, record)
+        meta = {"gen": 2**65}
+        with pytest.raises(e.ClientError):
+            self.as_connection.remove_bin(key, ["age"], meta=meta)
+
     # TODO: this does not fail as expected
     # def test_remove_bin_with_bin_name_too_long(self, put_data):
     #     key = ("test", "demo", 1)
