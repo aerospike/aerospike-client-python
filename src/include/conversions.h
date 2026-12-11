@@ -226,6 +226,16 @@ bool is_pyobj_correct_as_helpers_type(PyObject *obj,
                                       const char *expected_submodule_name,
                                       const char *expected_type_name,
                                       bool is_subclass_instance);
+
+static inline bool is_digest_key_type(PyObject *key)
+{
+    // Vector inherits from bytes but cannot be used as a record key.
+    return PyUnicode_Check(key) || PyLong_Check(key) ||
+           PyByteArray_Check(key) ||
+           (PyBytes_Check(key) &&
+            !is_pyobj_correct_as_helpers_type(key, NULL, "Vector", false));
+}
+
 PyObject *create_class_instance_from_module(as_error *error_p,
                                             const char *module_name,
                                             const char *class_name,

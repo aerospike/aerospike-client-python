@@ -418,13 +418,13 @@ Other
 
 .. py:function:: calc_digest(ns, set, key) -> bytearray
 
-    Calculate the digest of a particular key. See: :ref:`aerospike_key_tuple`.
+    Calculate the digest of a record key locally. See :ref:`aerospike_key_tuple` for how Python key types are mapped.
 
     :param str ns: the namespace in the aerospike cluster.
     :param str set: the set name.
     :param key: the primary key identifier of the record within the set.
-    :type key: :class:`str`, :class:`int` or :class:`bytearray`
-    :return: a RIPEMD-160 digest of the input tuple.
+    :type key: :class:`str`, :class:`int`, :class:`bytes` or :class:`bytearray`
+    :return: the 20-byte RIPEMD-160 digest of the set name, key type and key value.
     :rtype: :class:`bytearray`
 
     .. testcode::
