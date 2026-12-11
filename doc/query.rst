@@ -171,8 +171,8 @@ Assume this boilerplate code is run before all examples below:
     query = client.query('test', 'demo')
 
     # Queries require a secondary index for each bin name
-    client.index_integer_create("test", "demo", "score", "scoreIndex")
-    client.index_integer_create("test", "demo", "elo", "eloIndex")
+    client.index_single_value_create("test", "demo", "score", aerospike.INDEX_INTEGER, "scoreIndex")
+    client.index_single_value_create("test", "demo", "elo", aerospike.INDEX_INTEGER, "eloIndex")
 
 .. code-block:: Python
 
@@ -212,15 +212,13 @@ Assume this boilerplate code is run before all examples below:
     query = client.query('test', 'demo')
 
     # Queries require a secondary index for each bin name
-    client.index_integer_create("test", "demo", "score", "scoreIndex")
-    client.index_integer_create("test", "demo", "elo", "eloIndex")
+    client.index_single_value_create("test", "demo", "score", aerospike.INDEX_INTEGER, "scoreIndex")
+    client.index_single_value_create("test", "demo", "elo", aerospike.INDEX_INTEGER, "eloIndex")
 
 .. class:: Query
     :noindex:
 
     .. method:: select(bin1[, bin2[, bin3..]])
-
-        .. warning:: In the next major client release, calling this method after :meth:`Query.add_ops` was called on the same Query object will raise a :py:exc:`~aerospike.exception.ParamError` exception.
 
         Set a filter on the record bins resulting from :meth:`results` or :meth:`foreach`.
 
@@ -228,8 +226,8 @@ Assume this boilerplate code is run before all examples below:
 
         If a selected bin does not exist in a record, it will not appear in the *bins* portion of that record tuple.
 
-        If this method is called after :meth:`Query.add_ops` was called on the same Query object, the selected bins in
-        this call will be ignored during the query.
+        This method cannot be used after :meth:`Query.add_ops` was called on the
+        same query object. Doing so raises :py:exc:`~aerospike.exception.ParamError`.
 
     .. method:: where(predicate[, ctx])
 
@@ -627,7 +625,7 @@ Assume this boilerplate code is run before all examples below:
             for key, recordBins in zip(keys, bins):
                 client.put(key, recordBins)
 
-            client.index_integer_create("test", "users", "age", "ageIndex")
+            client.index_single_value_create("test", "users", "age", aerospike.INDEX_INTEGER, "ageIndex")
 
             query = client.query('test', 'users')
             query.apply('example', 'group_count', ['name', 'age', 21])
@@ -657,9 +655,10 @@ Assume this boilerplate code is run before all examples below:
 
     .. method:: add_ops(ops)
 
-        .. warning:: In the next major client release, if this is called after :meth:`~Query.select` was called on the same object, an :exc:`~aerospike.exception.ParamError` will be raised.
-
         Add a list of operations to the query.
+
+        This method cannot be used after :meth:`~Query.select` was called on the
+        same query object. Doing so raises :exc:`~aerospike.exception.ParamError`.
 
         For background queries, only write operations are allowed.
         For foreground queries, only read operations are allowed.
@@ -668,9 +667,6 @@ Assume this boilerplate code is run before all examples below:
         server version, using a non-basic read operation will raise a :exc:`~aerospike.exception.ParamError`.
 
         If no predicate is attached to the Query it will apply ops to all the records in the specified set.
-
-        If there are selected bins in this Query object via :meth:`~Query.select`, those selected bins will be ignored
-        during the query.
 
         This method cannot be used together with :meth:`~aerospike.Query.apply` on the same :class:`~aerospike.Query`
         object. Executing the query as either a foreground or background query will raise a
@@ -895,23 +891,6 @@ Policies
             | See :ref:`query_duration_constants` for possible values.
             |
             | Default: :data:`aerospike.QUERY_DURATION_LONG`
-        * **short_query** :class:`bool`
-            **Deprecated**: Use ``"expected_duration"`` instead.
-
-            For backwards compatibility: If ``"short_query"`` is true, the query is treated as a short query and
-            ``"expected_duration"`` is ignored. If ``"short_query"`` is false, ``"expected_duration"`` is used
-            and defaults to :data:`aerospike.QUERY_DURATION_LONG`.
-
-            Is query expected to return less than 100 records.
-
-            If True, the server will optimize the query for a small record set.
-
-            This field is ignored for aggregation queries, background queries
-            and server versions less than 6.0.0.
-
-            Mutually exclusive with records_per_second
-
-            Default: ``False``
         * **partition_filter** :class:`dict`
             | A dictionary of partition information used by the client
             | to perform partiton queries. Useful for resuming terminated queries and

@@ -31,15 +31,13 @@
 AerospikeQuery *AerospikeQuery_Add_Ops(AerospikeQuery *self, PyObject *args,
                                        PyObject *kwds)
 {
-    if (self->query.select.size) {
-        // If select() was called on this Query object before.
+    as_error err;
+    as_error_init(&err);
 
-        int retval = PyErr_WarnFormat(
-            PyExc_DeprecationWarning, STACK_LEVEL,
-            SELECT_AND_ADD_OPS_ARE_MUTUALLY_EXCLUSIVE_MESSAGE, "Query");
-        if (retval == -1) {
-            return NULL;
-        }
+    if (self->query.select.size) {
+        as_error_update(&err, AEROSPIKE_ERR_PARAM,
+                        SELECT_AND_ADD_OPS_ARE_MUTUALLY_EXCLUSIVE_MESSAGE);
+        goto CLEANUP;
     }
 
     // Python function arguments.
@@ -59,9 +57,6 @@ AerospikeQuery *AerospikeQuery_Add_Ops(AerospikeQuery *self, PyObject *args,
     as_static_pool static_pool;
     memset(&static_pool, 0, sizeof(static_pool));
     self->static_pool = &static_pool;
-
-    as_error err;
-    as_error_init(&err);
 
     if (!self || !self->client->as) {
         as_error_update(&err, AEROSPIKE_ERR_PARAM, "Invalid query object.");

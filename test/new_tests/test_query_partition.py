@@ -70,11 +70,15 @@ class TestQueryPartition(TestBaseClass):
         bval = part_stats[1000][4]
         assert bval != 0
 
-    def test_query_partition_with_short_query(self, add_sindex):
+    def test_query_partition_with_short_expected_duration(self, add_sindex):
 
         records = []
         partition_filter = {"begin": 1000, "count": 1}
-        policy = {"max_retries": 100, "partition_filter": partition_filter, "short_query": True}
+        policy = {
+            "max_retries": 100,
+            "partition_filter": partition_filter,
+            "expected_duration": aerospike.QUERY_DURATION_SHORT,
+        }
 
         def callback(part_id, input_tuple):
             _, _, record = input_tuple

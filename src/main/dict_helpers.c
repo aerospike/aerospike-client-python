@@ -203,8 +203,7 @@ as_status get_uint64_t(as_error *err, const char *key, PyObject *op_dict,
 static inline as_status
 get_bound_int_from_py_dict(as_error *err, PyObject *py_dict, const char *key,
                            int *int_pointer, int min_bound, int max_bound,
-                           bool is_optional, bool warn_if_out_of_bounds,
-                           bool *found_ref)
+                           bool is_optional, bool *found_ref)
 {
     int64_t int64 = -1;
     bool found = false;
@@ -229,18 +228,9 @@ get_bound_int_from_py_dict(as_error *err, PyObject *py_dict, const char *key,
     }
 
     if (int64 < min_bound || int64 > max_bound) {
-        int warning_failed = 0;
-        if (warn_if_out_of_bounds) {
-            warning_failed = PyErr_WarnFormat(
-                PyExc_DeprecationWarning, STACK_LEVEL, OUT_OF_BOUNDS_MESSAGE,
-                key, min_bound, max_bound, int64);
-        }
-
-        if (warn_if_out_of_bounds == false || warning_failed) {
-            as_error_update(err, AEROSPIKE_ERR_PARAM, OUT_OF_BOUNDS_MESSAGE,
-                            key, min_bound, max_bound, int64);
-            return err->code;
-        }
+        as_error_update(err, AEROSPIKE_ERR_PARAM, OUT_OF_BOUNDS_MESSAGE, key,
+                        min_bound, max_bound, int64);
+        return err->code;
     }
 
     if (found_ref) {
@@ -263,13 +253,13 @@ as_status get_enum_from_py_dict(
     bool *int_was_found)
 {
     return get_bound_int_from_py_dict(err, py_dict, key, int_pointer, min_bound,
-                                      max_bound, is_optional, true, int_was_found);
+                                      max_bound, is_optional, int_was_found);
 }
 
 as_status get_int_from_py_dict(as_error *err, PyObject *py_dict, const char *key, int *int_pointer, bool is_optional, bool *int_was_found)
 {
     return get_bound_int_from_py_dict(err, py_dict, key, int_pointer, INT_MIN,
-                                      INT_MAX, is_optional, false, int_was_found);
+                                      INT_MAX, is_optional, int_was_found);
 }
 // clang-format on
 
