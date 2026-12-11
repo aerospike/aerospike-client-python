@@ -67,7 +67,7 @@ class TestGrantPrivileges(object):
 
         assert status == 0
         time.sleep(1)
-        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
+        roles = self.client.admin_query_role("usr-sys-admin-test")
         assert roles == [
             {"code": 0, "ns": "", "set": ""},
             {"code": 1, "ns": "", "set": ""},
@@ -99,7 +99,7 @@ class TestGrantPrivileges(object):
 
         assert status == 0
         time.sleep(1)
-        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
+        roles = self.client.admin_query_role("usr-sys-admin-test")
         assert roles == [{"code": 0, "ns": "", "set": ""}, {"code": 1, "ns": "", "set": ""}, *privs]
 
         status = self.client.admin_revoke_privileges("usr-sys-admin-test", privs)
@@ -114,7 +114,7 @@ class TestGrantPrivileges(object):
 
         assert status == 0
         time.sleep(1)
-        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
+        roles = self.client.admin_query_role("usr-sys-admin-test")
         assert roles == [
             {"code": 0, "ns": "", "set": ""},
             {"code": 1, "ns": "", "set": ""},
@@ -135,7 +135,7 @@ class TestGrantPrivileges(object):
 
         assert status == 0
         time.sleep(1)
-        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
+        roles = self.client.admin_query_role("usr-sys-admin-test")
         assert roles == [
             {"code": 0, "ns": "", "set": ""},
             {"code": 1, "ns": "", "set": ""},
@@ -156,7 +156,7 @@ class TestGrantPrivileges(object):
 
         assert status == 0
         time.sleep(1)
-        roles = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
+        roles = self.client.admin_query_role("usr-sys-admin-test")
         assert roles == [
             {"code": 0, "ns": "", "set": ""},
             {"code": 1, "ns": "", "set": ""},

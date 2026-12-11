@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2026 Aerospike, Inc.
+ * Copyright 2013-2021 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -137,6 +137,22 @@ PyObject *AerospikeClient_Admin_Grant_Privileges(AerospikeClient *self,
 PyObject *AerospikeClient_Admin_Revoke_Privileges(AerospikeClient *self,
                                                   PyObject *args,
                                                   PyObject *kwds);
+/**
+ * Query a user defined role in the database.
+ *
+ *		client.admin_query_role(role, policy)
+ *
+ */
+PyObject *AerospikeClient_Admin_Query_Role(AerospikeClient *self,
+                                           PyObject *args, PyObject *kwds);
+/**
+ * Query all user defined roles in the database.
+ *
+ *		client.admin_query_roles(policy)
+ *
+ */
+PyObject *AerospikeClient_Admin_Query_Roles(AerospikeClient *self,
+                                            PyObject *args, PyObject *kwds);
 /**
  * Get a user defined role in the database.
  *

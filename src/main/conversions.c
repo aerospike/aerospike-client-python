@@ -275,6 +275,36 @@ as_status pyobject_to_as_privileges(as_error *err, PyObject *py_privileges,
     return err->code;
 }
 
+as_status as_role_array_to_pyobject_old(as_error *err, as_role **roles,
+                                        PyObject **py_as_roles, int roles_size)
+{
+    as_error_reset(err);
+    int i;
+
+    PyObject *py_roles = PyDict_New();
+    for (i = 0; i < roles_size; i++) {
+
+        PyObject *py_role = PyUnicode_FromString(roles[i]->name);
+        PyObject *py_privileges = PyList_New(0);
+
+        as_privilege_to_pyobject(err, roles[i]->privileges, py_privileges,
+                                 roles[i]->privileges_size);
+        if (err->code != AEROSPIKE_OK) {
+            Py_DECREF(py_role);
+            Py_DECREF(py_privileges);
+            break;
+        }
+
+        PyDict_SetItem(py_roles, py_role, py_privileges);
+
+        Py_DECREF(py_role);
+        Py_DECREF(py_privileges);
+    }
+    *py_as_roles = py_roles;
+
+    return err->code;
+}
+
 as_status as_role_array_to_pyobject(as_error *err, as_role **roles,
                                     PyObject **py_as_roles, int roles_size)
 {
@@ -527,6 +557,25 @@ CLEANUP_ON_ERROR:
         Py_DECREF(py_user_dict);
     }
 
+    return err->code;
+}
+
+as_status as_role_to_pyobject_old(as_error *err, as_role *role,
+                                  PyObject **py_as_role)
+{
+    as_error_reset(err);
+
+    PyObject *py_privileges = PyList_New(0);
+
+    as_privilege_to_pyobject(err, role->privileges, py_privileges,
+                             role->privileges_size);
+    if (err->code != AEROSPIKE_OK) {
+        goto END;
+    }
+
+    *py_as_role = py_privileges;
+
+END:
     return err->code;
 }
 

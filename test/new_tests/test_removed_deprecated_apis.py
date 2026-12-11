@@ -80,17 +80,5 @@ def test_legacy_operation_constants_are_exposed() -> None:
         assert hasattr(aerospike, f"_{name}")
 
 
-def test_removed_client_methods_are_not_exposed() -> None:
-    removed_methods = (
-        "admin_query_role",
-        "admin_query_roles",
-    )
-    for name in removed_methods:
-        assert not hasattr(aerospike.Client, name)
-
-    assert hasattr(aerospike.Client, "admin_get_role")
-    assert hasattr(aerospike.Client, "admin_get_roles")
-
-
 def test_removed_helper_api_is_not_exposed() -> None:
     assert "ttl" not in inspect.signature(operations.touch).parameters
