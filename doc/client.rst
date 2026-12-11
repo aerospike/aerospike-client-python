@@ -324,7 +324,7 @@ Record Commands
 
         .. testcode::
 
-            from aerospike_helpers.operations import operations, string_operations
+            from aerospike_helpers.operations import operations
 
             # Add name, update age, and return attributes
             keyTuple = ('test', 'demo', 6)
@@ -332,8 +332,8 @@ Record Commands
             ops = [
                 operations.increment("age", 1000),
                 operations.write("name", "J."),
-                string_operations.prepend("name", "Phillip "),
-                string_operations.append("name", " Fry"),
+                operations.prepend("name", "Phillip "),
+                operations.append("name", " Fry"),
                 operations.read("name"),
                 operations.read("career"),
                 operations.read("age")
@@ -350,7 +350,7 @@ Record Commands
 
             ('test', 'demo', 6, bytearray(b"..."))
             {'ttl': 2592000, 'gen': 2}
-            {'age': 1025, 'name': 'Phillip J. Fry', 'career': 'delivery boy'}
+            {'name': 'Phillip J. Fry', 'career': 'delivery boy', 'age': 1025}
 
         .. note::
 
@@ -366,8 +366,7 @@ Record Commands
         elements in the list will correspond to the order of the operations \
         from the input parameters.
 
-        Write operations normally do not return a ``(bin-name, result)`` tuple. Operations that require a
-        response for every operation, including string append and prepend, return ``None`` for write-only results.
+        Write operations or read operations that fail will not return a ``(bin-name, result)`` tuple.
 
         :param tuple key: a :ref:`aerospike_key_tuple` associated with the record.
         :param list list: See :ref:`aerospike_operation_helpers.operations`.
@@ -379,7 +378,7 @@ Record Commands
 
         .. testcode::
 
-            from aerospike_helpers.operations import operations, string_operations
+            from aerospike_helpers.operations import operations
 
             # Add name, update age, and return attributes
             keyTuple = ('test', 'demo', 7)
@@ -387,22 +386,21 @@ Record Commands
             ops = [
                 operations.increment("age", 1000),
                 operations.write("name", "J."),
-                string_operations.prepend("name", "Phillip "),
-                string_operations.append("name", " Fry"),
+                operations.prepend("name", "Phillip "),
+                operations.append("name", " Fry"),
                 operations.read("name"),
                 operations.read("career"),
                 operations.read("age")
             ]
             (key, meta, bins) = client.operate_ordered(keyTuple, ops)
 
-            # Same output for key and meta as operate().
-            # String operations cause every operation to return a bin-value pair.
-            # Write-only results are None.
+            # Same output for key and meta as operate()
+            # But read operations are outputted as bin-value pairs
             print(bins)
 
         .. testoutput::
 
-            [('age', None), ('name', None), ('name', None), ('name', None), ('name', 'Phillip J. Fry'), ('career', 'delivery boy'), ('age', 1025)]
+            [('name', 'Phillip J. Fry'), ('career', 'delivery boy'), ('age', 1025)]
 
         .. versionchanged:: 2.1.3
 
@@ -786,8 +784,7 @@ String Operations
 .. class:: Client
     :noindex:
 
-    .. note:: Use :mod:`aerospike_helpers.operations.string_operations` to compose string operations for
-        :meth:`~Client.operate` and :meth:`~Client.operate_ordered`.
+    .. note:: Please see :mod:`aerospike_helpers.operations.operations` for the new way to use string operations.
 
     .. method:: append(key, bin, val[, meta: dict[, policy: dict]])
 

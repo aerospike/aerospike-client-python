@@ -581,26 +581,17 @@ class TestVectorIntegration(object):
 
     # CLIENT-5845 test plan: PB-07
     @pytest.mark.parametrize(
-        "command, value, expected_exception",
-        [
-            ("append", "x", e.BinIncompatibleType),
-            ("append", b"\x00", e.BinIncompatibleType),
-            ("prepend", "x", e.BinIncompatibleType),
-            ("prepend", b"\x00", e.BinIncompatibleType),
-            ("increment", 1, e.BinIncompatibleType),
-        ],
+        "command, value",
+        [("append", "x"), ("append", b"\x00"), ("prepend", "x"), ("prepend", b"\x00"), ("increment", 1)],
     )
-    def test_modifying_vector_bin_raises_expected_error(
-        self, command: str, value: str | bytes | int, expected_exception: type[Exception]
-    ):
+    def test_modifying_vector_bin_raises_bin_incompatible_type(self, command, value):
         key = self._key("modify")
         vector = Vector.of_float32([0.5, 1.5])
         self.as_connection.put(key, {"embedding": vector})
         command_method = getattr(self.as_connection, command)
-        with pytest.raises(expected_exception):
+        with pytest.raises(e.BinIncompatibleType):
             command_method(key, "embedding", value)
-        _, _, bins = self.as_connection.get(key)
-        self._assert_same_vector(bins["embedding"], vector)
+        self._assert_same_vector(self.as_connection.get(key)[2]["embedding"], vector)
 
     # CLIENT-5845 test plan: PB-08
     # bytes.__new__() skips the client's checks, so these show that the client sends a malformed vector
