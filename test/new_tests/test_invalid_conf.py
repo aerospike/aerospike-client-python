@@ -241,6 +241,8 @@ class TestInvalidClientConfig(object):
     @pytest.mark.parametrize(
         "invalid_config, invalid_key, is_policy",
         [
+            ({"max_threads": 1}, "max_threads", False),
+            ({"policies": {"max_threads": 1}}, "max_threads", False),
             ({"policies": {"query": {"short_query": True}}}, "short_query", True),
         ],
     )

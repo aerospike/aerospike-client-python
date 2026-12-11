@@ -350,10 +350,6 @@ static PyMethodDef AerospikeClient_Type_Methods[] = {
      (PyCFunction)AerospikeClient_Admin_Revoke_Privileges,
      METH_VARARGS | METH_KEYWORDS,
      "Revoke privileges from a user defined role."},
-    {"admin_query_role", (PyCFunction)AerospikeClient_Admin_Query_Role,
-     METH_VARARGS | METH_KEYWORDS, "DEPRECATED Query a user defined role."},
-    {"admin_query_roles", (PyCFunction)AerospikeClient_Admin_Query_Roles,
-     METH_VARARGS | METH_KEYWORDS, "DEPRECATED Query all user defined roles."},
     {"admin_get_role", (PyCFunction)AerospikeClient_Admin_Get_Role,
      METH_VARARGS | METH_KEYWORDS, "Get a user defined role."},
     {"admin_get_roles", (PyCFunction)AerospikeClient_Admin_Get_Roles,
@@ -898,14 +894,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
 
         // This does not match documentation (should not be in policies),
         //  but leave it for now for customers who may be using it
-        PyObject *py_max_threads =
-            PyDict_GetItemString(py_policies, "max_threads");
-        if (py_max_threads && PyLong_Check(py_max_threads)) {
-            config.max_conns_per_node = PyLong_AsLong(py_max_threads);
-        }
-
-        // This does not match documentation (should not be in policies),
-        //  but leave it for now for customers who may be using it
         PyObject *py_thread_pool_size =
             PyDict_GetItemString(py_policies, "thread_pool_size");
         if (py_thread_pool_size && PyLong_Check(py_thread_pool_size)) {
@@ -1008,12 +996,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         PyDict_GetItemString(py_config, "thread_pool_size");
     if (py_thread_pool_size && PyLong_Check(py_thread_pool_size)) {
         config.thread_pool_size = PyLong_AsLong(py_thread_pool_size);
-    }
-
-    // max_threads (backward compatibility)
-    PyObject *py_max_threads = PyDict_GetItemString(py_config, "max_threads");
-    if (py_max_threads && PyLong_Check(py_max_threads)) {
-        config.max_conns_per_node = PyLong_AsLong(py_max_threads);
     }
 
     PyObject *py_min_conns_per_node =
