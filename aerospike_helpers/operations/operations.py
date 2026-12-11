@@ -20,7 +20,6 @@ Module with helper functions to create dictionaries used by:
 * Certain batched commands listed in :mod:`aerospike_helpers.batch.records`
 """
 import aerospike
-from typing import Any
 
 from aerospike_helpers.cdt_ctx import _cdt_ctx
 
@@ -71,7 +70,7 @@ def delete():
     }
 
 
-def append(bin_name: str, append_item: str | bytes | bytearray) -> dict[str, Any]:
+def append(bin_name, append_item):
     """Create an append operation dictionary.
 
     The append operation appends `append_item` to the value in bin_name.
@@ -89,7 +88,7 @@ def append(bin_name: str, append_item: str | bytes | bytearray) -> dict[str, Any
     return {"op": aerospike.OPERATOR_APPEND, "bin": bin_name, "val": append_item}
 
 
-def prepend(bin_name: str, prepend_item: str | bytes | bytearray) -> dict[str, Any]:
+def prepend(bin_name, prepend_item):
     """Create a prepend operation dictionary.
 
     The prepend operation prepends `prepend_item` to the value in bin_name.
