@@ -1,5 +1,5 @@
 ##########################################################################
-# Copyright 2013-2021 Aerospike, Inc.
+# Copyright 2013-2026 Aerospike, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,10 +19,7 @@ Module with helper functions to create dictionaries used by:
 * :mod:`aerospike.Client.operate` and :mod:`aerospike.Client.operate_ordered`
 * Certain batched commands listed in :mod:`aerospike_helpers.batch.records`
 """
-import warnings
-
 import aerospike
-from typing import Optional
 
 from aerospike_helpers.cdt_ctx import _cdt_ctx
 
@@ -124,23 +121,17 @@ def increment(bin_name, amount):
     return {"op": aerospike.OPERATOR_INCR, "bin": bin_name, "val": amount}
 
 
-def touch(ttl: Optional[int] = None):
+def touch() -> dict[str, int]:
     """Create a touch operation dictionary.
 
-    Using ttl here is deprecated. It should be set in the policy parameter for the operate method.
+    Set the record TTL with the ``ttl`` command-policy field passed to
+    :meth:`aerospike.Client.operate` or
+    :meth:`aerospike.Client.operate_ordered`.
 
-    Args:
-        ttl (int): Deprecated. The ttl that should be set for the record.
-            This should be set in the policy parameter passed to the operate or
-            operate_ordered methods.
     Returns:
         A dictionary to be passed to operate or operate_ordered.
     """
-    op_dict = {"op": aerospike.OPERATOR_TOUCH}
-    if ttl:
-        warnings.warn("TTL should be specified in the policy parameter for operate", DeprecationWarning)
-        op_dict["val"] = ttl
-    return op_dict
+    return {"op": aerospike.OPERATOR_TOUCH}
 
 
 def select_by_path(bin_name: str, ctx: list[_cdt_ctx], flags: int):
