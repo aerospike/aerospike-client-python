@@ -178,7 +178,6 @@ static struct module_constant_name_to_value module_constants[] = {
     {"AS_BOOL", .value.integer = SEND_BOOL_AS_AS_BOOL},
 
     {"INDEX_STRING", .value.integer = AS_INDEX_STRING},
-    {"INDEX_NUMERIC", .value.integer = AS_INDEX_NUMERIC},
     {"INDEX_GEO2DSPHERE", .value.integer = AS_INDEX_GEO2DSPHERE},
     {"INDEX_BLOB", .value.integer = AS_INDEX_BLOB},
     {"INDEX_INTEGER", .value.integer = AS_INDEX_INTEGER},
@@ -819,12 +818,13 @@ static struct type_name_to_creation_method py_module_types[] = {
     const char *array_name_prefix##_valid_keys[] = {__VA_ARGS__};              \
     PyObject *py_##array_name_prefix##_valid_keys = NULL;
 
+// clang-format off
 DEFINE_SET_OF_VALID_KEYS(
     client_config, "lua", "config_provider", "tls", "hosts", "shm",
     "serialization", "policies", "thread_pool_size", "max_threads",
     "min_conns_per_node", "max_conns_per_node", "max_error_rate",
     "error_rate_window", "connect_timeout", "use_shared_connection",
-    "send_bool_as", "compression_threshold", "tend_interval", "cluster_name",
+    "send_bool_as", "tend_interval", "cluster_name",
     "strict_types", "rack_aware", "rack_id", "rack_ids",
     "use_services_alternate", "max_socket_idle", "fail_if_not_connected",
     "user", "password", "validate_keys", "app_id", "force_single_node",
@@ -858,15 +858,17 @@ DEFINE_SET_OF_VALID_KEYS(client_config_lua, "system_path", "user_path", NULL
 
 )
 
+// clang-format off
 DEFINE_SET_OF_VALID_KEYS(client_config_policies, "read", "write", "apply",
                          "operate", "remove", "query", "scan", "batch",
                          "batch_remove", "batch_apply", "batch_write",
                          "batch_parent_write", "info", "admin", "txn_verify",
-                         "txn_roll", "total_timeout", "auth_mode",
-                         "login_timeout_ms", "key", "exists", "max_retries",
-                         "replica", "commit_level", "metrics", "read_mode_ap",
-                         "max_threads", "thread_pool_size", "socket_timeout",
+                         "txn_roll", "auth_mode",
+                         "login_timeout_ms",
+                         "metrics",
+                         "max_threads", "thread_pool_size",
                          NULL)
+// clang-format on
 
 DEFINE_SET_OF_VALID_KEYS(client_config_tls, "enable", "cafile", "capath",
                          "protocols", "cipher_suite", "keyfile", "keyfile_pw",
@@ -896,8 +898,8 @@ DEFINE_SET_OF_VALID_KEYS(info_policy, INFO_POLICY_KEYS, NULL
 )
 
 DEFINE_SET_OF_VALID_KEYS(query_policy, BASE_POLICY_KEYS, "deserialize",
-                         "replica", "short_query", "expected_duration",
-                         "partition_filter", NULL
+                         "replica", "expected_duration", "partition_filter",
+                         NULL
 
 )
 
@@ -986,7 +988,7 @@ DEFINE_SET_OF_VALID_KEYS(hll_policy, "flags", NULL)
 
 DEFINE_SET_OF_VALID_KEYS(admin_policy, "timeout", NULL)
 
-DEFINE_SET_OF_VALID_KEYS(record_metadata, "gen", "ttl", NULL)
+DEFINE_SET_OF_VALID_KEYS(record_metadata, "gen", NULL)
 
 // Use a struct to create pairs of pyobjects and list of strings defined above
 // When we initialize the module, we create sets for the valid keys that the client can use later

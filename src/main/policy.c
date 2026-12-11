@@ -497,10 +497,6 @@ as_status pyobject_to_policy_query(AerospikeClient *self, as_error *err,
         }
         POLICY_SET_FIELD(deserialize, bool);
         POLICY_SET_FIELD(replica, as_policy_replica);
-
-        // C client 6.0.0
-        POLICY_SET_FIELD(short_query, bool);
-
         POLICY_SET_FIELD(expected_duration, as_query_duration);
     }
 

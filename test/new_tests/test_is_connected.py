@@ -51,8 +51,7 @@ class TestIsConnected(object):
 
     def test_is_connected_after_close(self):
         """
-        Client call itself establishes connection.
-        Connect/Close are deprecated and it is no-op to client
+        Client construction establishes the connection.
         """
         self._connect()
         assert self.client.is_connected() is True

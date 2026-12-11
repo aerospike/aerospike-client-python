@@ -535,21 +535,13 @@ def test_query_invalid_expected_duration():
 # Some of these options may not be documented, but they are allowed in the code and customers may be using them
 def test_config_level_misc_options():
     config = copy.deepcopy(gconfig)
-    config["policies"]["total_timeout"] = 1
-    config["policies"]["max_retries"] = 1
-    config["policies"]["exists"] = aerospike.POLICY_EXISTS_CREATE
-    config["policies"]["replica"] = aerospike.POLICY_REPLICA_MASTER
-    config["policies"]["read_mode_ap"] = aerospike.POLICY_READ_MODE_AP_ALL
-    config["policies"]["commit_level"] = aerospike.POLICY_COMMIT_LEVEL_ALL
     config["policies"]["max_threads"] = 16
     config["policies"]["thread_pool_size"] = 16
-    config["policies"]["socket_timeout"] = 0
     config["thread_pool_size"] = 16
     config["max_threads"] = 16
     config["max_conns_per_node"] = 16
     config["connect_timeout"] = 16
     config["use_shared_connection"] = False
-    config["compression_threshold"] = 50
     config["cluster_name"] = "test"
     config["max_socket_idle"] = 20
     config["fail_if_not_connected"] = True
@@ -636,16 +628,11 @@ class TestConfigTTL:
         [
             {"meta": None},
             {"meta": {"gen": 10}},
-            {"meta": {"ttl": aerospike.TTL_CLIENT_DEFAULT, "gen": 10}},
             {"policy": None},
-            # {"policy": {}},
+            {"policy": {}},
         ]
     )
 
-    # Don't bother testing for DeprecationWarnings here since running Python with -W error flag can
-    # cause ClientError to be raised. It's too complicated to check both cases
-
-    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
     @ttl_param
     @pytest.mark.parametrize("api_method, kwargs, policy_name", [
         (
@@ -684,15 +671,10 @@ class TestConfigTTL:
     ])
     def test_apis_with_meta_parameter(self, config_ttl_setup, api_method, kwargs: dict, kwargs_with_ttl: dict):
         kwargs |= kwargs_with_ttl
-        try:
-            api_method(self.client, **kwargs)
-        except e.ClientError as exc:
-            # ClientError can be raised if the user runs Python with warnings treated as errors.
-            assert exc.msg == "meta[\"ttl\"] is deprecated and will be removed in the next client major release"
+        api_method(self.client, **kwargs)
 
         verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
 
-    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
     @ttl_param
     @pytest.mark.parametrize("policy_name", ["batch_write"])
     def test_batch_write_with_write_br(self, config_ttl_setup, kwargs_with_ttl):
@@ -702,10 +684,7 @@ class TestConfigTTL:
         batch_records = BatchRecords([
             Write(KEY, ops=ops, **kwargs_with_ttl)
         ])
-        try:
-            brs = self.client.batch_write(batch_records)
-        except e.ClientError as exc:
-            assert exc.msg == "meta[\"ttl\"] is deprecated and will be removed in the next client major release"
+        brs = self.client.batch_write(batch_records)
 
         # assert brs.result == 0
         for br in brs.batch_records:
@@ -768,7 +747,7 @@ class TestConfigTTL:
 
     @pytest.mark.parametrize("policy_name", ["write"])
     def test_query_client_default_ttl(self, config_ttl_setup):
-        # Tell scan to use client config's write policy ttl
+        # Tell query to use client config's write policy ttl
         query = self.client.query("test", "demo")
         query.ttl = aerospike.TTL_CLIENT_DEFAULT
         ops = [

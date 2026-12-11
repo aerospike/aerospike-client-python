@@ -157,7 +157,7 @@ static int AerospikeQuery_Where_Add(AerospikeQuery *self, PyObject *py_ctx,
         val1_str = strdup(buffer);
         val1 = (void *)val1_str;
     }
-    else if (in_datatype == AS_INDEX_NUMERIC) {
+    else if (in_datatype == AS_INDEX_INTEGER) {
         val1_int = pyobject_to_int64(py_val1);
         if (PyErr_Occurred()) {
             PyErr_Clear();
@@ -235,11 +235,11 @@ static int AerospikeQuery_Where_Add(AerospikeQuery *self, PyObject *py_ctx,
                                     bytes_size, true);
         }
     }
-    else if (in_datatype == AS_INDEX_NUMERIC ||
+    else if (in_datatype == AS_INDEX_INTEGER ||
              in_datatype == AS_INDEX_STRING ||
              in_datatype == AS_INDEX_GEO2DSPHERE) {
         if (predicate == AS_PREDICATE_RANGE &&
-            in_datatype == AS_INDEX_NUMERIC) {
+            in_datatype == AS_INDEX_INTEGER) {
             if (py_expr) {
                 as_query_where_with_exp(&self->query, exp_list, predicate,
                                         index_type, in_datatype, val1_int,

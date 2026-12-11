@@ -359,33 +359,17 @@ class TestQueryApply(object):
             query.execute_background()
         assert excinfo.value.msg == "Background query operations must be write-only. Use query for read-only operations."
 
-    def test_select_bins_then_add_ops_then_bg_query(self, query):
+    def test_select_bins_then_add_ops_raises_param_error(self, query):
         query.select(NON_EXISTENT_BIN_NAME)
-        with pytest.warns(DeprecationWarning) as record:
+        with pytest.raises(exception.ParamError) as excinfo:
             query.add_ops(WRITE_OPS)
-        assert "Operations and bin names are mutually exclusive" in record[0].message.args[0]
+        assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
-        job_id = query.execute_background()
-        wait_for_job_completion(self.as_connection, job_id, time_limit_secs=5)
-
-        query = self.as_connection.query(TEST_NS, TEST_SET)
-        records = query.results()
-        for _, _, bins in records:
-            assert bins[BIN_NAME] == 3
-
-    def test_add_ops_then_select_bins_then_bg_query(self, query):
+    def test_add_ops_then_select_bins_raises_param_error(self, query):
         query.add_ops(WRITE_OPS)
-        with pytest.warns(DeprecationWarning) as record:
+        with pytest.raises(exception.ParamError) as excinfo:
             query.select(NON_EXISTENT_BIN_NAME)
-        assert "Operations and bin names are mutually exclusive" in record[0].message.args[0]
-
-        job_id = query.execute_background()
-        wait_for_job_completion(self.as_connection, job_id, time_limit_secs=5)
-
-        query = self.as_connection.query(TEST_NS, TEST_SET)
-        records = query.results()
-        for _, _, bins in records:
-            assert bins[BIN_NAME] == 3
+        assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def test_add_ops_then_apply(self, query):
         query.add_ops(WRITE_OPS)
