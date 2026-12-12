@@ -34,13 +34,14 @@ class _Types:
 
 
 class BatchRecord:
-    """ BatchRecord provides the base fields for BatchRecord objects.
+    """ Per-record request and result fields shared by the batch methods.
 
-        BatchRecord should usually be read from as a result and not created by the user. Its subclasses can be used as
-        input to batch_write.
-        Client methods :meth:`~aerospike.Client.batch_apply`, :meth:`~aerospike.Client.batch_operate`,
-        :meth:`~aerospike.Client.batch_remove` with batch_records field as a list of these BatchRecord objects
-        containing the batch request results.
+        :meth:`~aerospike.Client.batch_read`, :meth:`~aerospike.Client.batch_operate`,
+        :meth:`~aerospike.Client.batch_apply`, and :meth:`~aerospike.Client.batch_remove`
+        return a :class:`BatchRecords` object containing one BatchRecord per key.
+        For :meth:`~aerospike.Client.batch_write`, supply :class:`Read`, :class:`Write`,
+        :class:`Apply`, or :class:`Remove` entries in :class:`BatchRecords`.
+        The client updates those entries in place.
 
         Attributes:
             key (:obj:`tuple`): The aerospike key to operate on.
@@ -71,6 +72,8 @@ class Write(BatchRecord):
             key (:obj:`tuple`): The aerospike key to send the command to.
             record (:obj:`tuple`): The record corresponding to the requested key.
             result (int): The status code of the command.
+            subcode (int): Server error detail subcode for this record, or zero when absent.
+            message (str | None): Server error detail message for this record, or :py:obj:`None` when absent.
             in_doubt (bool): Is it possible that the write command completed even though an error was generated. \
             This may be the case when a client error occurs (like timeout) after the command was sent \
             to the server.
@@ -127,6 +130,8 @@ class Read(BatchRecord):
             key (:obj:`tuple`): The aerospike key to send the command to.
             record (:obj:`tuple`): The record corresponding to the requested key.
             result (int): The status code of the command.
+            subcode (int): Server error detail subcode for this record, or zero when absent.
+            message (str | None): Server error detail message for this record, or :py:obj:`None` when absent.
             in_doubt (bool): Is it possible that the write command completed even though an error was generated. \
             This may be the case when a client error occurs (like timeout) after the command was sent \
             to the server.
@@ -189,6 +194,8 @@ class Apply(BatchRecord):
             args (:obj:`list`): List of arguments to pass to the UDF.
             record (:ref:`aerospike_record_tuple`): The record corresponding to the requested key.
             result (int): The status code of the command.
+            subcode (int): Server error detail subcode for this record, or zero when absent.
+            message (str | None): Server error detail message for this record, or :py:obj:`None` when absent.
             in_doubt (bool): Is it possible that the write command completed even though an error was generated. \
             This may be the case when a client error occurs (like timeout) after the command was sent \
             to the server.
@@ -207,9 +214,7 @@ class Apply(BatchRecord):
             # Create a batch Apply to apply UDF "test_func" to bin "a" from the record.
             # Assume that "test_func" takes a bin name string as an argument.
             # Assume the appropriate UDF module has already been registered.
-            import aerospike_helpers.operations as op
             from aerospike_helpers.batch.records import Apply
-
 
             module = "my_lua"
             function = "test_func"
@@ -242,6 +247,8 @@ class Remove(BatchRecord):
             key (:obj:`tuple`): The aerospike key to operate on.
             record (:ref:`aerospike_record_tuple`): The record corresponding to the requested key.
             result (int): The status code of the command.
+            subcode (int): Server error detail subcode for this record, or zero when absent.
+            message (str | None): Server error detail message for this record, or :py:obj:`None` when absent.
             in_doubt (bool): Is it possible that the write command completed even though an error was generated. \
             This may be the case when a client error occurs (like timeout) after the command was sent \
             to the server.
@@ -256,8 +263,7 @@ class Remove(BatchRecord):
         .. testcode::
 
             # Create a batch Remove to remove the record.
-            import aerospike_helpers.operations as op
-
+            from aerospike_helpers.batch.records import Remove
 
             namespace = "test"
             set = "demo"
