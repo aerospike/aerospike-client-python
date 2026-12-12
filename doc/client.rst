@@ -532,34 +532,29 @@ Batched Commands
 
     .. note::
 
-        The following batch methods will return a :class:`~aerospike_helpers.batch.records.BatchRecords` object with
-        a ``result`` value of ``0`` if one of the following is true:
+        The overall ``result`` on :class:`~aerospike_helpers.batch.records.BatchRecords` is ``0``
+        when all commands succeed or when the only failures are missing records or records filtered out
+        by an expression. Check the ``result`` of each entry in ``batch_records`` to see which commands succeeded.
 
-            * All commands are successful.
-            * One or more commands failed because:
-
-                - A record was filtered out by an expression
-                - The record was not found
-
-        Otherwise:
-
-            * If the Python client-layer's code throws an error, such as a connection error or parameter error, an exception will be raised.
-            * If the underlying C client throws an error, the returned :class:`~aerospike_helpers.batch.records.BatchRecords` object will have a ``result`` value equal to an
-              `as_status <https://aerospike.com/apidocs/c/dc/d42/as__status_8h.html>`_ error code. In this case, the
-              :class:`~aerospike_helpers.batch.records.BatchRecords` object has a list of batch records called ``batch_records``,
-              and each batch record contains the result of that command.
+        Other C client errors set the overall ``result`` to an
+        `as_status <https://aerospike.com/apidocs/c/dc/d42/as__status_8h.html>`_ error code.
+        Python client errors, such as invalid parameters, raise an exception.
 
     .. method:: batch_write(batch_records: BatchRecords, [policy_batch: dict]) -> BatchRecords
 
         Write/read multiple records for specified batch keys in one batch call.
 
         This method allows different sub-commands for each key in the batch.
-        The resulting status and operated bins are set in ``batch_records.results`` and ``batch_records.record``.
+        The client sets ``batch_records.result`` to the overall status. Each entry in
+        ``batch_records.batch_records`` has its own ``result`` status code. When the entry's
+        ``result`` is ``0``, its ``record`` contains the returned record tuple.
+        On error, ``subcode`` and ``message`` provide additional details when available.
+        If ``in_doubt`` is true, a write may have completed despite the error.
 
         :param BatchRecords batch_records: A :class:`~aerospike_helpers.batch.records.BatchRecords` object used to specify the operations to carry out.
         :param dict policy_batch: aerospike batch policy :ref:`aerospike_batch_policies`.
 
-        :return: A reference to the batch_records argument of type :class:`BatchRecords <aerospike_helpers.batch.records>`.
+        :return: The same :class:`~aerospike_helpers.batch.records.BatchRecords` object passed in, updated in place.
 
         :raises: A subclass of :exc:`~aerospike.exception.AerospikeError`. See note above :meth:`batch_write` for details.
 
@@ -568,8 +563,7 @@ Batched Commands
             from aerospike_helpers.batch import records as br
             from aerospike_helpers.operations import operations as op
 
-            # Keys
-            # Only insert two records with the first and second key
+            # Insert one record for each of the three keys.
             keyTuples = [
                 ('test', 'demo', 'Robert'),
                 ('test', 'demo', 'Daniel'),
@@ -608,11 +602,11 @@ Batched Commands
 
             client.batch_write(batchRecords)
 
-            # batch_write modifies its BatchRecords argument.
-            # Results for each BatchRecord will be set in the result, record, and in_doubt fields.
+            # Check each command's status before reading its record.
             for batchRecord in batchRecords.batch_records:
                 print(batchRecord.result)
-                print(batchRecord.record)
+                if batchRecord.result == 0:
+                    print(batchRecord.record)
             # Note how written bins return None if their values aren't read
             # And removed records have an empty bins dictionary
 
