@@ -57,8 +57,7 @@ PyObject *AerospikeClient_Get_Key_PartitionID_Invoke(AerospikeClient *self,
                         "Set should be a string or unicode.");
         goto CLEANUP;
     }
-    if (!PyUnicode_Check(py_key) && !PyLong_Check(py_key) &&
-        !PyByteArray_Check(py_key)) {
+    if (!is_digest_key_type(py_key)) {
         as_error_update(&err, AEROSPIKE_ERR_PARAM, "Key is invalid.");
         goto CLEANUP;
     }

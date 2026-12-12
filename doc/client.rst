@@ -1912,14 +1912,16 @@ Key Tuple
 
                 The set be created automatically if it does not exist.
 
-            * primary key (:class:`str`, :class:`int` or :class:`bytearray`)
+            * primary key (:class:`str`, :class:`int`, :class:`bytes` or :class:`bytearray`)
                 The value by which the client-side application identifies the record.
+                For an Aerospike string key, the client encodes a :class:`str` as UTF-8 or uses the contents of a :class:`bytes` object directly.
+                A :class:`bytearray` is an Aerospike blob key, so converting a :class:`bytes` key to :class:`bytearray` addresses a different record.
 
             * digest
                 The record's RIPEMD-160 digest.
 
-                The first three parts of the tuple get hashed through RIPEMD-160, \
-                and the digest used by the clients and cluster nodes to locate the record. \
+                The client hashes the set name, key type and key value.
+                The namespace and resulting digest locate the record.
                 A key tuple is also valid if it has the digest part filled and the primary key part set to :py:obj:`None`.
 
     The following code example shows:
