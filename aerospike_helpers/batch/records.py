@@ -104,8 +104,9 @@ class Write(BatchRecord):
                 op.read(bin_name)
             ]
 
-            meta={"gen": 1, "ttl": aerospike.TTL_NEVER_EXPIRE}
-            bw = Write(key, ops, meta=meta)
+            meta = {"gen": 1}
+            policy = {"ttl": aerospike.TTL_NEVER_EXPIRE}
+            bw = Write(key, ops, meta=meta, policy=policy)
         """
         super().__init__(key)
         self.ops = ops
@@ -146,7 +147,6 @@ class Read(BatchRecord):
         .. testcode::
 
             # Create a batch Read to read bin "a" from the record.
-            import aerospike
             from aerospike_helpers.operations import operations as op
             from aerospike_helpers.batch.records import Read
 
@@ -161,7 +161,7 @@ class Read(BatchRecord):
                 op.read(bin_name)
             ]
 
-            meta={"gen": 1, "ttl": aerospike.TTL_NEVER_EXPIRE}
+            meta = {"gen": 1}
             br = Read(key, ops, meta=meta)
         """
         super().__init__(key)

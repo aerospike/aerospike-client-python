@@ -620,10 +620,6 @@ class TestConfigTTL:
         ]
     )
 
-    # Don't bother testing for DeprecationWarnings here since running Python with -W error flag can
-    # cause ClientError to be raised. It's too complicated to check both cases
-
-    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
     @ttl_param
     @pytest.mark.parametrize("api_method, kwargs, policy_name", [
         (
@@ -662,15 +658,10 @@ class TestConfigTTL:
     ])
     def test_apis_with_meta_parameter(self, config_ttl_setup, api_method, kwargs: dict, kwargs_with_ttl: dict):
         kwargs |= kwargs_with_ttl
-        try:
-            api_method(self.client, **kwargs)
-        except e.ClientError as exc:
-            # ClientError can be raised if the user runs Python with warnings treated as errors.
-            assert exc.msg == "meta[\"ttl\"] is deprecated and will be removed in the next client major release"
+        api_method(self.client, **kwargs)
 
         verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
 
-    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
     @ttl_param
     @pytest.mark.parametrize("policy_name", ["batch_write"])
     def test_batch_write_with_write_br(self, config_ttl_setup, kwargs_with_ttl):
@@ -680,10 +671,7 @@ class TestConfigTTL:
         batch_records = BatchRecords([
             Write(KEY, ops=ops, **kwargs_with_ttl)
         ])
-        try:
-            brs = self.client.batch_write(batch_records)
-        except e.ClientError as exc:
-            assert exc.msg == "meta[\"ttl\"] is deprecated and will be removed in the next client major release"
+        brs = self.client.batch_write(batch_records)
 
         # assert brs.result == 0
         for br in brs.batch_records:

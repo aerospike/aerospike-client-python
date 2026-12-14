@@ -2445,10 +2445,6 @@ void initialize_bin_for_strictypes(AerospikeClient *self, as_error *err,
     strcpy(binop_bin->name, bin);
 }
 
-#define META_TTL_DEPRECATION_MESSAGE                                           \
-    "meta[\"ttl\"] is deprecated and will be removed in "                      \
-    "the next client major release."
-
 /**
  *******************************************************************************************************
  * This function checks for metadata and if present set it into the
