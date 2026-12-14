@@ -64,10 +64,14 @@ class NamespaceMetrics:
     Latency histogram counts are cumulative and not reset on each metrics snapshot interval.
 
     Attributes:
-        ns (str): namespace. A batch is recorded under the namespace of its keys. An empty string is only used for
-            a batch request to a node that has keys in more than one namespace.
-        bytes_in (int): Bytes received from the server. Only commands that succeed add bytes.
-        bytes_out (int): Bytes sent to the server. Only commands that succeed add bytes.
+        ns (str): namespace. A batch is recorded under the namespace of its keys. If a node's part of a batch has
+            keys in more than one namespace, its latency, errors and timeouts are recorded under an empty string.
+        bytes_in (int): Bytes received from the server. Only commands that succeed add bytes. If a node's part of a
+            batch has keys in more than one namespace, its bytes are split between those namespaces in proportion to
+            the size of their rows.
+        bytes_out (int): Bytes sent to the server. Only commands that succeed add bytes. If a node's part of a
+            batch has keys in more than one namespace, its bytes are split between those namespaces in proportion to
+            the size of their rows.
         error_count (int): {}
         timeout_count (int): {}
         key_busy_count (int): {}
