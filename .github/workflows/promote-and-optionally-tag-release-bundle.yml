@@ -45,7 +45,7 @@ jobs:
       env:
         RELEASE_BUNDLE_TAG: ${{ inputs.release-bundle-tag }}
 
-    - uses: aerospike/shared-workflows/.github/actions/promote-release-bundle@df68d17cd7b577287b56cbbca5621a5cea0bf803
+    - uses: aerospike/shared-workflows/.github/actions/promote-release-bundle@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
       with:
         bundle-name: ${{ env.RELEASE_BUNDLE_NAME }}
         version: ${{ env.RELEASE_BUNDLE_VERSION }}

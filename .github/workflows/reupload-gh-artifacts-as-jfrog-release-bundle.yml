@@ -21,7 +21,7 @@ jobs:
     outputs:
       artifact-name: ${{ env.ARTIFACT_NAME }}
     steps:
-    - uses: aerospike/shared-workflows/.github/actions/collect-build-artifacts@df68d17cd7b577287b56cbbca5621a5cea0bf803
+    - uses: aerospike/shared-workflows/.github/actions/collect-build-artifacts@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
       with:
         # This is the default name, but setting here explicitly in case updating this composite action causes artifact name
         # to change unexpectedly.
@@ -67,7 +67,7 @@ jobs:
     needs: [
       reupload-artifacts-as-one-artifact-in-github
     ]
-    uses: aerospike/shared-workflows/.github/workflows/reusable_deploy-artifacts.yaml@49381314f7afd64afb580b77bab8ac263040c27e
+    uses: aerospike/shared-workflows/.github/workflows/reusable_deploy-artifacts.yaml@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
     with:
       jf-project: ${{ vars.JFROG_PROJECT_FOR_CLIENT_TEAM }}
       jf-build-name: ${{ vars.JFROG_BUILD_NAME }}
@@ -76,7 +76,6 @@ jobs:
       jf-build-id: ${{ inputs.jfrog_build_id }}
       jf-metadata-build-id: ${{ inputs.jfrog_build_id }}-buildinfo
       version: ${{ inputs.next_release_version }}
-      gh-workflows-ref: 49381314f7afd64afb580b77bab8ac263040c27e
       dry-run: false
     permissions:
       contents: read
@@ -87,7 +86,7 @@ jobs:
     needs: [
       upload-artifacts-to-jfrog
     ]
-    uses: aerospike/shared-workflows/.github/workflows/reusable_create-release-bundle.yaml@df68d17cd7b577287b56cbbca5621a5cea0bf803
+    uses: aerospike/shared-workflows/.github/workflows/reusable_create-release-bundle.yaml@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
     with:
       jf-project: ${{ vars.JFROG_PROJECT_FOR_CLIENT_TEAM }}
       jf-build-names: |
@@ -95,7 +94,6 @@ jobs:
       jf-bundle-name: ${{ vars.JFROG_RELEASE_BUNDLE_NAME }}
       # JFrog release bundle version
       version: ${{ inputs.next_release_version }}
-      gh-workflows-ref: df68d17cd7b577287b56cbbca5621a5cea0bf803 # Should match the version in your 'uses:' line
     permissions:
       contents: read
       id-token: write

@@ -278,7 +278,7 @@ jobs:
       run: pip install ./*.whl
 
     - if: ${{ matrix.test == 'doctest' || endsWith(matrix.test, 'code-examples') }}
-      uses: aerospike/shared-workflows/.github/actions/setup-aerospike-server@b4b1e9dc89314a2d542f9d6fe0ee150ad06f9860 # v5.0.0
+      uses: aerospike/shared-workflows/.github/actions/setup-aerospike-server@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
       with:
         num-nodes: 1
         oidc-provider: ${{ vars.OIDC_PROVIDER_NAME }}
@@ -444,7 +444,7 @@ jobs:
         pattern: ${{ vars.GH_ARTIFACT_NAME_PREFIX_FOR_BUILDS }}-${{ env.LOWEST_SUPPORTED_PY_VERSION }}-${{ env.PLATFORM_TAG }}
 
     - id: setup-aerospike-server
-      uses: aerospike/shared-workflows/.github/actions/setup-aerospike-server@b4b1e9dc89314a2d542f9d6fe0ee150ad06f9860 # v5.0.0
+      uses: aerospike/shared-workflows/.github/actions/setup-aerospike-server@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
       with:
         enable-security: ${{ startsWith(matrix.test-script-args, './test-user-agent-e2e.bash true') }}
         num-nodes: 1
