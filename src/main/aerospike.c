@@ -898,8 +898,8 @@ DEFINE_SET_OF_VALID_KEYS(info_policy, INFO_POLICY_KEYS, NULL
 )
 
 DEFINE_SET_OF_VALID_KEYS(query_policy, BASE_POLICY_KEYS, "deserialize",
-                         "replica", "short_query", "expected_duration",
-                         "partition_filter", NULL
+                         "replica", "expected_duration", "partition_filter",
+                         NULL
 
 )
 
