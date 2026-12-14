@@ -243,6 +243,8 @@ class TestInvalidClientConfig(object):
         [
             ({"max_threads": 1}, "max_threads", False),
             ({"policies": {"max_threads": 1}}, "max_threads", False),
+            ({"policies": {"socket_timeout": 1}}, "socket_timeout", False),
+            ({"policies": {"read_mode_ap": aerospike.POLICY_READ_MODE_AP_ALL}}, "read_mode_ap", False),
             ({"policies": {"query": {"short_query": True}}}, "short_query", True),
         ],
     )
