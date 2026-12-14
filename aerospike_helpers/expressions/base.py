@@ -1,5 +1,5 @@
 ##########################################################################
-# Copyright 2013-2021 Aerospike, Inc.
+# Copyright 2013-2026 Aerospike, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -823,7 +823,6 @@ class CmpRegex(_BaseExpr):
     _op = _ExprOp.CMP_REGEX
 
     def __init__(self, options: int, regex_str: str, cmp_str: Union[_BaseExpr, str]):
-
         """Args:
             options (int) :ref:`regex_constants`: One of the aerospike regex constants, :ref:`regex_constants`.
             regex_str (str): POSIX regex string.
