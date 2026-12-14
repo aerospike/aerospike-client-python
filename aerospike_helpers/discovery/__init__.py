@@ -96,7 +96,7 @@ class SeedCandidateProvider(ABC):
         because the client can connect again. It runs in the thread that destroys the client, or on
         the discovery thread if a refresh is still running then. A provider that a registered factory
         built is the exception: :meth:`aerospike.Client.close` closes it, and the factory builds a new
-        provider when the client connects again. Exceptions raised by this method are
-        ignored. A provider object that several clients are given is closed by each of them, while the
-        other clients can still call it. The default implementation does nothing.
+        provider when the client connects again. An exception raised by this method is passed to
+        :func:`sys.unraisablehook` and does not propagate. A provider object that several clients are given is
+        closed by each of them, while the other clients can still call it. The default implementation does nothing.
         """
