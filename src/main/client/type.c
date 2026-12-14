@@ -896,6 +896,41 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
             }
         }
 
+        PyObject *py_sock_timeout =
+            PyDict_GetItemString(py_policies, "socket_timeout");
+        if (py_sock_timeout && PyLong_Check(py_sock_timeout)) {
+            long long_timeout = PyLong_AsLong(py_sock_timeout);
+
+            config.policies.write.base.socket_timeout = long_timeout;
+            config.policies.read.base.socket_timeout = long_timeout;
+            config.policies.apply.base.socket_timeout = long_timeout;
+            config.policies.operate.base.socket_timeout = long_timeout;
+            config.policies.query.base.socket_timeout = long_timeout;
+            config.policies.scan.base.socket_timeout = long_timeout;
+            config.policies.remove.base.socket_timeout = long_timeout;
+            config.policies.batch.base.socket_timeout = long_timeout;
+        }
+
+        PyObject *py_ap_read_mode =
+            PyDict_GetItemString(py_policies, "read_mode_ap");
+        if (py_ap_read_mode && PyLong_Check(py_ap_read_mode)) {
+            as_policy_read_mode_ap ap_read_mode =
+                (as_policy_read_mode_ap)PyLong_AsLong(py_ap_read_mode);
+            config.policies.read.read_mode_ap = ap_read_mode;
+            config.policies.operate.read_mode_ap = ap_read_mode;
+            config.policies.batch.read_mode_ap = ap_read_mode;
+        }
+
+        PyObject *py_sc_read_mode =
+            PyDict_GetItemString(py_policies, "read_mode_sc");
+        if (py_sc_read_mode && PyLong_Check(py_sc_read_mode)) {
+            as_policy_read_mode_sc sc_read_mode =
+                (as_policy_read_mode_sc)PyLong_AsLong(py_sc_read_mode);
+            config.policies.read.read_mode_sc = sc_read_mode;
+            config.policies.operate.read_mode_sc = sc_read_mode;
+            config.policies.batch.read_mode_sc = sc_read_mode;
+        }
+
         // This does not match documentation (should not be in policies),
         //  but leave it for now for customers who may be using it
         PyObject *py_max_threads =
