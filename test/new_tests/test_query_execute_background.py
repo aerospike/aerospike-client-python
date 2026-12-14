@@ -70,33 +70,10 @@ class TestQueryApply(object):
         # This makes sure that the execute background query doesn't interfere with any following tests
         wait_for_job_completion(self.as_connection, res, time_limit_secs=5)
 
-    def test_background_with_ttl(self, insert_records):
-        """
-        Ensure that ttl is set for the record found with background query
-        """
-        query: aerospike.Query = self.as_connection.query(TEST_NS, TEST_SET)
-        query.ttl = 5000
-        user_key = 4
-        bin_name = "number"
-        query.where(predicates.equals(bin_name, user_key))
-        ops = [
-            operations.increment(bin_name, 1)
-        ]
-        query.add_ops(ops)
-        job_id = query.execute_background()
-        print(job_id)
-
-        wait_for_job_completion(self.as_connection, job_id, time_limit_secs=5)
-
-        key = (TEST_NS, TEST_SET, 4)
-        _, meta = self.as_connection.exists(key)
-        # Account for clock skew
-        skew_tolerance_secs = 50
-        assert meta["ttl"] in range(query.ttl - skew_tolerance_secs, query.ttl + skew_tolerance_secs)
-
     @pytest.mark.parametrize(
         "query_ttl, policy_ttl, expected_ttl",
         [
+            pytest.param(5000, None, 5000, id="query_ttl"),
             pytest.param(aerospike.TTL_CLIENT_DEFAULT, 5000, 5000, id="client_default_uses_policy_ttl"),
             # The record keeps the TTL it had before the background query
             pytest.param(aerospike.TTL_DONT_UPDATE, None, 3000, id="dont_update_keeps_ttl"),
@@ -104,7 +81,7 @@ class TestQueryApply(object):
             pytest.param(6000, 5000, 6000, id="query_ttl_overrides_policy_ttl"),
         ]
     )
-    def test_background_ops_ttl(self, insert_records, query_ttl, policy_ttl, expected_ttl):
+    def test_background_with_ttl(self, insert_records, query_ttl, policy_ttl, expected_ttl):
         """
         Ensure that a background query with operations sets the TTL from Query.ttl, and uses the ttl of the
         write policy passed to execute_background() only when Query.ttl is TTL_CLIENT_DEFAULT.

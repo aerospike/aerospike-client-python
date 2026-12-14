@@ -82,7 +82,7 @@ class TestScanApply(object):
             pytest.param(6000, 5000, 6000, id="scan_ttl_overrides_policy_ttl"),
         ]
     )
-    def test_background_ops_ttl(self, scan_ttl, policy_ttl, expected_ttl):
+    def test_background_with_ttl(self, scan_ttl, policy_ttl, expected_ttl):
         """
         Ensure that a background scan with operations sets the TTL from Scan.ttl, and uses the ttl of the
         scan policy passed to execute_background() only when Scan.ttl is TTL_CLIENT_DEFAULT.
