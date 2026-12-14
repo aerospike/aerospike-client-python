@@ -121,33 +121,65 @@ static as_status invertIfSpecified(as_error *err, PyObject *op_dict,
                                    uint64_t *return_value);
 /**
  *******************************************************************************************************
- * This function will check whether operation can be performed
- * based on operation and value type.
+ * Create a one-operation Python list used by the Client helpers.
  *
- * @param py_list               The List.
  * @param operation             The operation to perform.
  * @param py_bin                The bin name to perform operation.
  * @param py_value              The value to perform operation.
- * @param py_initial_val        The initial value for increment operation.
  *
- * Returns 0 if operation can be performed.
+ * Returns a new list on success, or NULL on allocation failure.
  *******************************************************************************************************
  */
-PyObject *create_pylist(PyObject *py_list, long operation, PyObject *py_bin,
-                        PyObject *py_value)
+static PyObject *create_pylist(long operation, PyObject *py_bin,
+                               PyObject *py_value)
 {
-    PyObject *dict = PyDict_New();
-    py_list = PyList_New(0);
-    PyDict_SetItemString(dict, "op", PyLong_FromLong(operation));
-    if (operation != AS_OPERATOR_TOUCH) {
-        PyDict_SetItemString(dict, "bin", py_bin);
+    PyObject *py_dict = PyDict_New();
+    if (!py_dict) {
+        return NULL;
     }
-    PyDict_SetItemString(dict, "val", py_value);
 
-    PyList_Append(py_list, dict);
-    Py_DECREF(dict);
+    PyObject *py_list = PyList_New(0);
+    if (!py_list) {
+        Py_DECREF(py_dict);
+        return NULL;
+    }
+
+    PyObject *py_operation = PyLong_FromLong(operation);
+    if (!py_operation) {
+        goto CLEANUP;
+    }
+
+    int retval = PyDict_SetItemString(py_dict, "op", py_operation);
+    Py_DECREF(py_operation);
+    if (retval == -1) {
+        goto CLEANUP;
+    }
+
+    if (py_bin) {
+        retval = PyDict_SetItemString(py_dict, "bin", py_bin);
+        if (retval == -1) {
+            goto CLEANUP;
+        }
+    }
+
+    retval = PyDict_SetItemString(py_dict, "val", py_value);
+    if (retval == -1) {
+        goto CLEANUP;
+    }
+
+    retval = PyList_Append(py_list, py_dict);
+    Py_DECREF(py_dict);
+    if (retval == -1) {
+        Py_DECREF(py_list);
+        return NULL;
+    }
 
     return py_list;
+
+CLEANUP:
+    Py_DECREF(py_dict);
+    Py_DECREF(py_list);
+    return NULL;
 }
 
 /**
@@ -1339,8 +1371,13 @@ PyObject *AerospikeClient_Append(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    PyObject *py_list = NULL;
-    py_list = create_pylist(py_list, AS_OPERATOR_APPEND, py_bin, py_append_str);
+    PyObject *py_list =
+        create_pylist(AS_OPERATOR_APPEND, py_bin, py_append_str);
+    if (!py_list) {
+        as_key_destroy(&key);
+        return NULL;
+    }
+
     py_result = AerospikeClient_Operate_Invoke(self, &err, &key, py_list,
                                                py_meta, py_policy);
 
@@ -1386,9 +1423,13 @@ PyObject *AerospikeClient_Prepend(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    PyObject *py_list = NULL;
-    py_list =
-        create_pylist(py_list, AS_OPERATOR_PREPEND, py_bin, py_prepend_str);
+    PyObject *py_list =
+        create_pylist(AS_OPERATOR_PREPEND, py_bin, py_prepend_str);
+    if (!py_list) {
+        as_key_destroy(&key);
+        return NULL;
+    }
+
     py_result = AerospikeClient_Operate_Invoke(self, &err, &key, py_list,
                                                py_meta, py_policy);
 
@@ -1434,8 +1475,13 @@ PyObject *AerospikeClient_Increment(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    PyObject *py_list = NULL;
-    py_list = create_pylist(py_list, AS_OPERATOR_INCR, py_bin, py_offset_value);
+    PyObject *py_list =
+        create_pylist(AS_OPERATOR_INCR, py_bin, py_offset_value);
+    if (!py_list) {
+        as_key_destroy(&key);
+        return NULL;
+    }
+
     py_result = AerospikeClient_Operate_Invoke(self, &err, &key, py_list,
                                                py_meta, py_policy);
 
@@ -1466,6 +1512,7 @@ PyObject *AerospikeClient_Touch(AerospikeClient *self, PyObject *args,
     BASE_VARIABLES
     PyObject *py_touchvalue = NULL;
     PyObject *py_bin = NULL;
+    bool py_touchvalue_created = false;
 
     // Python Function Keyword Arguments
     static char *kwlist[] = {"key", "val", "meta", "policy", NULL};
@@ -1483,10 +1530,22 @@ PyObject *AerospikeClient_Touch(AerospikeClient *self, PyObject *args,
 
     if (py_touchvalue == NULL) {
         py_touchvalue = PyLong_FromLong(0);
+        if (!py_touchvalue) {
+            as_key_destroy(&key);
+            return NULL;
+        }
+        py_touchvalue_created = true;
     }
 
-    PyObject *py_list = NULL;
-    py_list = create_pylist(py_list, AS_OPERATOR_TOUCH, NULL, py_touchvalue);
+    PyObject *py_list = create_pylist(AS_OPERATOR_TOUCH, NULL, py_touchvalue);
+    if (py_touchvalue_created) {
+        Py_DECREF(py_touchvalue);
+    }
+    if (!py_list) {
+        as_key_destroy(&key);
+        return NULL;
+    }
+
     py_result = AerospikeClient_Operate_Invoke(self, &err, &key, py_list,
                                                py_meta, py_policy);
 
