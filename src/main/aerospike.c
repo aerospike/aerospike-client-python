@@ -178,7 +178,6 @@ static struct module_constant_name_to_value module_constants[] = {
     {"AS_BOOL", .value.integer = SEND_BOOL_AS_AS_BOOL},
 
     {"INDEX_STRING", .value.integer = AS_INDEX_STRING},
-    {"INDEX_NUMERIC", .value.integer = AS_INDEX_NUMERIC},
     {"INDEX_GEO2DSPHERE", .value.integer = AS_INDEX_GEO2DSPHERE},
     {"INDEX_BLOB", .value.integer = AS_INDEX_BLOB},
     {"INDEX_INTEGER", .value.integer = AS_INDEX_INTEGER},
