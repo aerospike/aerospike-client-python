@@ -350,10 +350,6 @@ static PyMethodDef AerospikeClient_Type_Methods[] = {
      (PyCFunction)AerospikeClient_Admin_Revoke_Privileges,
      METH_VARARGS | METH_KEYWORDS,
      "Revoke privileges from a user defined role."},
-    {"admin_query_role", (PyCFunction)AerospikeClient_Admin_Query_Role,
-     METH_VARARGS | METH_KEYWORDS, "DEPRECATED Query a user defined role."},
-    {"admin_query_roles", (PyCFunction)AerospikeClient_Admin_Query_Roles,
-     METH_VARARGS | METH_KEYWORDS, "DEPRECATED Query all user defined roles."},
     {"admin_get_role", (PyCFunction)AerospikeClient_Admin_Get_Role,
      METH_VARARGS | METH_KEYWORDS, "Get a user defined role."},
     {"admin_get_roles", (PyCFunction)AerospikeClient_Admin_Get_Roles,
@@ -896,112 +892,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
             }
         }
 
-        //global defaults setting
-        PyObject *py_key_policy = PyDict_GetItemString(py_policies, "key");
-        if (py_key_policy && PyLong_Check(py_key_policy)) {
-            long long_key_policy = PyLong_AsLong(py_key_policy);
-            config.policies.read.key = long_key_policy;
-            config.policies.write.key = long_key_policy;
-            config.policies.apply.key = long_key_policy;
-            config.policies.operate.key = long_key_policy;
-            config.policies.remove.key = long_key_policy;
-        }
-
-        PyObject *py_sock_timeout =
-            PyDict_GetItemString(py_policies, "socket_timeout");
-        if (py_sock_timeout && PyLong_Check(py_sock_timeout)) {
-            long long_timeout = PyLong_AsLong(py_sock_timeout);
-
-            config.policies.write.base.socket_timeout = long_timeout;
-            config.policies.read.base.socket_timeout = long_timeout;
-            config.policies.apply.base.socket_timeout = long_timeout;
-            config.policies.operate.base.socket_timeout = long_timeout;
-            config.policies.query.base.socket_timeout = long_timeout;
-            config.policies.scan.base.socket_timeout = long_timeout;
-            config.policies.remove.base.socket_timeout = long_timeout;
-            config.policies.batch.base.socket_timeout = long_timeout;
-        }
-
-        PyObject *py_total_timeout =
-            PyDict_GetItemString(py_policies, "total_timeout");
-        if (py_total_timeout && PyLong_Check(py_total_timeout)) {
-            long long_total_timeout = PyLong_AsLong(py_total_timeout);
-
-            config.policies.write.base.total_timeout = long_total_timeout;
-            config.policies.read.base.total_timeout = long_total_timeout;
-            config.policies.apply.base.total_timeout = long_total_timeout;
-            config.policies.operate.base.total_timeout = long_total_timeout;
-            config.policies.query.base.total_timeout = long_total_timeout;
-            config.policies.scan.base.total_timeout = long_total_timeout;
-            config.policies.remove.base.total_timeout = long_total_timeout;
-            config.policies.batch.base.total_timeout = long_total_timeout;
-        }
-
-        PyObject *py_max_retry =
-            PyDict_GetItemString(py_policies, "max_retries");
-        if (py_max_retry && PyLong_Check(py_max_retry)) {
-            long long_max_retries = PyLong_AsLong(py_max_retry);
-            config.policies.write.base.max_retries = long_max_retries;
-            config.policies.read.base.max_retries = long_max_retries;
-            config.policies.apply.base.max_retries = long_max_retries;
-            config.policies.operate.base.max_retries = long_max_retries;
-            config.policies.query.base.max_retries = long_max_retries;
-            config.policies.scan.base.max_retries = long_max_retries;
-            config.policies.remove.base.max_retries = long_max_retries;
-            config.policies.batch.base.max_retries = long_max_retries;
-        }
-
-        PyObject *py_replica = PyDict_GetItemString(py_policies, "replica");
-        if (py_replica && PyLong_Check(py_replica)) {
-            long long_replica = PyLong_AsLong(py_replica);
-            config.policies.read.replica = long_replica;
-            config.policies.write.replica = long_replica;
-            config.policies.apply.replica = long_replica;
-            config.policies.operate.replica = long_replica;
-            config.policies.remove.replica = long_replica;
-            config.policies.batch.replica = long_replica;
-            config.policies.scan.replica = long_replica;
-            config.policies.query.replica = long_replica;
-        }
-
-        PyObject *py_ap_read_mode =
-            PyDict_GetItemString(py_policies, "read_mode_ap");
-        if (py_ap_read_mode && PyLong_Check(py_ap_read_mode)) {
-            as_policy_read_mode_ap ap_read_mode =
-                (as_policy_read_mode_ap)PyLong_AsLong(py_ap_read_mode);
-            config.policies.read.read_mode_ap = ap_read_mode;
-            config.policies.operate.read_mode_ap = ap_read_mode;
-            config.policies.batch.read_mode_ap = ap_read_mode;
-        }
-
-        PyObject *py_sc_read_mode =
-            PyDict_GetItemString(py_policies, "read_mode_sc");
-        if (py_sc_read_mode && PyLong_Check(py_sc_read_mode)) {
-            as_policy_read_mode_sc sc_read_mode =
-                (as_policy_read_mode_sc)PyLong_AsLong(py_sc_read_mode);
-            config.policies.read.read_mode_sc = sc_read_mode;
-            config.policies.operate.read_mode_sc = sc_read_mode;
-            config.policies.batch.read_mode_sc = sc_read_mode;
-        }
-
-        PyObject *py_commit_level =
-            PyDict_GetItemString(py_policies, "commit_level");
-        if (py_commit_level && PyLong_Check(py_commit_level)) {
-            long long_commit_level = PyLong_AsLong(py_commit_level);
-            config.policies.write.commit_level = long_commit_level;
-            config.policies.apply.commit_level = long_commit_level;
-            config.policies.operate.commit_level = long_commit_level;
-            config.policies.remove.commit_level = long_commit_level;
-        }
-
-        // This does not match documentation (should not be in policies),
-        //  but leave it for now for customers who may be using it
-        PyObject *py_max_threads =
-            PyDict_GetItemString(py_policies, "max_threads");
-        if (py_max_threads && PyLong_Check(py_max_threads)) {
-            config.max_conns_per_node = PyLong_AsLong(py_max_threads);
-        }
-
         // This does not match documentation (should not be in policies),
         //  but leave it for now for customers who may be using it
         PyObject *py_thread_pool_size =
@@ -1106,12 +996,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         PyDict_GetItemString(py_config, "thread_pool_size");
     if (py_thread_pool_size && PyLong_Check(py_thread_pool_size)) {
         config.thread_pool_size = PyLong_AsLong(py_thread_pool_size);
-    }
-
-    // max_threads (backward compatibility)
-    PyObject *py_max_threads = PyDict_GetItemString(py_config, "max_threads");
-    if (py_max_threads && PyLong_Check(py_max_threads)) {
-        config.max_conns_per_node = PyLong_AsLong(py_max_threads);
     }
 
     PyObject *py_min_conns_per_node =

@@ -1541,27 +1541,6 @@ user\'s roles. Users are assigned roles, which are collections of \
 
         :raises: one of the :exc:`~aerospike.exception.AdminError` subclasses.
 
-    .. method:: admin_query_role(role[, policy: dict]) -> list
-
-        Get the :class:`list` of privileges associated with a role.
-
-        :param str role: the name of the role.
-        :param dict policy: See :ref:`aerospike_admin_policies`.
-
-        :return: a :class:`list` of :ref:`aerospike_privilege_dict`.
-
-        :raises: one of the :exc:`~aerospike.exception.AdminError` subclasses.
-
-    .. method:: admin_query_roles([policy: dict]) -> dict
-
-        Get all named roles and their privileges.
-
-        :param dict policy: optional :ref:`aerospike_admin_policies`.
-
-        :return: a :class:`dict` of :ref:`aerospike_privilege_dict` keyed by role name.
-
-        :raises: one of the :exc:`~aerospike.exception.AdminError` subclasses.
-
     .. method:: admin_create_pki_user(user: str, roles: list[, policy: dict])
 
         Create a user and grant it roles. PKI users are authenticated via TLS and a certificate instead of a password.

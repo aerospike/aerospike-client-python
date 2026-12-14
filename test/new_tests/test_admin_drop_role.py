@@ -50,7 +50,7 @@ class TestDropRole(object):
         Drop role positive with policy
         """
         try:
-            self.client.admin_query_role("usr-sys-admin-test")
+            self.client.admin_get_role("usr-sys-admin-test")
             # role exists, clear it out.
             self.client.admin_drop_role("usr-sys-admin-test")
             time.sleep(1)
@@ -68,14 +68,14 @@ class TestDropRole(object):
         time.sleep(1)
 
         with pytest.raises(e.InvalidRole):
-            self.client.admin_query_role("usr-sys-admin-test")
+            self.client.admin_get_role("usr-sys-admin-test")
 
     def test_drop_role_positive_with_policy_write(self):
         """
         Drop write role positive with policy
         """
         try:
-            self.client.admin_query_role("usr-sys-admin-test")
+            self.client.admin_get_role("usr-sys-admin-test")
             # role exists, clear it out.
             self.client.admin_drop_role("usr-sys-admin-test")
             time.sleep(1)
@@ -93,14 +93,14 @@ class TestDropRole(object):
         time.sleep(1)
 
         with pytest.raises(e.InvalidRole):
-            self.client.admin_query_role("usr-sys-admin-test")
+            self.client.admin_get_role("usr-sys-admin-test")
 
     def test_drop_role_positive(self):
         """
         Drop role positive
         """
         try:
-            self.client.admin_query_role("usr-sys-admin-test")
+            self.client.admin_get_role("usr-sys-admin-test")
             # role exists, clear it out.
             self.client.admin_drop_role("usr-sys-admin-test")
             time.sleep(1)
@@ -112,14 +112,14 @@ class TestDropRole(object):
             "usr-sys-admin-test", [{"code": aerospike.PRIV_USER_ADMIN}, {"code": aerospike.PRIV_SYS_ADMIN}]
         )
         time.sleep(1)
-        privs = self.client.admin_query_role("usr-sys-admin-test")
+        privs = self.client.admin_get_role("usr-sys-admin-test")["privileges"]
         assert privs == [{"code": 0, "ns": "", "set": ""}, {"code": 1, "ns": "", "set": ""}]
 
         self.client.admin_drop_role("usr-sys-admin-test")
         time.sleep(1)
 
         with pytest.raises(e.InvalidRole):
-            self.client.admin_query_role("usr-sys-admin-test")
+            self.client.admin_get_role("usr-sys-admin-test")
 
     def test_drop_non_existent_role(self):
         """

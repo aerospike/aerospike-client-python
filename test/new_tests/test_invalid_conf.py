@@ -241,6 +241,15 @@ class TestInvalidClientConfig(object):
     @pytest.mark.parametrize(
         "invalid_config, invalid_key, is_policy",
         [
+            ({"max_threads": 1}, "max_threads", False),
+            ({"policies": {"max_threads": 1}}, "max_threads", False),
+            ({"policies": {"socket_timeout": 1}}, "socket_timeout", False),
+            ({"policies": {"total_timeout": 1}}, "total_timeout", False),
+            ({"policies": {"max_retries": 1}}, "max_retries", False),
+            ({"policies": {"key": aerospike.POLICY_KEY_SEND}}, "key", False),
+            ({"policies": {"replica": aerospike.POLICY_REPLICA_MASTER}}, "replica", False),
+            ({"policies": {"commit_level": aerospike.POLICY_COMMIT_LEVEL_ALL}}, "commit_level", False),
+            ({"policies": {"read_mode_ap": aerospike.POLICY_READ_MODE_AP_ALL}}, "read_mode_ap", False),
             ({"policies": {"query": {"short_query": True}}}, "short_query", True),
         ],
     )
