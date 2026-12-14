@@ -862,17 +862,13 @@ class TestGeneralPlanIntegration:
         assert [bins["n"] for _, _, bins in records] == expected
 
     # Vector Phase 1 general test plan: AT-11
-    # As for any query, the selected bins are ignored with a deprecation warning.
-    def test_top_k_with_selected_bins_and_operations(self):
+    def test_top_k_rejects_selected_bins_and_operations(self):
         for i in range(5):
             self._put(user_key=i, bins={"n": i, "other": "x"})
         query = self._query([operations.read("n")])
-        with pytest.warns(DeprecationWarning, match=r"^Operations and bin names are mutually exclusive\."):
+        with pytest.raises(e.ParamError) as excinfo:
             query.select("other")
-        query.order_by("n", INTEGER, DESC)
-        query.top_k = 3
-        records = query.results()
-        assert [bins for _, _, bins in records] == [{"n": 4}, {"n": 3}, {"n": 2}]
+        assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def _ranked(
         self,

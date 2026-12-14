@@ -220,16 +220,14 @@ Assume this boilerplate code is run before all examples below:
 
     .. method:: select(bin1[, bin2[, bin3..]])
 
-        .. warning:: In the next major client release, calling this method after :meth:`Query.add_ops` was called on the same Query object will raise a :py:exc:`~aerospike.exception.ParamError` exception.
-
         Set a filter on the record bins resulting from :meth:`results` or :meth:`foreach`.
 
         If this method is called more than once on the same query instance, a :py:exc:`~aerospike.exception.ClientError` exception will be raised.
 
         If a selected bin does not exist in a record, it will not appear in the *bins* portion of that record tuple.
 
-        If this method is called after :meth:`Query.add_ops` was called on the same Query object, the selected bins in
-        this call will be ignored during the query.
+        This method cannot be used after :meth:`Query.add_ops` was called on the
+        same query object. Doing so raises :py:exc:`~aerospike.exception.ParamError`.
 
     .. method:: where(predicate[, ctx])
 
@@ -657,9 +655,10 @@ Assume this boilerplate code is run before all examples below:
 
     .. method:: add_ops(ops)
 
-        .. warning:: In the next major client release, if this is called after :meth:`~Query.select` was called on the same object, an :exc:`~aerospike.exception.ParamError` will be raised.
-
         Add a list of operations to the query.
+
+        This method cannot be used after :meth:`~Query.select` was called on the
+        same query object. Doing so raises :exc:`~aerospike.exception.ParamError`.
 
         For background queries, only write operations are allowed.
         For foreground queries, only read operations are allowed.
@@ -668,9 +667,6 @@ Assume this boilerplate code is run before all examples below:
         server version, using a non-basic read operation will raise a :exc:`~aerospike.exception.ParamError`.
 
         If no predicate is attached to the Query it will apply ops to all the records in the specified set.
-
-        If there are selected bins in this Query object via :meth:`~Query.select`, those selected bins will be ignored
-        during the query.
 
         This method cannot be used together with :meth:`~aerospike.Query.apply` on the same :class:`~aerospike.Query`
         object. Executing the query as either a foreground or background query will raise a
