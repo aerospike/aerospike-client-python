@@ -862,17 +862,13 @@ class TestGeneralPlanIntegration:
         assert [bins["n"] for _, _, bins in records] == expected
 
     # Vector Phase 1 general test plan: AT-11
-    # As for any query, the selected bins are ignored with a deprecation warning.
-    def test_top_k_with_selected_bins_and_operations(self):
+    def test_top_k_rejects_selected_bins_and_operations(self):
         for i in range(5):
             self._put(user_key=i, bins={"n": i, "other": "x"})
         query = self._query([operations.read("n")])
-        with pytest.warns(DeprecationWarning, match=r"^Operations and bin names are mutually exclusive\."):
+        with pytest.raises(e.ParamError) as excinfo:
             query.select("other")
-        query.order_by("n", INTEGER, DESC)
-        query.top_k = 3
-        records = query.results()
-        assert [bins for _, _, bins in records] == [{"n": 4}, {"n": 3}, {"n": 2}]
+        assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def _ranked(
         self,
@@ -1073,20 +1069,20 @@ class TestGeneralPlanIntegration:
         query = self._query()
         if index == "range":
             self.as_connection.index_single_value_create(
-                NAMESPACE, self.set_name, bin="group", index_datatype=aerospike.INDEX_NUMERIC, name=index_name
+                NAMESPACE, self.set_name, bin="group", index_datatype=aerospike.INDEX_INTEGER, name=index_name
             )
             query.where(p.between("group", 1, 2))
         elif index == "expression":
             expression = exp.IntBin("group").compile()
             self.as_connection.index_expr_create(
                 NAMESPACE, self.set_name, index_type=aerospike.INDEX_TYPE_DEFAULT,
-                index_datatype=aerospike.INDEX_NUMERIC, expressions=expression, name=index_name,
+                index_datatype=aerospike.INDEX_INTEGER, expressions=expression, name=index_name,
             )
             query.where_with_expr(expression, p.between(None, 1, 2))
         else:
             ctx = [cdt_ctx.cdt_ctx_map_key("g")]
             self.as_connection.index_single_value_create(
-                NAMESPACE, self.set_name, bin="m", index_datatype=aerospike.INDEX_NUMERIC, name=index_name, ctx=ctx
+                NAMESPACE, self.set_name, bin="m", index_datatype=aerospike.INDEX_INTEGER, name=index_name, ctx=ctx
             )
             query.where(p.between("m", 1, 2), ctx)
         try:
@@ -1106,7 +1102,7 @@ class TestGeneralPlanIntegration:
         index_name = "gp_top_k_list"
         ensure_dropped_index(self.as_connection, NAMESPACE, index_name)
         self.as_connection.index_list_create(
-            NAMESPACE, self.set_name, bin="tags", index_datatype=aerospike.INDEX_NUMERIC, name=index_name
+            NAMESPACE, self.set_name, bin="tags", index_datatype=aerospike.INDEX_INTEGER, name=index_name
         )
         try:
             wait_for_index(self.as_connection, NAMESPACE, index_name)
