@@ -315,16 +315,13 @@ class TestOperate(object):
             ("test", "demo", 1)
         ]
     )
-    def test_pos_operate_touch_operation_with_bin_and_value_combination(self, key):
+    def test_pos_operate_touch_operation_with_ttl_policy(self, key):
         """
-        Invoke operate() with touch value with bin and value combination.
+        Invoke operate() with a touch operation and a command TTL.
         """
 
-        with pytest.warns(DeprecationWarning):
-            ops = [
-                operations.touch(4000)
-            ]
-        self.as_connection.operate(key, ops)
+        ops = [operations.touch()]
+        self.as_connection.operate(key, ops, policy={"ttl": 4000})
 
         (key, meta) = self.as_connection.exists(key)
 
@@ -373,9 +370,9 @@ class TestOperate(object):
         _, _, bins = self.as_connection.get(key)
         assert bins == {"age": 1, "name": "name1"}
 
-    def test_pos_operate_touch_with_meta(self):
+    def test_pos_operate_touch_with_ttl_policy(self):
         """
-        Invoke operate() OPERATE_TOUCH using meta to pass in ttl.
+        Invoke operate() OPERATE_TOUCH using a policy to pass in ttl.
         """
         key = ("test", "demo", 1)
         policy = {"ttl": 1200}

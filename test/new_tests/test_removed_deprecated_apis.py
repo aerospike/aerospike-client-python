@@ -14,10 +14,17 @@
 # limitations under the License.
 ##########################################################################
 
+import inspect
+
 import aerospike
+from aerospike_helpers.operations import operations
 
 
 def test_removed_module_api_is_not_exposed() -> None:
     removed_names = ("INDEX_NUMERIC",)
     for name in removed_names:
         assert not hasattr(aerospike, name)
+
+
+def test_removed_helper_api_is_not_exposed() -> None:
+    assert "ttl" not in inspect.signature(operations.touch).parameters
