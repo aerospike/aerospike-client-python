@@ -308,7 +308,13 @@ Methods
         Execute a record UDF or write operations on records found by the scan in the background. This method returns before the scan has completed.
         A UDF or a list of write operations must have been added to the scan with :meth:`Scan.apply` or :meth:`Scan.add_ops` respectively.
 
-        :param dict policy: optional :ref:`aerospike_write_policies`.
+        :param dict policy: optional :ref:`aerospike_scan_policies`.
+
+        .. note::
+            The TTL of the records written by the scan comes from :py:attr:`Scan.ttl`, which defaults to
+            the namespace default TTL. The ``ttl`` of ``policy`` is only used if :py:attr:`Scan.ttl` is set to
+            :data:`aerospike.TTL_CLIENT_DEFAULT`. :meth:`aerospike_helpers.operations.operations.touch`
+            does not take a TTL, so use :py:attr:`Scan.ttl` to set the TTL of a background touch.
 
         :return: a job ID that can be used with :meth:`~aerospike.Client.job_info` to track the status of the :py:data:`aerospike.JOB_SCAN`, as it runs in the background.
 

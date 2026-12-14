@@ -6,7 +6,7 @@ import aerospike
 from aerospike import exception, predicates
 from aerospike_helpers.operations import operations, map_operations
 from aerospike_helpers import expressions as exp
-from .conftest import wait_for_job_completion, TEST_NS, TEST_SET, BASIC_READ_BIN_OPS, READ_AND_WRITE_OPS, WRITE_OPS, NON_EXISTENT_BIN_NAME, BIN_NAME
+from .conftest import wait_for_job_completion, verify_record_ttl, TEST_NS, TEST_SET, BASIC_READ_BIN_OPS, READ_AND_WRITE_OPS, WRITE_OPS, NON_EXISTENT_BIN_NAME, BIN_NAME
 
 TEST_NS = "test"
 TEST_SET = "background_scan1"
@@ -70,6 +70,38 @@ class TestScanApply(object):
         scan.apply(TEST_UDF_MODULE, TEST_UDF_FUNCTION, [test_bin])
         res = scan.execute_background()
         assert isinstance(res, (int, long))
+
+    @pytest.mark.parametrize(
+        "scan_ttl, policy_ttl, expected_ttl",
+        [
+            (aerospike.TTL_CLIENT_DEFAULT, 5000, 5000),
+            # The records keep the TTL they had before the background scan
+            (aerospike.TTL_DONT_UPDATE, None, 3000),
+            (6000, None, 6000),
+            # The scan policy ttl is ignored unless Scan.ttl is TTL_CLIENT_DEFAULT
+            (6000, 5000, 6000),
+        ]
+    )
+    def test_background_ops_ttl(self, scan_ttl, policy_ttl, expected_ttl):
+        """
+        Ensure that a background scan with operations sets the TTL from Scan.ttl, and uses the ttl of the
+        scan policy passed to execute_background() only when Scan.ttl is TTL_CLIENT_DEFAULT.
+        This is how to set the TTL of a background scan since operations.touch() no longer takes a ttl.
+        """
+        keys = [(TEST_NS, TEST_SET2, i) for i in range(10)]
+        for key in keys:
+            self.as_connection.touch(key, 3000)
+
+        scan = self.as_connection.scan(TEST_NS, TEST_SET2)
+        scan.ttl = scan_ttl
+        scan.add_ops([operations.touch()])
+        kwargs = {"policy": {"ttl": policy_ttl}} if policy_ttl is not None else {}
+        job_id = scan.execute_background(**kwargs)
+
+        wait_for_job_completion(self.as_connection, job_id, job_module=aerospike.JOB_SCAN, time_limit_secs=5)
+
+        for key in keys:
+            verify_record_ttl(self.as_connection, key, expected_ttl=expected_ttl)
 
     def test_background_execute_no_predicate(self):
         """

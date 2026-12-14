@@ -684,6 +684,13 @@ Assume this boilerplate code is run before all examples below:
 
         :param dict policy: optional :ref:`aerospike_write_policies`.
 
+        .. note::
+            The TTL of the records written by the query comes from the ``ttl`` field of
+            :class:`~aerospike.Query`, which defaults to the namespace default TTL. The ``ttl`` of ``policy``
+            is only used if that field is set to :data:`aerospike.TTL_CLIENT_DEFAULT`.
+            :meth:`aerospike_helpers.operations.operations.touch` does not take a TTL, so set that field
+            to set the TTL of a background touch.
+
         :return: a job ID that can be used with :meth:`~aerospike.Client.job_info` to track the status of the :py:data:`aerospike.JOB_QUERY` , as it runs in the background.
 
         Continuing from the results of the :meth:`~aerospike.Query.foreach` code example:

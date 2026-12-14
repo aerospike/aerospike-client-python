@@ -6,7 +6,7 @@ import aerospike
 from aerospike_helpers import expressions as exp
 from aerospike_helpers.operations import operations
 from aerospike import exception, predicates
-from .conftest import wait_for_job_completion, TEST_NS, TEST_SET, BASIC_READ_BIN_OPS, READ_AND_WRITE_OPS, WRITE_OPS, NON_EXISTENT_BIN_NAME, BIN_NAME
+from .conftest import wait_for_job_completion, verify_record_ttl, TEST_NS, TEST_SET, BASIC_READ_BIN_OPS, READ_AND_WRITE_OPS, WRITE_OPS, NON_EXISTENT_BIN_NAME, BIN_NAME
 
 TEST_UDF_MODULE = "query_apply"
 TEST_UDF_FUNCTION = "mark_as_applied"
@@ -93,6 +93,37 @@ class TestQueryApply(object):
         # Account for clock skew
         skew_tolerance_secs = 50
         assert meta["ttl"] in range(query.ttl - skew_tolerance_secs, query.ttl + skew_tolerance_secs)
+
+    @pytest.mark.parametrize(
+        "query_ttl, policy_ttl, expected_ttl",
+        [
+            (aerospike.TTL_CLIENT_DEFAULT, 5000, 5000),
+            # The record keeps the TTL it had before the background query
+            (aerospike.TTL_DONT_UPDATE, None, 3000),
+            (6000, None, 6000),
+            # The write policy ttl is ignored unless Query.ttl is TTL_CLIENT_DEFAULT
+            (6000, 5000, 6000),
+        ]
+    )
+    def test_background_ops_ttl(self, insert_records, query_ttl, policy_ttl, expected_ttl):
+        """
+        Ensure that a background query with operations sets the TTL from Query.ttl, and uses the ttl of the
+        write policy passed to execute_background() only when Query.ttl is TTL_CLIENT_DEFAULT.
+        This is how to set the TTL of a background query since operations.touch() no longer takes a ttl.
+        """
+        key = (TEST_NS, TEST_SET, 4)
+        self.as_connection.touch(key, 3000)
+
+        query: aerospike.Query = self.as_connection.query(TEST_NS, TEST_SET)
+        query.ttl = query_ttl
+        query.where(predicates.equals("number", 4))
+        query.add_ops([operations.touch()])
+        kwargs = {"policy": {"ttl": policy_ttl}} if policy_ttl is not None else {}
+        job_id = query.execute_background(**kwargs)
+
+        wait_for_job_completion(self.as_connection, job_id, time_limit_secs=5)
+
+        verify_record_ttl(self.as_connection, key, expected_ttl=expected_ttl)
 
     def test_background_execute_no_predicate(self, insert_records):
         """
