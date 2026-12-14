@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import math
+import platform
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -850,6 +851,11 @@ class TestQueryTopKBytesWithVectorAndHll:
         assert [type(value) for value in values] == [bytes] * len(self.BLOBS)
 
 
+@pytest.mark.skipif(
+    platform.system() == "Windows",
+    reason="On Windows, a socket timeout of 1 ms can last as long as a timer tick of about 16 ms, and a node can "
+    "answer these queries in less than that, so they do not always time out.",
+)
 class TestQueryTopKTimeout:
     SET_NAME = "demo-top-k-timeout"
     RECORD_COUNT = 20000
