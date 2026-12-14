@@ -2589,6 +2589,9 @@ Info Policies
         * **timeout** (:class:`int`)
             | Read timeout in milliseconds
             |
+            | If ``timeout`` is ``0``, there is no time limit, except that opening a new connection to a node
+              without TLS is limited to 2000 milliseconds. A connection that uses TLS has no connect time limit.
+            |
             | Default: ``1000``
 
 
