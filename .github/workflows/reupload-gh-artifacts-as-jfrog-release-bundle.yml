@@ -92,10 +92,8 @@ jobs:
       jf-build-names: |
         ${{ vars.JFROG_BUILD_NAME }}:${{ inputs.jfrog_build_id }}
       jf-bundle-name: ${{ vars.JFROG_RELEASE_BUNDLE_NAME }}
-      # The artifacts keep this version
       version: ${{ inputs.next_release_version }}
-      # Bundle version becomes <version>-<run_id>-<run_attempt>, so rerunning the stage workflow for the same version
-      # creates a new bundle instead of colliding with the earlier one
+      # Lets a rerun for the same version create a new bundle: https://github.com/aerospike/shared-workflows/blob/v5.2.0/.github/workflows/create-release-bundle/README.md#bundle-revisions
       jf-bundle-revision: auto
     permissions:
       contents: read

@@ -2,7 +2,7 @@ run-name: Stage workflow
 name: Stage workflow
 
 permissions:
-  # Needed by the shared workflow that promotes the release bundle
+  # See promote-and-optionally-tag-release-bundle.yml
   attestations: write
   contents: write
   id-token: write

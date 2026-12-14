@@ -50,8 +50,7 @@ jobs:
       env:
         RELEASE_BUNDLE_TAG: ${{ inputs.release-bundle-tag }}
 
-  # The shared workflow refuses to skip a required stage (e.g STAGE needs TEST first), and queues promotions of the same
-  # bundle to the same stage instead of letting them cancel each other
+  # Stage order rules: https://github.com/aerospike/shared-workflows/blob/v5.2.0/.github/workflows/promote-release-bundle/README.md#rules
   promote-release-bundle:
     needs: tag-release-bundle
     # Run when tagging succeeded or was skipped because no tag was given
