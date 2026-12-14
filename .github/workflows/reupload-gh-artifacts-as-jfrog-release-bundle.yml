@@ -92,8 +92,11 @@ jobs:
       jf-build-names: |
         ${{ vars.JFROG_BUILD_NAME }}:${{ inputs.jfrog_build_id }}
       jf-bundle-name: ${{ vars.JFROG_RELEASE_BUNDLE_NAME }}
-      # JFrog release bundle version
+      # The artifacts keep this version
       version: ${{ inputs.next_release_version }}
+      # Bundle version becomes <version>-<run_id>-<run_attempt>, so rerunning the stage workflow for the same version
+      # creates a new bundle instead of colliding with the earlier one
+      jf-bundle-revision: auto
     permissions:
       contents: read
       id-token: write
@@ -107,7 +110,7 @@ jobs:
     with:
       jfrog-project: ${{ vars.JFROG_PROJECT_FOR_CLIENT_TEAM }}
       release-bundle-name: ${{ vars.JFROG_RELEASE_BUNDLE_NAME }}
-      release-bundle-version: ${{ inputs.next_release_version }}
+      release-bundle-version: ${{ needs.create-release-bundle.outputs.bundle-version }}
       release-bundle-tag: ${{ inputs.latest_tag }}
       new-environment: TEST
     permissions:
