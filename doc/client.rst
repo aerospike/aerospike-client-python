@@ -1020,8 +1020,11 @@ User Defined Functions
         :return: a job ID that can be used with :meth:`job_info` to check the status of the :py:data:`aerospike.JOB_SCAN`.
         :raises: a subclass of :exc:`~aerospike.exception.AerospikeError`.
 
-        .. note::
-            Records written by the UDF get the namespace default TTL. The ``ttl`` of ``policy`` is ignored.
+        .. admonition:: Known issue
+            :class: warning
+
+            Records written by the UDF get the namespace default TTL. The ``ttl`` of ``policy`` is ignored
+            (`CLIENT-6300 <https://aerospike.atlassian.net/browse/CLIENT-6300>`__).
             To set the TTL, use :meth:`Query.apply() <aerospike.Query.apply>` with the ``ttl`` field of
             :class:`~aerospike.Query`, or :meth:`Scan.apply() <aerospike.Scan.apply>` with
             :py:attr:`Scan.ttl <aerospike.Scan.ttl>`, and run it with ``execute_background()``.
@@ -1043,8 +1046,11 @@ User Defined Functions
         :return: a job ID that can be used with :meth:`job_info` to check the status of the :py:data:`aerospike.JOB_QUERY`.
         :raises: a subclass of :exc:`~aerospike.exception.AerospikeError`.
 
-        .. note::
-            Records written by the UDF get the namespace default TTL. The ``ttl`` of ``policy`` is ignored.
+        .. admonition:: Known issue
+            :class: warning
+
+            Records written by the UDF get the namespace default TTL. The ``ttl`` of ``policy`` is ignored
+            (`CLIENT-6300 <https://aerospike.atlassian.net/browse/CLIENT-6300>`__).
             To set the TTL, use :meth:`Query.apply() <aerospike.Query.apply>` with the ``ttl`` field of
             :class:`~aerospike.Query`, and run it with :meth:`Query.execute_background()
             <aerospike.Query.execute_background>`.
