@@ -74,12 +74,12 @@ class TestScanApply(object):
     @pytest.mark.parametrize(
         "scan_ttl, policy_ttl, expected_ttl",
         [
-            (aerospike.TTL_CLIENT_DEFAULT, 5000, 5000),
+            pytest.param(aerospike.TTL_CLIENT_DEFAULT, 5000, 5000, id="client_default_uses_policy_ttl"),
             # The records keep the TTL they had before the background scan
-            (aerospike.TTL_DONT_UPDATE, None, 3000),
-            (6000, None, 6000),
+            pytest.param(aerospike.TTL_DONT_UPDATE, None, 3000, id="dont_update_keeps_ttl"),
+            pytest.param(6000, None, 6000, id="scan_ttl"),
             # The scan policy ttl is ignored unless Scan.ttl is TTL_CLIENT_DEFAULT
-            (6000, 5000, 6000),
+            pytest.param(6000, 5000, 6000, id="scan_ttl_overrides_policy_ttl"),
         ]
     )
     def test_background_ops_ttl(self, scan_ttl, policy_ttl, expected_ttl):

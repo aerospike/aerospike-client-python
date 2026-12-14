@@ -97,11 +97,11 @@ class TestQueryApply(object):
     @pytest.mark.parametrize(
         "query_ttl, policy_ttl, expected_ttl",
         [
-            (aerospike.TTL_CLIENT_DEFAULT, 5000, 5000),
+            pytest.param(aerospike.TTL_CLIENT_DEFAULT, 5000, 5000, id="client_default_uses_policy_ttl"),
             # The record keeps the TTL it had before the background query
-            (aerospike.TTL_DONT_UPDATE, None, 3000),
+            pytest.param(aerospike.TTL_DONT_UPDATE, None, 3000, id="dont_update_keeps_ttl"),
             # The write policy ttl is ignored unless Query.ttl is TTL_CLIENT_DEFAULT
-            (6000, 5000, 6000),
+            pytest.param(6000, 5000, 6000, id="query_ttl_overrides_policy_ttl"),
         ]
     )
     def test_background_ops_ttl(self, insert_records, query_ttl, policy_ttl, expected_ttl):
