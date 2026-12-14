@@ -655,6 +655,11 @@ Only the `hosts` key is required; the rest of the keys are optional.
 
                 An empty ``export_interval`` exports every 30 cluster tend intervals. The operational sampler
                 records every command unless ``sampler_range`` and ``sampler_threshold`` change it.
+            * **total_timeout** (:class:`int`)
+                **Deprecated**: set this individually in the :ref:`aerospike_policies` dictionaries.
+
+                The default connection timeout in milliseconds
+
             * **auth_mode**
                 The authentication mode with the server.
 
@@ -671,6 +676,39 @@ Only the `hosts` key is required; the rest of the keys are optional.
                 such a cluster.
 
                 Default: ``5000``.
+            * **key**
+                **Deprecated**: set this individually in the :ref:`aerospike_policies` dictionaries.
+
+                Default key policy.
+
+                See :ref:`POLICY_KEY` for possible values.
+            * **max_retries** (:class:`int`)
+                **Deprecated**: set this individually in the :ref:`aerospike_policies` dictionaries.
+
+                Representing the number of times to retry a command
+            * **replica**
+                **Deprecated**: set this in one or all of the following policy dictionaries:
+
+                    * :ref:`aerospike_read_policies`
+                    * :ref:`aerospike_write_policies`
+                    * :ref:`aerospike_apply_policies`
+                    * :ref:`aerospike_operate_policies`
+                    * :ref:`aerospike_remove_policies`
+
+                Default replica policy.
+
+                See :ref:`POLICY_REPLICA` for possible values.
+            * **commit_level**
+                **Deprecated**: set this as needed individually in the following policy dictionaries:
+
+                    * :ref:`aerospike_write_policies`
+                    * :ref:`aerospike_apply_policies`
+                    * :ref:`aerospike_operate_policies`
+                    * :ref:`aerospike_remove_policies`
+
+                Default commit level policy.
+
+                See :ref:`POLICY_COMMIT_LEVEL` for possible values.
 
                 .. seealso::
                     `Per-Transaction Consistency Guarantees <https://aerospike.com/docs/database/learn/architecture/clustering/consistency-modes>`_.
