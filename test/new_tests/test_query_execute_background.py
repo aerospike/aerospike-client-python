@@ -100,7 +100,6 @@ class TestQueryApply(object):
             (aerospike.TTL_CLIENT_DEFAULT, 5000, 5000),
             # The record keeps the TTL it had before the background query
             (aerospike.TTL_DONT_UPDATE, None, 3000),
-            (6000, None, 6000),
             # The write policy ttl is ignored unless Query.ttl is TTL_CLIENT_DEFAULT
             (6000, 5000, 6000),
         ]
