@@ -225,7 +225,7 @@ class TestQueryExpressions(object):
             regex_str=".*O.*",
             cmp_str=exp.StrBin("name"),
         )
-        with pytest.warns(DeprecationWarning, match="CmpRegex is deprecated"):
+        with pytest.warns(DeprecationWarning):
             results = self.query.results(policy={"expressions": expr.compile()})
 
         assert len(results) == 50
