@@ -21,9 +21,22 @@ from aerospike_helpers.operations import operations
 
 
 def test_removed_module_api_is_not_exposed() -> None:
-    removed_names = ("INDEX_NUMERIC",)
+    removed_names = (
+        "INDEX_NUMERIC",
+        "JOB_SCAN",
+        "Scan",
+    )
     for name in removed_names:
         assert not hasattr(aerospike, name)
+
+
+def test_removed_client_methods_are_not_exposed() -> None:
+    removed_methods = (
+        "scan",
+        "scan_apply",
+    )
+    for name in removed_methods:
+        assert not hasattr(aerospike.Client, name)
 
 
 def test_removed_helper_api_is_not_exposed() -> None:

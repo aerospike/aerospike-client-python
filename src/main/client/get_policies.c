@@ -149,18 +149,6 @@ as_policy_query_to_pyobject(const as_policy_query *query_policy)
 }
 
 static inline PyObject *
-as_policy_scan_to_pyobject(const as_policy_scan *scan_policy)
-{
-    PyObject *py_dict = PyDict_New();
-    add_base_policy_fields(py_dict, &scan_policy->base);
-    py_dict_set_bool_value(py_dict, "durable_delete",
-                           scan_policy->durable_delete);
-    py_dict_set_long_long_value(py_dict, "ttl", scan_policy->ttl);
-    py_dict_set_long_long_value(py_dict, "replica", scan_policy->replica);
-    return py_dict;
-}
-
-static inline PyObject *
 as_policy_operate_to_pyobject(const as_policy_operate *operate_policy)
 {
     PyObject *py_dict = PyDict_New();
@@ -274,8 +262,6 @@ static inline PyObject *as_policies_to_pyobject(const as_policies *policies)
                            as_policy_remove_to_pyobject(&policies->remove));
     py_dict_set_dict_value(py_dict, "query",
                            as_policy_query_to_pyobject(&policies->query));
-    py_dict_set_dict_value(py_dict, "scan",
-                           as_policy_scan_to_pyobject(&policies->scan));
     py_dict_set_dict_value(py_dict, "operate",
                            as_policy_operate_to_pyobject(&policies->operate));
     py_dict_set_dict_value(py_dict, "info",

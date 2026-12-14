@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2017-2021 Aerospike, Inc.
+ * Copyright 2017-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -53,8 +53,6 @@ as_status set_remove_policy(as_error *err, as_policy_remove *remove_policy,
                             PyObject *py_policy, int validate_keys);
 as_status set_query_policy(as_error *err, as_policy_query *query_policy,
                            PyObject *py_policy, int validate_keys);
-as_status set_scan_policy(as_error *err, as_policy_scan *scan_policy,
-                          PyObject *py_policy, int validate_keys);
 as_status set_operate_policy(as_error *err, as_policy_operate *operate_policy,
                              PyObject *py_policy, int validate_keys);
 as_status set_batch_policy(as_error *err, as_policy_batch *batch_policy,

@@ -78,7 +78,7 @@ order key, raises aerospike.exception.ParamError when the query executes.");
 
 PyDoc_STRVAR(where_doc, "where(predicate[, cdt_ctx])\n\
 \n\
-Set a where predicate for the query, without which the query will behave similar to aerospike.Scan. \
+Set a where predicate for the query. Without one, the query applies to all records in the namespace and set. \
 The predicate is produced by one of the aerospike.predicates methods equals() and between(). \
 The list cdt_ctx is produced by one of the aerospike_helpers.cdt_ctx methods");
 

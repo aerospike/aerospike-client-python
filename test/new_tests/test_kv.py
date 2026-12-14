@@ -37,7 +37,7 @@ class TestKV(object):
             key, _, _ = input_tuple
             self.as_connection.remove(key)
 
-        self.as_connection.scan("test", "unittest").foreach(remove_record)
+        self.as_connection.query("test", "unittest").foreach(remove_record)
 
         record_to_insert = {
             "i": 1234,
@@ -60,7 +60,7 @@ class TestKV(object):
         assert meta is not None
 
         # count inserted records
-        self.as_connection.scan("test", "unittest").foreach(count_records)
+        self.as_connection.query("test", "unittest").foreach(count_records)
         assert self.record_count == 1
 
         # extract a record
@@ -94,7 +94,7 @@ class TestKV(object):
 
         # count records
         self.record_count = 0
-        self.as_connection.scan("test", "unittest").foreach(count_records)
+        self.as_connection.query("test", "unittest").foreach(count_records)
         assert self.record_count == 0, "set should be empty"
 
     def test_with_single_key(self):
@@ -114,7 +114,7 @@ class TestKV(object):
             key, _, _ = input_tuple
             self.as_connection.remove(key)
 
-        self.as_connection.scan("test", "unittest").foreach(each_record)
+        self.as_connection.query("test", "unittest").foreach(each_record)
 
         record_to_insert = {
             "i": 1234,
@@ -141,7 +141,7 @@ class TestKV(object):
 
         # count records
         self.record_count = 0
-        self.as_connection.scan("test", "unittest").foreach(count_records)
+        self.as_connection.query("test", "unittest").foreach(count_records)
         assert self.record_count == 1, "set should have 1 record"
 
         # read it
@@ -174,7 +174,7 @@ class TestKV(object):
 
         # count records
         self.record_count = 0
-        self.as_connection.scan("test", "unittest").foreach(count_records)
+        self.as_connection.query("test", "unittest").foreach(count_records)
         assert self.record_count == 0
 
     @pytest.mark.skip(reason="Fails intermittently due to nature of callbacks")

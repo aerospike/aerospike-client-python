@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -264,15 +264,15 @@ static int query_where_add(as_query **query, as_predicate_type predicate,
  * Queries a set in the Aerospike DB and applies UDF on it.
  *
  * @param self                  The c client's aerospike object.
- * @param namespace_p           The namespace to scan.
- * @param set_p                 The set to scan.
+ * @param namespace_p           The namespace to query.
+ * @param set_p                 The set to query.
  * @param module_p              The name of UDF module containing the
  *                              function to execute.
  * @param function_p            The name of the function to be applied
  *                              to the record.
  * @param py_args               An array of arguments for the UDF.
- * @param py_policy                   The optional policy that takes in both info and write policy options.
- * @param py_options                  The optional scan options to set.
+ * @param py_policy             The optional policy that takes in both info and
+ *                              write policy options.
  */
 static PyObject *AerospikeClient_QueryApply_Invoke(
     AerospikeClient *self, char *namespace_p, PyObject *py_set,
@@ -333,7 +333,7 @@ static PyObject *AerospikeClient_QueryApply_Invoke(
         set_p = PyBytes_AsString(py_ustr1);
     }
     else if (Py_None != py_set) {
-        // Scan whole namespace if set is 'None' else error
+        // Query whole namespace if set is 'None' else error
         as_error_update(&err, AEROSPIKE_ERR_PARAM, "Set name should be string");
         goto CLEANUP;
     }
@@ -440,7 +440,7 @@ static PyObject *AerospikeClient_QueryApply_Invoke(
 
     if (!as_query_apply(&query, module_p, function_p, arglist)) {
         as_error_update(&err, AEROSPIKE_ERR_PARAM,
-                        "Unable to apply UDF on the scan");
+                        "Unable to apply UDF on the query");
         goto CLEANUP;
     }
 
@@ -607,10 +607,9 @@ PyObject *AerospikeClient_JobInfo(AerospikeClient *self, PyObject *args,
         goto CLEANUP;
     }
 
-    if (strcmp(module, "scan") && strcmp(module, "query")) {
+    if (strcmp(module, "query") != 0) {
         as_error_update(&err, AEROSPIKE_ERR_PARAM,
-                        "Module can have only two values: aerospike.JOB_SCAN "
-                        "or aerospike.JOB_QUERY");
+                        "Module must be aerospike.JOB_QUERY");
         goto CLEANUP;
     }
 

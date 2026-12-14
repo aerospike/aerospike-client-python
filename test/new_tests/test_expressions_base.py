@@ -78,15 +78,6 @@ def verify_multiple_expression_avenues(client, test_ns, test_set, expr, op_bin, 
 
     assert len(res) == expected
 
-    # scan results
-    scan_obj = client.scan(test_ns, test_set)
-    records = scan_obj.results({"expressions": expr})
-    assert len(records) == expected
-
-    # other scan methods
-    # execute_background tested test_scan_execute_background.py
-    # foreach tested test_scan.py
-
     # query results
     query_obj = client.query(test_ns, test_set)
     records = query_obj.results({"expressions": expr})
@@ -195,7 +186,7 @@ class TestExpressions(TestBaseClass):
         with pytest.raises(e.FilteredOut):
             self.as_connection.remove(("test", "demo", 25), policy={"expressions": expr.compile()})
 
-    def test_scan_with_results_method_and_expressions(self):
+    def test_query_with_results_method_and_expressions(self):
         ns = "test"
         st = "demo"
 
@@ -228,8 +219,8 @@ class TestExpressions(TestBaseClass):
             Eq(DigestMod(2), 0),
         )
 
-        scan_obj = self.as_connection.scan(ns, st)
-        records = scan_obj.results({"expressions": expr.compile()})
+        query = self.as_connection.query(ns, st)
+        records = query.results({"expressions": expr.compile()})
         assert 5 == len(records)
 
     # This makes sure that enough memory is allocated for each expression

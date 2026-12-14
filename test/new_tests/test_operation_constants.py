@@ -1,6 +1,5 @@
-
 ##########################################################################
-# Copyright 2013-2026 Aerospike, Inc.
+# Copyright 2026 Aerospike, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,28 +14,30 @@
 # limitations under the License.
 ##########################################################################
 
-
 import aerospike
 
 
-from .. import UDFExample
+def test_retained_operation_constants_are_exposed() -> None:
+    retained_names = (
+        "OPERATOR_READ",
+        "OP_BIT_ADD",
+        "OP_EXPR_READ",
+        "OP_HLL_ADD",
+    )
+    for name in retained_names:
+        assert hasattr(aerospike, name)
 
 
-class ScanApply(UDFExample):
-    def run(self):
-        MODULE = "stream_example"
-        FUNCTION = "count"
+def test_legacy_operation_constants_are_exposed() -> None:
+    legacy_names = (
+        "OP_LIST_APPEND",
+        "OP_LIST_GET_BY_VALUE_RANK_RANGE_REL",
+        "OP_LIST_REMOVE_BY_RANK_RANGE_TO_END",
+        "OP_MAP_SET_POLICY",
+        "OP_MAP_DECREMENT",
+        "OP_MAP_GET_BY_RANK_RANGE_TO_END",
+    )
+    for name in legacy_names:
+        assert hasattr(aerospike, name)
 
-        policy = {}
-        scan_id = self.client.scan_apply(
-            self.namespace, self.set_name, MODULE, FUNCTION, [], policy)
-
-        while True:
-            response = self.client.job_info(scan_id, aerospike.JOB_SCAN)
-            if response['status'] == aerospike.JOB_STATUS_COMPLETED:
-                break
-
-        if response['status'] == aerospike.JOB_STATUS_COMPLETED:
-            print("Background scan is successful")
-        else:
-            print("Scan_apply failed")
+    assert aerospike.OP_MAP_DECREMENT == 1105

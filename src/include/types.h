@@ -22,7 +22,6 @@
 #include <aerospike/aerospike.h>
 #include <aerospike/as_key.h>
 #include <aerospike/as_query.h>
-#include <aerospike/as_scan.h>
 #include <aerospike/as_bin.h>
 #include <aerospike/as_operations.h>
 #include <aerospike/as_txn.h>
@@ -94,13 +93,6 @@ typedef struct {
 } AerospikeQuery;
 
 typedef struct {
-    PyObject_HEAD AerospikeClient *client;
-    as_scan scan;
-    as_vector *unicodeStrVector;
-    as_static_pool *static_pool;
-} AerospikeScan;
-
-typedef struct {
     PyObject_HEAD PyObject *geo_data;
 } AerospikeGeospatial;
 
@@ -140,7 +132,6 @@ extern PyObject *py_info_policy_valid_keys;
 extern PyObject *py_query_policy_valid_keys;
 extern PyObject *py_read_policy_valid_keys;
 extern PyObject *py_remove_policy_valid_keys;
-extern PyObject *py_scan_policy_valid_keys;
 extern PyObject *py_write_policy_valid_keys;
 extern PyObject *py_operate_policy_valid_keys;
 extern PyObject *py_batch_policy_valid_keys;
@@ -154,8 +145,6 @@ extern PyObject *py_list_policy_valid_keys;
 extern PyObject *py_hll_policy_valid_keys;
 // query.apply() takes in one policy parameter that accepts both write and info policy options
 extern PyObject *py_info_and_write_policy_valid_keys;
-// scan.apply() takes in one policy parameter that accepts both write and info policy options
-extern PyObject *py_info_and_scan_policy_valid_keys;
 extern PyObject *py_record_metadata_valid_keys;
 
 #define CLIENT_CONFIG_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE "client config"
