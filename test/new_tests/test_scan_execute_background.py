@@ -82,20 +82,20 @@ class TestScanApply(object):
             pytest.param(6000, 5000, 6000, id="scan_ttl_overrides_policy_ttl"),
         ]
     )
-    def test_background_with_ttl(self, scan_ttl, policy_ttl, expected_ttl):
+    def test_background_with_ttl(self, scan_ttl: int, policy_ttl: int | None, expected_ttl: int):
         """
         Ensure that a background scan with operations sets the TTL from Scan.ttl, and uses the ttl of the
         scan policy passed to execute_background() only when Scan.ttl is TTL_CLIENT_DEFAULT.
         This is how to set the TTL of a background scan since operations.touch() no longer takes a ttl.
         """
-        keys = [(TEST_NS, TEST_SET2, i) for i in range(10)]
+        keys: list[tuple[str, str, int]] = [(TEST_NS, TEST_SET2, i) for i in range(10)]
         for key in keys:
-            self.as_connection.touch(key, 3000)
+            self.as_connection.touch(key, val=3000)
 
         scan = self.as_connection.scan(TEST_NS, TEST_SET2)
         scan.ttl = scan_ttl
         scan.add_ops([operations.touch()])
-        kwargs = {"policy": {"ttl": policy_ttl}} if policy_ttl is not None else {}
+        kwargs: dict[str, dict[str, int]] = {"policy": {"ttl": policy_ttl}} if policy_ttl is not None else {}
         job_id = scan.execute_background(**kwargs)
 
         wait_for_job_completion(self.as_connection, job_id, job_module=aerospike.JOB_SCAN, time_limit_secs=5)

@@ -128,10 +128,8 @@ def touch() -> dict[str, int]:
     :meth:`aerospike.Client.operate` or
     :meth:`aerospike.Client.operate_ordered`.
 
-    For a background query or scan (:meth:`aerospike.Query.execute_background` or
-    :meth:`aerospike.Scan.execute_background`), set the TTL with the ``ttl`` field of :class:`aerospike.Query` or
-    :py:attr:`aerospike.Scan.ttl` instead. The ``ttl`` of the policy passed to ``execute_background()``
-    is only used if that field is :data:`aerospike.TTL_CLIENT_DEFAULT`.
+    For a background query or scan, see the ``ttl`` field of :class:`aerospike.Query` or
+    :py:attr:`aerospike.Scan.ttl` instead.
 
     Returns:
         A dictionary to be passed to operate or operate_ordered.

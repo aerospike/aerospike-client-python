@@ -81,20 +81,20 @@ class TestQueryApply(object):
             pytest.param(6000, 5000, 6000, id="query_ttl_overrides_policy_ttl"),
         ]
     )
-    def test_background_with_ttl(self, insert_records, query_ttl, policy_ttl, expected_ttl):
+    def test_background_with_ttl(self, insert_records, query_ttl: int, policy_ttl: int | None, expected_ttl: int):
         """
         Ensure that a background query with operations sets the TTL from Query.ttl, and uses the ttl of the
         write policy passed to execute_background() only when Query.ttl is TTL_CLIENT_DEFAULT.
         This is how to set the TTL of a background query since operations.touch() no longer takes a ttl.
         """
         key = (TEST_NS, TEST_SET, 4)
-        self.as_connection.touch(key, 3000)
+        self.as_connection.touch(key, val=3000)
 
         query: aerospike.Query = self.as_connection.query(TEST_NS, TEST_SET)
         query.ttl = query_ttl
         query.where(predicates.equals("number", 4))
         query.add_ops([operations.touch()])
-        kwargs = {"policy": {"ttl": policy_ttl}} if policy_ttl is not None else {}
+        kwargs: dict[str, dict[str, int]] = {"policy": {"ttl": policy_ttl}} if policy_ttl is not None else {}
         job_id = query.execute_background(**kwargs)
 
         wait_for_job_completion(self.as_connection, job_id, time_limit_secs=5)

@@ -36,11 +36,15 @@ Fields
         is only used on background scan writes.
 
         If this is set to :data:`aerospike.TTL_CLIENT_DEFAULT`, the scan will use the
-        client's default scan policy ttl.
+        ``ttl`` of the scan policy passed to :meth:`~aerospike.Scan.execute_background`, which defaults to the
+        client's default scan policy ttl. Otherwise, that policy's ``ttl`` is ignored.
+
+        To set the TTL of a background scan without changing any bins, add
+        :meth:`aerospike_helpers.operations.operations.touch` with :meth:`~aerospike.Scan.add_ops` and set this attribute.
 
         See :ref:`TTL_CONSTANTS` for special values that can be set in the record ttl.
 
-        Default: ``0`` (no limit)
+        Default: ``0`` (record will adopt the default TTL value from the namespace)
 
         .. note::
             Requires server version >= 6.0.0
@@ -310,11 +314,9 @@ Methods
 
         :param dict policy: optional :ref:`aerospike_scan_policies`.
 
-        .. note::
-            The TTL of the records written by the scan comes from :py:attr:`Scan.ttl`, which defaults to
-            the namespace default TTL. The ``ttl`` of ``policy`` is only used if :py:attr:`Scan.ttl` is set to
-            :data:`aerospike.TTL_CLIENT_DEFAULT`. :meth:`aerospike_helpers.operations.operations.touch`
-            does not take a TTL, so use :py:attr:`Scan.ttl` to set the TTL of a background touch.
+        .. seealso::
+            :py:attr:`Scan.ttl` for the TTL of the records written by the scan, and when the ``ttl`` of
+            ``policy`` is used.
 
         :return: a job ID that can be used with :meth:`~aerospike.Client.job_info` to track the status of the :py:data:`aerospike.JOB_SCAN`, as it runs in the background.
 

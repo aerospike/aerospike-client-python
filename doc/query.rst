@@ -95,7 +95,11 @@ Fields
 
     ttl (:class:`int`)
         The time-to-live (expiration) of the record in seconds. If set to :data:`aerospike.TTL_CLIENT_DEFAULT`, use the
-        client's default write policy ttl.
+        ``ttl`` of the write policy passed to :meth:`~aerospike.Query.execute_background`, which defaults to the
+        client's default write policy ttl. Otherwise, that policy's ``ttl`` is ignored.
+
+        To set the TTL of a background query without changing any bins, add
+        :meth:`aerospike_helpers.operations.operations.touch` with :meth:`~aerospike.Query.add_ops` and set this field.
 
         See :ref:`TTL_CONSTANTS` for more possible special values.
 
@@ -684,12 +688,9 @@ Assume this boilerplate code is run before all examples below:
 
         :param dict policy: optional :ref:`aerospike_write_policies`.
 
-        .. note::
-            The TTL of the records written by the query comes from the ``ttl`` field of
-            :class:`~aerospike.Query`, which defaults to the namespace default TTL. The ``ttl`` of ``policy``
-            is only used if that field is set to :data:`aerospike.TTL_CLIENT_DEFAULT`.
-            :meth:`aerospike_helpers.operations.operations.touch` does not take a TTL, so set that field
-            to set the TTL of a background touch.
+        .. seealso::
+            The ``ttl`` field of :class:`~aerospike.Query` for the TTL of the records written by the query,
+            and when the ``ttl`` of ``policy`` is used.
 
         :return: a job ID that can be used with :meth:`~aerospike.Client.job_info` to track the status of the :py:data:`aerospike.JOB_QUERY` , as it runs in the background.
 
