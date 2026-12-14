@@ -111,4 +111,6 @@ jobs:
       release-bundle-tag: ${{ inputs.latest_tag }}
       new-environment: TEST
     permissions:
+      attestations: write
+      contents: read
       id-token: write

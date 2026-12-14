@@ -2,6 +2,8 @@ run-name: Stage workflow
 name: Stage workflow
 
 permissions:
+  # Needed by the shared workflow that promotes the release bundle
+  attestations: write
   contents: write
   id-token: write
   statuses: write

@@ -1,4 +1,7 @@
 permissions:
+  # The shared promote workflow attests each promotion
+  attestations: write
+  contents: read
   id-token: write
 
 on:
@@ -22,8 +25,11 @@ on:
         required: true
 
 jobs:
-  promote-release-bundle:
+  tag-release-bundle:
+    if: ${{ inputs.release-bundle-tag != '' }}
     runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
     env:
       RELEASE_BUNDLE_NAME: ${{ inputs.release-bundle-name }}
       RELEASE_BUNDLE_VERSION: ${{ inputs.release-bundle-version }}
@@ -40,14 +46,28 @@ jobs:
         oidc-audience: ${{ vars.OIDC_AUDIENCE }}
 
     # Using --project flag here to be defensive, since setting the default JF project didn't work for other release bundle commands
-    - if: ${{ inputs.release-bundle-tag != '' }}
-      run: jf release-bundle-annotate --project "$JF_PROJECT" --tag "$RELEASE_BUNDLE_TAG" "$RELEASE_BUNDLE_NAME" "$RELEASE_BUNDLE_VERSION"
+    - run: jf release-bundle-annotate --project "$JF_PROJECT" --tag "$RELEASE_BUNDLE_TAG" "$RELEASE_BUNDLE_NAME" "$RELEASE_BUNDLE_VERSION"
       env:
         RELEASE_BUNDLE_TAG: ${{ inputs.release-bundle-tag }}
 
-    - uses: aerospike/shared-workflows/.github/actions/promote-release-bundle@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
-      with:
-        bundle-name: ${{ env.RELEASE_BUNDLE_NAME }}
-        version: ${{ env.RELEASE_BUNDLE_VERSION }}
-        environment: ${{ inputs.new-environment }}
-        jf-project: ${{ env.JF_PROJECT }}
+  # The shared workflow refuses to skip a required stage (e.g STAGE needs TEST first), and queues promotions of the same
+  # bundle to the same stage instead of letting them cancel each other
+  promote-release-bundle:
+    needs: tag-release-bundle
+    # Run when tagging succeeded or was skipped because no tag was given
+    if: ${{ !failure() && !cancelled() }}
+    uses: aerospike/shared-workflows/.github/workflows/reusable_promote-release-bundle.yaml@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
+    with:
+      jf-bundle-name: ${{ inputs.release-bundle-name }}
+      jf-project: ${{ inputs.jfrog-project }}
+      target-stage: ${{ inputs.new-environment }}
+      version: ${{ inputs.release-bundle-version }}
+      jf-url: https://${{ vars.JF_EXTERNAL_URL }}
+      # Our OIDC identity is scoped to the JFrog project, so it differs from the shared workflow's org-wide default
+      oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
+      oidc-audience: ${{ vars.OIDC_AUDIENCE }}
+      runs-on: ubuntu-24.04
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write

@@ -147,6 +147,8 @@ jobs:
       jf-build-id: ${{ inputs.jf-build-id }}-buildinfo-${{ matrix.python-version }}-${{ inputs.platform-tag }}
       gh-artifact-name: ${{ vars.GH_ARTIFACT_NAME_PREFIX_FOR_BUILDS }}-${{ matrix.python-version }}-${{ inputs.platform-tag }}${{ contains(inputs.env-vars-for-building, 'SANITIZER') && '-sanitizer' || '' }}
       gh-artifact-directory: wheelhouse
+      # Without this, every build in the matrix shows up as "execute-build" in the Actions UI
+      job-name: build ${{ matrix.python-version }} ${{ inputs.platform-tag }}
       oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
       oidc-audience: ${{ vars.OIDC_AUDIENCE }}
       build-script-path: ./build-wheel.bash
