@@ -1020,6 +1020,12 @@ User Defined Functions
         :return: a job ID that can be used with :meth:`job_info` to check the status of the :py:data:`aerospike.JOB_SCAN`.
         :raises: a subclass of :exc:`~aerospike.exception.AerospikeError`.
 
+        .. note::
+            Records written by the UDF get the namespace default TTL. The ``ttl`` of ``policy`` is ignored.
+            To set the TTL, use :meth:`Query.apply() <aerospike.Query.apply>` with the ``ttl`` field of
+            :class:`~aerospike.Query`, or :meth:`Scan.apply() <aerospike.Scan.apply>` with
+            :py:attr:`Scan.ttl <aerospike.Scan.ttl>`, and run it with ``execute_background()``.
+
     .. method:: query_apply(ns, set, predicate, module, function[, args[, policy: dict]]) -> int
 
         Initiate a query and apply a record UDF to each record matched by the query.
@@ -1036,6 +1042,12 @@ User Defined Functions
         :rtype: :class:`int`
         :return: a job ID that can be used with :meth:`job_info` to check the status of the :py:data:`aerospike.JOB_QUERY`.
         :raises: a subclass of :exc:`~aerospike.exception.AerospikeError`.
+
+        .. note::
+            Records written by the UDF get the namespace default TTL. The ``ttl`` of ``policy`` is ignored.
+            To set the TTL, use :meth:`Query.apply() <aerospike.Query.apply>` with the ``ttl`` field of
+            :class:`~aerospike.Query`, and run it with :meth:`Query.execute_background()
+            <aerospike.Query.execute_background>`.
 
     .. method:: job_info(job_id, module[, policy: dict]) -> dict
 
