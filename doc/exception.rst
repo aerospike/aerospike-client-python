@@ -20,7 +20,7 @@ This is a simple example on how to catch an exception thrown by the Aerospike cl
 
     try:
         # Invalid port number
-        config = { 'hosts': [ ('127.0.0.1', 5000)], 'policies': { 'total_timeout': 1200}}
+        config = { 'hosts': [ ('127.0.0.1', 5000)], 'connect_timeout': 1200}
         client = aerospike.client(config)
         client.close()
     except ex.AerospikeError as e:

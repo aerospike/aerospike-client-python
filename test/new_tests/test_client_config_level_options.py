@@ -740,7 +740,7 @@ class TestConfigTTL:
 
     @pytest.mark.parametrize("policy_name", ["write"])
     def test_query_client_default_ttl(self, config_ttl_setup):
-        # Tell scan to use client config's write policy ttl
+        # Tell query to use client config's write policy ttl
         query = self.client.query("test", "demo")
         query.ttl = aerospike.TTL_CLIENT_DEFAULT
         ops = [
