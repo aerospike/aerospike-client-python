@@ -49,7 +49,8 @@ if [[ $os =~ Darwin* ]]; then
 
         sudo /opt/local/bin/port -N selfupdate
         # -b only installs prebuilt archives, so this fails instead of building from source
-        sudo /opt/local/bin/port -N -b install openssl3 libyaml
+        # openssl3 installs into /opt/local/libexec/openssl3, and the openssl port links it into /opt/local
+        sudo /opt/local/bin/port -N -b install openssl libyaml
 
         # This also puts MacPorts' libyaml headers ahead of the C client's default include paths
         SSL_INCLUDE_PATH=/opt/local/include
