@@ -28,15 +28,41 @@ arch=$(uname -m)
 if [[ $os =~ Darwin* ]]; then
     # It is not documented in Github that openssl 3 / libyaml is installed in their macos images
     # so we install it here to be safe
-    libraries=('libyaml' 'openssl@3')
-    for library in "${libraries[@]}"; do
-        brew install "$library"
-    done
-
-    # Compile against the headers of the openssl that delocate bundles, not Homebrew's unversioned openssl
-    # Otherwise the wheel can reference symbols that the bundled libcrypto doesn't have
     export SSL_INCLUDE_PATH
-    SSL_INCLUDE_PATH="$(brew --prefix openssl@3)/include"
+    if [[ $arch == "x86_64" ]]; then
+        # Homebrew no longer publishes bottles for macOS on Intel, so it builds openssl@3 and libyaml's build tools
+        # from source. MacPorts still publishes prebuilt archives for it.
+        macos_major_version="$(sw_vers -productVersion | cut -d"." -f 1)"
+        if [[ $macos_major_version != "15" ]]; then
+            echo "The MacPorts installer below is for macOS 15, but this runner has macOS $macos_major_version" >&2
+            exit 1
+        fi
+        macports_version=2.12.7
+        macports_release_url="https://github.com/macports/macports-base/releases/download/v${macports_version}"
+        macports_pkg="MacPorts-${macports_version}-15-Sequoia.pkg"
+        # From MacPorts-<version>.chk.txt in the release
+        macports_pkg_sha256=87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63
+        macports_pkg_dir="$(mktemp -d)"
+        curl -fsSL --retry 3 -o "$macports_pkg_dir/$macports_pkg" "$macports_release_url/$macports_pkg"
+        echo "$macports_pkg_sha256  $macports_pkg_dir/$macports_pkg" | shasum -a 256 -c -
+        sudo installer -pkg "$macports_pkg_dir/$macports_pkg" -target /
+
+        sudo /opt/local/bin/port -N selfupdate
+        # -b only installs prebuilt archives, so this fails instead of building from source
+        sudo /opt/local/bin/port -N -b install openssl3 libyaml
+
+        # This also puts MacPorts' libyaml headers ahead of the C client's default include paths
+        SSL_INCLUDE_PATH=/opt/local/include
+    else
+        libraries=('libyaml' 'openssl@3')
+        for library in "${libraries[@]}"; do
+            brew install "$library"
+        done
+
+        # Compile against the headers of the openssl that delocate bundles, not Homebrew's unversioned openssl
+        # Otherwise the wheel can reference symbols that the bundled libcrypto doesn't have
+        SSL_INCLUDE_PATH="$(brew --prefix openssl@3)/include"
+    fi
 
     # Set minimum macos version required to install wheel
     #
@@ -59,18 +85,21 @@ if [[ $os =~ Darwin* ]]; then
     export _PYTHON_HOST_PLATFORM="macosx-${MACOSX_DEPLOYMENT_TARGET}-${arch}"
     export ARCHFLAGS="-arch $arch"
 
-    # Ensure that linker can find brew packages
-    # On mac arm64, packages installed via brew are not in the linker's default library path.
-    # On mac x86_64, openssl@3 is keg-only, so it is not symlinked into /usr/local/lib either.
-    for library in "${libraries[@]}"; do
-      LIBRARY_PATH="${LIBRARY_PATH}:$(brew --prefix "$library")/lib"
-    done
-    export LIBRARY_PATH="$LIBRARY_PATH"
-
-    if [[ $arch == "x86_64" ]]; then
-        # This fixes an issue where there is not enough room in the wheel's shared library to replace the rpath
+    if [[ $arch == "arm64" ]]; then
+        # Ensure that linker can find brew packages
+        # On mac arm64, packages installed via brew are not in the linker's default library path
+        for library in "${libraries[@]}"; do
+          LIBRARY_PATH="${LIBRARY_PATH}:$(brew --prefix "$library")/lib"
+        done
+        export LIBRARY_PATH="$LIBRARY_PATH"
+    else
+        # setup.py passes -L/usr/local/lib, which has the runner's preinstalled Homebrew libraries.
+        # LDFLAGS comes before it in the link command, so the MacPorts libraries are linked instead.
+        #
+        # -headerpad_max_install_names fixes an issue where there is not enough room in the wheel's shared library
+        # to replace the rpath
         # Just do it for all Python versions (even those that don't require more room) for futureproofing
-        export LDFLAGS='-headerpad_max_install_names'
+        export LDFLAGS='-L/opt/local/lib -headerpad_max_install_names'
     fi
 elif [[ $os =~ Linux* && $arch == "x86_64" ]]; then
     # manylinux_2_28 x64 image doesn't search in this directory for shared libraries
