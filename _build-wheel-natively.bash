@@ -30,6 +30,7 @@ if [[ $os =~ Darwin* ]]; then
     # so we install it here to be safe
     export SSL_INCLUDE_PATH
     if [[ $arch == "x86_64" ]]; then
+        export YAML_INCLUDE_PATH
         # Homebrew no longer publishes bottles for macOS on Intel, so it builds openssl@3 and libyaml's build tools
         # from source. MacPorts still publishes prebuilt archives for it.
         macos_major_version="$(sw_vers -productVersion | cut -d"." -f 1)"
@@ -53,10 +54,10 @@ if [[ $os =~ Darwin* ]]; then
 
         # openssl3 installs into its own directory. We don't install the openssl port, which links it into
         # /opt/local, because that port installs whichever OpenSSL major version MacPorts defaults to.
-        # The C client still gets yaml.h from its default include paths, i.e. the runner's preinstalled Homebrew
-        # libyaml, which is the same version as MacPorts' libyaml.
         macports_openssl_dir=/opt/local/libexec/openssl3
         SSL_INCLUDE_PATH="$macports_openssl_dir/include"
+        # Otherwise the C client gets yaml.h from the runner's preinstalled Homebrew libyaml
+        YAML_INCLUDE_PATH=/opt/local/include
     else
         libraries=('libyaml' 'openssl@3')
         for library in "${libraries[@]}"; do
