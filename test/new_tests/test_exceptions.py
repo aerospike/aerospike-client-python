@@ -64,6 +64,10 @@ base_class_to_attrs = {
         (e.NoMoreConnectionsError, "NoMoreConnectionsError", AEROSPIKE_ERR_NO_MORE_CONNECTIONS, e.ClientError),
         (e.AsyncConnectionError, "AsyncConnectionError", AEROSPIKE_ERR_ASYNC_CONNECTION, e.ClientError),
         (e.ClientAbortError, "ClientAbortError", AEROSPIKE_ERR_CLIENT_ABORT, e.ClientError),
+        (e.TranslationMiss, None, -25, e.ClientError),
+        (e.TranslationCollision, None, -26, e.ClientError),
+        (e.SeedDiscoveryFailed, None, -27, e.ClientError),
+        (e.AlternateAddressMissing, None, -28, e.ClientError),
         # Server errors
         (e.ServerError, None, 1, e.AerospikeError),
         (e.InvalidRequest, None, 4, e.ServerError),

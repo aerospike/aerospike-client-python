@@ -386,11 +386,27 @@ expect_server_version_earlier_than_8_2_0_to_fail = pytest.mark.parametrize(
 )
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture(scope="class")
 def skip_if_server_older_than_8_2_1(as_connection):
     server_version = (TestBaseClass.major_ver, TestBaseClass.minor_ver, TestBaseClass.patch_ver)
     if server_version < (8, 2, 1):
-        pytest.skip("Vectors and Top-K queries require server version 8.2.1 or later")
+        pytest.skip("Requires server version 8.2.1 or later")
+
+
+@pytest.fixture(scope="function")
+def skip_if_server_8_2_1_or_later(as_connection):
+    server_version = (TestBaseClass.major_ver, TestBaseClass.minor_ver, TestBaseClass.patch_ver)
+    if server_version >= (8, 2, 1):
+        pytest.skip("Requires a server older than 8.2.1")
+
+
+# Valgrind preloads its vgpreload_*.so libraries into every process it runs.
+@pytest.fixture(scope="class")
+def skip_if_running_under_valgrind():
+    ld_preload: str = os.environ.get("LD_PRELOAD", "")
+    if "vgpreload" in ld_preload:
+        pytest.skip("Client runs too slowly under valgrind to meet this test's timing assumptions")
+
 
 def check_user_dictionary(user: dict):
     assert set(user["roles"]) == set([

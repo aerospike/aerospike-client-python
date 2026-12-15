@@ -46,7 +46,7 @@
 #include "serializer.h"
 #include "exceptions.h"
 #include "cdt_types.h"
-#include "cdt_operation_utils.h"
+#include "dict_helpers.h"
 #include "key_ordered_dict.h"
 
 #define PY_KEYT_NAMESPACE 0
@@ -766,9 +766,9 @@ as_status pyobject_to_list(AerospikeClient *self, as_error *err,
     return err->code;
 }
 
-#define DEPRECATION_MESSAGE_WITHOUT_VALUE_REPR                                 \
+#define INVALID_MAP_KEY_WITHOUT_WITHOUT_VALUE_REPR                             \
     "Attempted to store a map with an invalid map key type"
-#define DEPRECATION_MESSAGE_TEMPLATE                                           \
+#define INVALID_MAP_KEY_WITH_VALUE_REPR                                        \
     "Attempted to store a map with key %s, which is an invalid type"
 
 as_status pyobject_to_map(AerospikeClient *self, as_error *err,
@@ -814,41 +814,20 @@ as_status pyobject_to_map(AerospikeClient *self, as_error *err,
                                      key->type == AS_BYTES;
         if (!is_map_key_valid_type) {
             char *key_repr = as_val_tostring(key);
-            int warning_failed = 0;
 
             if (!key_repr) {
-                warning_failed = PyErr_WarnEx(
-                    PyExc_DeprecationWarning,
-                    DEPRECATION_MESSAGE_WITHOUT_VALUE_REPR, STACK_LEVEL);
+                as_error_update(err, AEROSPIKE_ERR_PARAM,
+                                INVALID_MAP_KEY_WITHOUT_WITHOUT_VALUE_REPR);
             }
             else {
-                warning_failed =
-                    PyErr_WarnFormat(PyExc_DeprecationWarning, STACK_LEVEL,
-                                     DEPRECATION_MESSAGE_TEMPLATE, key_repr);
-            }
-
-            if (warning_failed) {
-                // Warning could not be raised or was converted to an error.
-                if (!key_repr) {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    DEPRECATION_MESSAGE_WITHOUT_VALUE_REPR);
-                }
-                else {
-                    as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                    DEPRECATION_MESSAGE_TEMPLATE, key_repr);
-                }
+                as_error_update(err, AEROSPIKE_ERR_PARAM,
+                                INVALID_MAP_KEY_WITH_VALUE_REPR, key_repr);
             }
 
             free(key_repr);
 
-            if (warning_failed) {
-                // Fail out
-                goto CLEANUP_KEY_AND_EXIT_LOOP;
-            }
-
-            // Warning raised. Skip this key
-            as_val_destroy(key);
-            continue;
+            // Fail out
+            goto CLEANUP_KEY_AND_EXIT_LOOP;
         }
 
         as_val_new_from_pyobject(self, err, py_val, &val, static_pool,
@@ -1572,6 +1551,8 @@ as_status as_record_init_from_pyobject(AerospikeClient *self, as_error *err,
     const char *name;
 
     as_record_init(rec, size);
+    // as_record_init defaults ttl to 0 (namespace default). Use the write policy ttl instead.
+    rec->ttl = AS_RECORD_CLIENT_DEFAULT_TTL;
 
     while (PyDict_Next(py_bins_dict, &pos, &py_bin_name, &py_bin_value)) {
         if (!PyUnicode_Check(py_bin_name)) {
@@ -1618,7 +1599,7 @@ as_status as_record_init_from_pyobject(AerospikeClient *self, as_error *err,
         }
     }
 
-    check_and_set_meta(py_meta, &rec->ttl, &rec->gen, err, self->validate_keys);
+    check_and_set_meta(py_meta, &rec->gen, err, self->validate_keys);
 
 CLEANUP:
     if (err->code != AEROSPIKE_OK) {
@@ -1629,7 +1610,7 @@ CLEANUP:
 
 // Copies all of the buffer's bytes, so a key isn't cut at a zero byte. The key
 // stays a string key so that a key without a zero byte keeps its digest.
-static as_key *init_key_with_string(as_key *key, const char *ns,
+static as_key *as_key_init_str_wlen(as_key *key, const char *ns,
                                     const char *set, const char *buffer,
                                     Py_ssize_t size)
 {
@@ -1637,7 +1618,11 @@ static as_key *init_key_with_string(as_key *key, const char *ns,
     memcpy(value, buffer, size);
     value[size] = '\0';
     as_string_init_wlen((as_string *)&key->value, value, size, true);
-    return as_key_init_value(key, ns, set, &key->value);
+    as_key *initialized_key = as_key_init_value(key, ns, set, &key->value);
+    if (!initialized_key) {
+        as_string_destroy((as_string *)&key->value);
+    }
+    return initialized_key;
 }
 
 as_status pyobject_to_key(as_error *err, PyObject *py_keytuple, as_key *key)
@@ -1719,7 +1704,7 @@ as_status pyobject_to_key(as_error *err, PyObject *py_keytuple, as_key *key)
                                        "key is not encodable as UTF-8");
             }
             returnResult =
-                init_key_with_string(key, ns, set, key_buffer, key_size);
+                as_key_init_str_wlen(key, ns, set, key_buffer, key_size);
         }
         else if (PyLong_Check(py_key)) {
             int64_t k = (int64_t)PyLong_AsLongLong(py_key);
@@ -1752,7 +1737,7 @@ as_status pyobject_to_key(as_error *err, PyObject *py_keytuple, as_key *key)
             Py_ssize_t key_size = PyBytes_Size(py_key);
             const char *key_buffer = PyBytes_AsString(py_key);
             returnResult =
-                init_key_with_string(key, ns, set, key_buffer, key_size);
+                as_key_init_str_wlen(key, ns, set, key_buffer, key_size);
         }
         else {
             as_error_update(err, AEROSPIKE_ERR_PARAM, "key is invalid");
@@ -2460,10 +2445,6 @@ void initialize_bin_for_strictypes(AerospikeClient *self, as_error *err,
     strcpy(binop_bin->name, bin);
 }
 
-#define META_TTL_DEPRECATION_MESSAGE                                           \
-    "meta[\"ttl\"] is deprecated and will be removed in "                      \
-    "the next client major release."
-
 /**
  *******************************************************************************************************
  * This function checks for metadata and if present set it into the
@@ -2477,9 +2458,8 @@ void initialize_bin_for_strictypes(AerospikeClient *self, as_error *err,
  * Returns: error code.
  *******************************************************************************************************
  */
-as_status check_and_set_meta(PyObject *py_meta, uint32_t *ttl_ref,
-                             uint16_t *gen_ref, as_error *err,
-                             bool validate_keys)
+as_status check_and_set_meta(PyObject *py_meta, uint16_t *gen_ref,
+                             as_error *err, bool validate_keys)
 {
     as_error_reset(err);
     if (py_meta && PyDict_Check(py_meta)) {
@@ -2498,39 +2478,7 @@ as_status check_and_set_meta(PyObject *py_meta, uint32_t *ttl_ref,
         }
 
         PyObject *py_gen = PyDict_GetItemString(py_meta, "gen");
-        PyObject *py_ttl = PyDict_GetItemString(py_meta, "ttl");
-        uint32_t ttl = 0;
         uint16_t gen = 0;
-        if (py_ttl) {
-            int retval =
-                PyErr_WarnEx(PyExc_DeprecationWarning,
-                             META_TTL_DEPRECATION_MESSAGE, STACK_LEVEL);
-            if (retval == -1) {
-                // This handles the codepath where warnings are converted into errors from pytest/python cli
-                // TODO: this does NOT handle the codepath where the warning mechanism itself fails
-                return as_error_update(err, AEROSPIKE_ERR,
-                                       META_TTL_DEPRECATION_MESSAGE);
-            }
-
-            if (PyLong_Check(py_ttl)) {
-                ttl = (uint32_t)PyLong_AsLong(py_ttl);
-            }
-            else {
-                return as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                       "Ttl should be an int or long");
-            }
-
-            if ((uint32_t)-1 == ttl && PyErr_Occurred()) {
-                return as_error_update(
-                    err, AEROSPIKE_ERR_PARAM,
-                    "integer value for ttl exceeds sys.maxsize");
-            }
-            *ttl_ref = ttl;
-        }
-        else {
-            // Metadata dict was present, but ttl field did not exist
-            *ttl_ref = AS_RECORD_CLIENT_DEFAULT_TTL;
-        }
 
         if (py_gen) {
             if (PyLong_Check(py_gen)) {
@@ -2553,10 +2501,6 @@ as_status check_and_set_meta(PyObject *py_meta, uint32_t *ttl_ref,
     else if (py_meta && (py_meta != Py_None)) {
         return as_error_update(err, AEROSPIKE_ERR_PARAM,
                                "Metadata should be of type dictionary");
-    }
-    else {
-        // Metadata dict was not set by user
-        *ttl_ref = AS_RECORD_CLIENT_DEFAULT_TTL;
     }
     return err->code;
 }

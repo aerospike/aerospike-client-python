@@ -178,7 +178,6 @@ static struct module_constant_name_to_value module_constants[] = {
     {"AS_BOOL", .value.integer = SEND_BOOL_AS_AS_BOOL},
 
     {"INDEX_STRING", .value.integer = AS_INDEX_STRING},
-    {"INDEX_NUMERIC", .value.integer = AS_INDEX_NUMERIC},
     {"INDEX_GEO2DSPHERE", .value.integer = AS_INDEX_GEO2DSPHERE},
     {"INDEX_BLOB", .value.integer = AS_INDEX_BLOB},
     {"INDEX_INTEGER", .value.integer = AS_INDEX_INTEGER},
@@ -198,6 +197,8 @@ static struct module_constant_name_to_value module_constants[] = {
     {"PRIV_TRUNCATE", .value.integer = AS_PRIVILEGE_TRUNCATE},
     {"PRIV_UDF_ADMIN", .value.integer = AS_PRIVILEGE_UDF_ADMIN},
     {"PRIV_SINDEX_ADMIN", .value.integer = AS_PRIVILEGE_SINDEX_ADMIN},
+    {"PRIV_BACKUP_ADMIN", .value.integer = AS_PRIVILEGE_BACKUP_ADMIN},
+    {"PRIV_RESTORE_ADMIN", .value.integer = AS_PRIVILEGE_RESTORE_ADMIN},
 
     // TODO: If only aerospike_helpers relies on these constants,
     // maybe move these constants to aerospike_helpers package
@@ -369,6 +370,9 @@ static struct module_constant_name_to_value module_constants[] = {
     {"LIST_SORT_DROP_DUPLICATES",
      .value.integer = AS_LIST_SORT_DROP_DUPLICATES},
     {"LIST_SORT_DEFAULT", .value.integer = AS_LIST_SORT_DEFAULT},
+    // TODO: replace this integer with the C client's constant once
+    // as_list_sort_flags defines a descending value
+    {"LIST_SORT_DESCENDING", .value.integer = 1},
 
     {"LIST_WRITE_DEFAULT", .value.integer = AS_LIST_WRITE_DEFAULT},
     {"LIST_WRITE_ADD_UNIQUE", .value.integer = AS_LIST_WRITE_ADD_UNIQUE},
@@ -814,16 +818,36 @@ static struct type_name_to_creation_method py_module_types[] = {
     const char *array_name_prefix##_valid_keys[] = {__VA_ARGS__};              \
     PyObject *py_##array_name_prefix##_valid_keys = NULL;
 
+// clang-format off
 DEFINE_SET_OF_VALID_KEYS(
     client_config, "lua", "config_provider", "tls", "hosts", "shm",
     "serialization", "policies", "thread_pool_size", "max_threads",
     "min_conns_per_node", "max_conns_per_node", "max_error_rate",
     "error_rate_window", "connect_timeout", "use_shared_connection",
-    "send_bool_as", "compression_threshold", "tend_interval", "cluster_name",
+    "send_bool_as", "tend_interval", "cluster_name",
     "strict_types", "rack_aware", "rack_id", "rack_ids",
     "use_services_alternate", "max_socket_idle", "fail_if_not_connected",
     "user", "password", "validate_keys", "app_id", "force_single_node",
-    "ip_map", NULL)
+    "ip_map", "discovery", "translation", NULL)
+
+DEFINE_SET_OF_VALID_KEYS(client_config_discovery, "provider", "merge_policy",
+                         "execution_mode", "refresh_interval_ms",
+                         "refresh_timeout_ms", "tend_refresh_deadline_ms",
+                         "dns", "aws", "registered_providers", NULL)
+
+DEFINE_SET_OF_VALID_KEYS(client_config_discovery_dns, "names", "record_type",
+                         "port", "tls_name", "timeout_ms", "servers", NULL)
+
+DEFINE_SET_OF_VALID_KEYS(client_config_discovery_aws, "region", "filters",
+                         "address_field", "port", "tls_name", "timeout_ms",
+                         "endpoint", "ca_file", "ca_path", "access_key_id",
+                         "secret_access_key", "session_token", NULL)
+
+DEFINE_SET_OF_VALID_KEYS(client_config_discovery_aws_filter, "name", "values",
+                         NULL)
+
+DEFINE_SET_OF_VALID_KEYS(client_config_translation, "provider", "on_miss",
+                         "static_map", "port_map", NULL)
 
 DEFINE_SET_OF_VALID_KEYS(client_config_shm, "shm_max_nodes", "max_nodes",
                          "shm_max_namespaces", "max_namespaces",
@@ -834,15 +858,18 @@ DEFINE_SET_OF_VALID_KEYS(client_config_lua, "system_path", "user_path", NULL
 
 )
 
+// clang-format off
 DEFINE_SET_OF_VALID_KEYS(client_config_policies, "read", "write", "apply",
                          "operate", "remove", "query", "scan", "batch",
                          "batch_remove", "batch_apply", "batch_write",
                          "batch_parent_write", "info", "admin", "txn_verify",
                          "txn_roll", "total_timeout", "auth_mode",
-                         "login_timeout_ms", "key", "exists", "max_retries",
-                         "replica", "commit_level", "metrics", "read_mode_ap",
+                         "login_timeout_ms", "key", "max_retries",
+                         "replica", "commit_level",
+                         "metrics", "read_mode_ap",
                          "max_threads", "thread_pool_size", "socket_timeout",
                          NULL)
+// clang-format on
 
 DEFINE_SET_OF_VALID_KEYS(client_config_tls, "enable", "cafile", "capath",
                          "protocols", "cipher_suite", "keyfile", "keyfile_pw",
@@ -872,8 +899,8 @@ DEFINE_SET_OF_VALID_KEYS(info_policy, INFO_POLICY_KEYS, NULL
 )
 
 DEFINE_SET_OF_VALID_KEYS(query_policy, BASE_POLICY_KEYS, "deserialize",
-                         "replica", "short_query", "expected_duration",
-                         "partition_filter", NULL
+                         "replica", "expected_duration", "partition_filter",
+                         NULL
 
 )
 
@@ -962,7 +989,7 @@ DEFINE_SET_OF_VALID_KEYS(hll_policy, "flags", NULL)
 
 DEFINE_SET_OF_VALID_KEYS(admin_policy, "timeout", NULL)
 
-DEFINE_SET_OF_VALID_KEYS(record_metadata, "gen", "ttl", NULL)
+DEFINE_SET_OF_VALID_KEYS(record_metadata, "gen", NULL)
 
 // Use a struct to create pairs of pyobjects and list of strings defined above
 // When we initialize the module, we create sets for the valid keys that the client can use later
@@ -981,6 +1008,11 @@ static struct py_set_name_to_str_list py_set_name_to_str_lists[] = {
     PY_SET_NAME_TO_STR_LIST(client_config_lua_valid_keys),
     PY_SET_NAME_TO_STR_LIST(client_config_policies_valid_keys),
     PY_SET_NAME_TO_STR_LIST(client_config_tls_valid_keys),
+    PY_SET_NAME_TO_STR_LIST(client_config_discovery_valid_keys),
+    PY_SET_NAME_TO_STR_LIST(client_config_discovery_dns_valid_keys),
+    PY_SET_NAME_TO_STR_LIST(client_config_discovery_aws_valid_keys),
+    PY_SET_NAME_TO_STR_LIST(client_config_discovery_aws_filter_valid_keys),
+    PY_SET_NAME_TO_STR_LIST(client_config_translation_valid_keys),
     PY_SET_NAME_TO_STR_LIST(apply_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(info_policy_valid_keys),
     PY_SET_NAME_TO_STR_LIST(admin_policy_valid_keys),
@@ -1038,19 +1070,10 @@ error:
 
 AS_EXTERN extern char *aerospike_client_language;
 
-bool is_python_client_version_set_for_user_agent = false;
+static bool is_python_client_version_set_for_user_agent = false;
 
 void aerospike_free(void *self)
 {
-    // The aerospike module may be created, but initializing the module may fail.
-    // In that case, our module will be cleaned up by the garbage collector and this m_free callback will be called.
-    // We don't want to deallocate aerospike_client_version pointing to a string in data section of memory
-    // That is the default value for the C client
-    if (is_python_client_version_set_for_user_agent) {
-        cf_free(aerospike_client_version);
-        is_python_client_version_set_for_user_agent = false;
-    }
-
     for (unsigned long i = 0; i < sizeof(py_set_name_to_str_lists) /
                                       sizeof(py_set_name_to_str_lists[0]);
          i++) {
@@ -1346,9 +1369,19 @@ PyMODINIT_FUNC PyInit_aerospike(void)
         goto AEROSPIKE_MODULE_CLEANUP_ON_ERROR;
     }
 
-    // Here we assume that the original value of aerospike_client_version was not heap allocated
-    aerospike_client_version = cf_strdup(aerospike_module_version);
-    is_python_client_version_set_for_user_agent = true;
+    // Never freed, since tend and metrics threads of clients that were not
+    // closed before interpreter shutdown can still read it after m_free runs.
+    // The original value of aerospike_client_version is not heap allocated.
+    if (!is_python_client_version_set_for_user_agent) {
+        char *version_copy = cf_strdup(aerospike_module_version);
+        if (version_copy == NULL) {
+            Py_DECREF(py_aerospike_module_version_str);
+            PyErr_NoMemory();
+            goto AEROSPIKE_MODULE_CLEANUP_ON_ERROR;
+        }
+        aerospike_client_version = version_copy;
+        is_python_client_version_set_for_user_agent = true;
+    }
     Py_DECREF(py_aerospike_module_version_str);
 
     return py_aerospike_module;

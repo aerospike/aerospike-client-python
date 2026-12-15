@@ -97,9 +97,20 @@ jobs:
         server-tag: ${{ env.SERVER_TAG }}
 
     - run: |
-        "$PYTHON_BINARY" -m pip install pytest -c requirements.txt
+        "$PYTHON_BINARY" -m pip install pytest numpy -c requirements.txt
         "$PYTHON_BINARY" -m pytest ./new_tests
       working-directory: test
+
+    # The L0 command of discovery-tests.yml. Running it with a debug interpreter checks provider callbacks
+    # and client lifecycle paths for reference count errors and calls into Python without the GIL. The
+    # client-running subprocess cases inherit the same interpreter through sys.executable.
+    - name: Run the discovery L0 tests
+      run: |
+        "$PYTHON_BINARY" -m pip install -r discovery/requirements.txt
+        "$PYTHON_BINARY" -m pytest discovery/test_l0_naming.py discovery/test_l0_discovery.py discovery/test_l0_l5_driver.py -p no:cacheprovider -rA
+      working-directory: test
+      env:
+        DISCOVERY_FAIL_ON_SKIP: '1'
 
   generate-coverage-report:
     runs-on: ubuntu-22.04
@@ -133,6 +144,10 @@ jobs:
 
     - run: pip install -r requirements.txt
       working-directory: test
+
+    - name: Install PyTorch for the tensor test
+      # The CPU-only build, because the default Linux build pulls in several GB of CUDA libraries
+      run: pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
 
     - name: Run Aerospike server
       uses: ./.github/actions/setup-server-and-tests
