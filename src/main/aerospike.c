@@ -866,7 +866,7 @@ DEFINE_SET_OF_VALID_KEYS(client_config_policies, "read", "write", "apply",
                          "txn_roll", "total_timeout", "auth_mode",
                          "login_timeout_ms", "key", "max_retries",
                          "replica", "commit_level",
-                         "metrics", "read_mode_ap",
+                         "metrics", "read_mode_ap", "read_mode_sc",
                          "max_threads", "thread_pool_size", "socket_timeout",
                          NULL)
 // clang-format on

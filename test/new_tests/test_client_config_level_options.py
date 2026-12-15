@@ -539,6 +539,7 @@ def test_config_level_misc_options():
     config["policies"]["max_retries"] = 1
     config["policies"]["replica"] = aerospike.POLICY_REPLICA_MASTER
     config["policies"]["read_mode_ap"] = aerospike.POLICY_READ_MODE_AP_ALL
+    config["policies"]["read_mode_sc"] = aerospike.POLICY_READ_MODE_SC_LINEARIZE
     config["policies"]["commit_level"] = aerospike.POLICY_COMMIT_LEVEL_ALL
     config["policies"]["max_threads"] = 16
     config["policies"]["thread_pool_size"] = 16
