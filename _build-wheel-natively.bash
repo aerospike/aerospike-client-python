@@ -47,17 +47,21 @@ if [[ $os =~ Darwin* ]]; then
         curl -fsSL --retry 3 -o "$macports_pkg_dir/$macports_pkg" "$macports_release_url/$macports_pkg"
         echo "$macports_pkg_sha256  $macports_pkg_dir/$macports_pkg" | shasum -a 256 -c -
         sudo installer -pkg "$macports_pkg_dir/$macports_pkg" -target /
+        # The installer always uses this prefix
+        macports_prefix=/opt/local
 
-        sudo /opt/local/bin/port -N selfupdate
+        sudo "$macports_prefix/bin/port" -N selfupdate
         # -b only installs prebuilt archives, so this fails instead of building from source
-        sudo /opt/local/bin/port -N -b install openssl3 libyaml
+        sudo "$macports_prefix/bin/port" -N -b install openssl3 libyaml
 
         # openssl3 installs into its own directory. We don't install the openssl port, which links it into
-        # /opt/local, because that port installs whichever OpenSSL major version MacPorts defaults to.
-        macports_openssl_dir=/opt/local/libexec/openssl3
+        # the MacPorts prefix, because that port installs whichever OpenSSL major version MacPorts defaults to.
+        macports_openssl_dir="$macports_prefix/libexec/openssl3"
         SSL_INCLUDE_PATH="$macports_openssl_dir/include"
+        # libyaml (and openssl3's zlib dependency) install directly into the MacPorts prefix
+        macports_libyaml_dir="$macports_prefix"
         # Otherwise the C client gets yaml.h from the runner's preinstalled Homebrew libyaml
-        YAML_INCLUDE_PATH=/opt/local/include
+        YAML_INCLUDE_PATH="$macports_libyaml_dir/include"
     else
         libraries=('libyaml' 'openssl@3')
         for library in "${libraries[@]}"; do
@@ -104,7 +108,7 @@ if [[ $os =~ Darwin* ]]; then
         # -headerpad_max_install_names fixes an issue where there is not enough room in the wheel's shared library
         # to replace the rpath
         # Just do it for all Python versions (even those that don't require more room) for futureproofing
-        export LDFLAGS="-L$macports_openssl_dir/lib -L/opt/local/lib -headerpad_max_install_names"
+        export LDFLAGS="-L$macports_openssl_dir/lib -L$macports_libyaml_dir/lib -headerpad_max_install_names"
     fi
 elif [[ $os =~ Linux* && $arch == "x86_64" ]]; then
     # manylinux_2_28 x64 image doesn't search in this directory for shared libraries
