@@ -6,7 +6,7 @@ import aerospike
 from aerospike_helpers import expressions as exp
 from aerospike_helpers.operations import operations
 from aerospike import exception, predicates
-from .conftest import wait_for_job_completion, TEST_NS, TEST_SET, BASIC_READ_BIN_OPS, READ_AND_WRITE_OPS, WRITE_OPS, NON_EXISTENT_BIN_NAME, BIN_NAME
+from .conftest import wait_for_job_completion, verify_record_ttl, TEST_NS, TEST_SET, BASIC_READ_BIN_OPS, READ_AND_WRITE_OPS, WRITE_OPS, NON_EXISTENT_BIN_NAME, BIN_NAME
 
 TEST_UDF_MODULE = "query_apply"
 TEST_UDF_FUNCTION = "mark_as_applied"
@@ -70,29 +70,36 @@ class TestQueryApply(object):
         # This makes sure that the execute background query doesn't interfere with any following tests
         wait_for_job_completion(self.as_connection, res, time_limit_secs=5)
 
-    def test_background_with_ttl(self, insert_records):
-        """
-        Ensure that ttl is set for the record found with background query
-        """
-        query: aerospike.Query = self.as_connection.query(TEST_NS, TEST_SET)
-        query.ttl = 5000
-        user_key = 4
-        bin_name = "number"
-        query.where(predicates.equals(bin_name, user_key))
-        ops = [
-            operations.increment(bin_name, 1)
+    @pytest.mark.parametrize(
+        "query_ttl, policy_ttl, expected_ttl",
+        [
+            pytest.param(5000, None, 5000, id="query_ttl"),
+            pytest.param(aerospike.TTL_CLIENT_DEFAULT, 5000, 5000, id="client_default_uses_policy_ttl"),
+            # The record keeps the TTL it had before the background query
+            pytest.param(aerospike.TTL_DONT_UPDATE, None, 3000, id="dont_update_keeps_ttl"),
+            # The write policy ttl is ignored unless Query.ttl is TTL_CLIENT_DEFAULT
+            pytest.param(6000, 5000, 6000, id="query_ttl_overrides_policy_ttl"),
         ]
-        query.add_ops(ops)
-        job_id = query.execute_background()
-        print(job_id)
+    )
+    def test_background_with_ttl(self, insert_records, query_ttl: int, policy_ttl: int | None, expected_ttl: int):
+        """
+        Ensure that a background query with operations sets the TTL from Query.ttl, and uses the ttl of the
+        write policy passed to execute_background() only when Query.ttl is TTL_CLIENT_DEFAULT.
+        This is how to set the TTL of a background query since operations.touch() no longer takes a ttl.
+        """
+        key = (TEST_NS, TEST_SET, 4)
+        self.as_connection.touch(key, val=3000)
+
+        query: aerospike.Query = self.as_connection.query(TEST_NS, TEST_SET)
+        query.ttl = query_ttl
+        query.where(predicates.equals("number", 4))
+        query.add_ops([operations.touch()])
+        kwargs: dict[str, dict[str, int]] = {"policy": {"ttl": policy_ttl}} if policy_ttl is not None else {}
+        job_id = query.execute_background(**kwargs)
 
         wait_for_job_completion(self.as_connection, job_id, time_limit_secs=5)
 
-        key = (TEST_NS, TEST_SET, 4)
-        _, meta = self.as_connection.exists(key)
-        # Account for clock skew
-        skew_tolerance_secs = 50
-        assert meta["ttl"] in range(query.ttl - skew_tolerance_secs, query.ttl + skew_tolerance_secs)
+        verify_record_ttl(self.as_connection, key, expected_ttl=expected_ttl)
 
     def test_background_execute_no_predicate(self, insert_records):
         """
@@ -359,33 +366,19 @@ class TestQueryApply(object):
             query.execute_background()
         assert excinfo.value.msg == "Background query operations must be write-only. Use query for read-only operations."
 
-    def test_select_bins_then_add_ops_then_bg_query(self, query):
+    def test_select_bins_then_add_ops_raises_param_error(self, query):
         query.select(NON_EXISTENT_BIN_NAME)
-        with pytest.warns(DeprecationWarning) as record:
-            query.add_ops(WRITE_OPS)
-        assert "Operations and bin names are mutually exclusive" in record[0].message.args[0]
-
-        job_id = query.execute_background()
-        wait_for_job_completion(self.as_connection, job_id, time_limit_secs=5)
-
-        query = self.as_connection.query(TEST_NS, TEST_SET)
-        records = query.results()
-        for _, _, bins in records:
-            assert bins[BIN_NAME] == 3
-
-    def test_add_ops_then_select_bins_then_bg_query(self, query):
         query.add_ops(WRITE_OPS)
-        with pytest.warns(DeprecationWarning) as record:
-            query.select(NON_EXISTENT_BIN_NAME)
-        assert "Operations and bin names are mutually exclusive" in record[0].message.args[0]
+        with pytest.raises(exception.ParamError) as excinfo:
+            query.execute_background()
+        assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
-        job_id = query.execute_background()
-        wait_for_job_completion(self.as_connection, job_id, time_limit_secs=5)
-
-        query = self.as_connection.query(TEST_NS, TEST_SET)
-        records = query.results()
-        for _, _, bins in records:
-            assert bins[BIN_NAME] == 3
+    def test_add_ops_then_select_bins_raises_param_error(self, query):
+        query.add_ops(WRITE_OPS)
+        query.select(NON_EXISTENT_BIN_NAME)
+        with pytest.raises(exception.ParamError) as excinfo:
+            query.execute_background()
+        assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def test_add_ops_then_apply(self, query):
         query.add_ops(WRITE_OPS)

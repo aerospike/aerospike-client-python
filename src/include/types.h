@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -79,6 +79,10 @@ typedef struct {
     bool use_shared_connection;
     uint8_t send_bool_as;
     bool validate_keys;
+    // The ip_map the constructor allocated. A config file can point as->config.ip_map at a
+    // copy that aerospike_destroy() frees, so only this one is freed by the client.
+    as_addr_map *ip_map;
+    uint32_t ip_map_size;
 } AerospikeClient;
 
 typedef struct {
@@ -125,6 +129,11 @@ extern PyObject *py_client_config_shm_valid_keys;
 extern PyObject *py_client_config_lua_valid_keys;
 extern PyObject *py_client_config_policies_valid_keys;
 extern PyObject *py_client_config_tls_valid_keys;
+extern PyObject *py_client_config_discovery_valid_keys;
+extern PyObject *py_client_config_discovery_dns_valid_keys;
+extern PyObject *py_client_config_discovery_aws_valid_keys;
+extern PyObject *py_client_config_discovery_aws_filter_valid_keys;
+extern PyObject *py_client_config_translation_valid_keys;
 extern PyObject *py_apply_policy_valid_keys;
 extern PyObject *py_admin_policy_valid_keys;
 extern PyObject *py_info_policy_valid_keys;
@@ -149,6 +158,8 @@ extern PyObject *py_info_and_write_policy_valid_keys;
 extern PyObject *py_info_and_scan_policy_valid_keys;
 extern PyObject *py_record_metadata_valid_keys;
 
+#define CLIENT_CONFIG_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE "client config"
+
 #define INVALID_DICTIONARY_KEY_ERROR_PART1 "is an invalid"
 #define INVALID_DICTIONARY_KEY_ERROR_PART2 "dictionary key"
 #define INVALID_DICTIONARY_KEY_ERROR                                           \
@@ -164,3 +175,22 @@ extern PyObject *py_record_metadata_valid_keys;
 extern int does_py_dict_contain_valid_keys(as_error *err, PyObject *py_dict,
                                            PyObject *py_set_of_valid_keys,
                                            const char *adjective);
+
+struct int_enum_member {
+    const char *name;
+    long value;
+};
+
+struct int_enum_def {
+    const char *name;
+    // Ends with a {NULL} member.
+    const struct int_enum_member *members;
+};
+
+// Defined in aerospike.c. Creates an enum.IntEnum class for each definition and
+// adds it to py_dict under its name. enum_defs ends with a {NULL} definition.
+// owner_name is the name of the class whose dict py_dict is, or NULL for the
+// module's dict; it is needed to pickle the enum members. Returns -1 with a
+// Python exception set on failure.
+int add_int_enums(PyObject *py_dict, const char *owner_name,
+                  const struct int_enum_def *enum_defs);

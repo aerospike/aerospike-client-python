@@ -122,7 +122,6 @@ def test_neg_setting_rack_ids(rack_ids):
 @pytest.mark.parametrize(
     "setting",
     [
-        "use_services_alternate",
         "force_single_node",
         "fail_if_not_connected"
      ]
@@ -132,6 +131,26 @@ def test_bool_settings(setting):
     config[setting] = True
     client = aerospike.client(config)
     assert client is not None
+
+
+def test_use_services_alternate() -> None:
+    """
+    A node without an alternate-access-address is rejected
+    """
+    config = copy.deepcopy(gconfig)
+    client = aerospike.client(config)
+    command = "service-tls-alt" if TestBaseClass.using_tls else "service-clear-alt"
+    response = client.info_random_node(command)
+    client.close()
+    alternate = response.partition("\t")[2].strip()
+
+    config["use_services_alternate"] = True
+    if alternate:
+        assert aerospike.client(config) is not None
+        return
+    message = r"has no alternate-access-address and use_services_alternate \(useServicesAlternate\) is true"
+    with pytest.raises(e.AlternateAddressMissing, match=message):
+        aerospike.client(config)
 
 
 def test_setting_rack_aware_non_bool():
@@ -163,6 +182,43 @@ def test_setting_wrong_type_services_alternate():
     """
     config = copy.deepcopy(gconfig)
     config["use_services_alternate"] = "True"
+    with pytest.raises(e.ParamError):
+        aerospike.client(config)
+
+
+@pytest.mark.parametrize("ip_map", [{}, {"192.0.2.1": "192.0.2.2"}])
+def test_setting_ip_map(ip_map):
+    config = copy.deepcopy(gconfig)
+    config["ip_map"] = ip_map
+    client = aerospike.client(config)
+    assert client.is_connected()
+    client.close()
+
+
+def test_ip_map_translates_seed_host():
+    config = copy.deepcopy(gconfig)
+    seed = config["hosts"][0]
+    unresolvable_seed = "ip-map-seed.invalid"
+    config["hosts"] = [(unresolvable_seed, *seed[1:])]
+    config["ip_map"] = {unresolvable_seed: seed[0]}
+    client = aerospike.client(config)
+    assert client.is_connected()
+    client.close()
+
+
+@pytest.mark.parametrize(
+    "ip_map",
+    [
+        [("192.0.2.1", "192.0.2.2")],  # Not a dict
+        {1: "192.0.2.2"},  # Non-str key
+        {"192.0.2.1": 2},  # Non-str value
+        {"\udc00": "192.0.2.2"},  # Key not encodable as UTF-8
+        {"192.0.2.1": "\udc00"},  # Value not encodable as UTF-8
+    ],
+)
+def test_neg_setting_ip_map(ip_map):
+    config = copy.deepcopy(gconfig)
+    config["ip_map"] = ip_map
     with pytest.raises(e.ParamError):
         aerospike.client(config)
 
@@ -437,7 +493,7 @@ def test_setting_metrics_policy():
                 # Second line has data
                 f.readline()
                 data = f.readline()
-            regex = re.search(pattern=r"conn\[([0-9]|,)+\]", string=data)
+            regex = re.search(pattern=r"write\[([0-9]|,)+\]", string=data)
             buckets = regex.group(0)
             # <bucket>,<bucket>,...
             bucket_count = len(buckets.split(','))
@@ -481,7 +537,6 @@ def test_config_level_misc_options():
     config = copy.deepcopy(gconfig)
     config["policies"]["total_timeout"] = 1
     config["policies"]["max_retries"] = 1
-    config["policies"]["exists"] = aerospike.POLICY_EXISTS_CREATE
     config["policies"]["replica"] = aerospike.POLICY_REPLICA_MASTER
     config["policies"]["read_mode_ap"] = aerospike.POLICY_READ_MODE_AP_ALL
     config["policies"]["commit_level"] = aerospike.POLICY_COMMIT_LEVEL_ALL
@@ -493,7 +548,6 @@ def test_config_level_misc_options():
     config["max_conns_per_node"] = 16
     config["connect_timeout"] = 16
     config["use_shared_connection"] = False
-    config["compression_threshold"] = 50
     config["cluster_name"] = "test"
     config["max_socket_idle"] = 20
     config["fail_if_not_connected"] = True
@@ -526,6 +580,19 @@ def test_config_level_misc_options():
         raise exc
     except:
         pass
+
+
+def test_tls_1_3_protocol_is_passed_to_c_client() -> None:
+    config: dict[str, object] = {
+        "hosts": [("127.0.0.1", 1)],
+        "tls": {"enable": True, "protocols": "TLSv1.3"},
+        "connect_timeout": 10,
+        "fail_if_not_connected": False,
+    }
+
+    client = aerospike.client(config)
+    client.close()
+
 
 KEY = ("test", "demo", 0)
 
@@ -567,16 +634,11 @@ class TestConfigTTL:
         [
             {"meta": None},
             {"meta": {"gen": 10}},
-            {"meta": {"ttl": aerospike.TTL_CLIENT_DEFAULT, "gen": 10}},
             {"policy": None},
-            # {"policy": {}},
+            {"policy": {}},
         ]
     )
 
-    # Don't bother testing for DeprecationWarnings here since running Python with -W error flag can
-    # cause ClientError to be raised. It's too complicated to check both cases
-
-    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
     @ttl_param
     @pytest.mark.parametrize("api_method, kwargs, policy_name", [
         (
@@ -615,15 +677,10 @@ class TestConfigTTL:
     ])
     def test_apis_with_meta_parameter(self, config_ttl_setup, api_method, kwargs: dict, kwargs_with_ttl: dict):
         kwargs |= kwargs_with_ttl
-        try:
-            api_method(self.client, **kwargs)
-        except e.ClientError as exc:
-            # ClientError can be raised if the user runs Python with warnings treated as errors.
-            assert exc.msg == "meta[\"ttl\"] is deprecated and will be removed in the next client major release"
+        api_method(self.client, **kwargs)
 
         verify_record_ttl(self.client, KEY, expected_ttl=self.NEW_TTL)
 
-    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
     @ttl_param
     @pytest.mark.parametrize("policy_name", ["batch_write"])
     def test_batch_write_with_write_br(self, config_ttl_setup, kwargs_with_ttl):
@@ -633,10 +690,7 @@ class TestConfigTTL:
         batch_records = BatchRecords([
             Write(KEY, ops=ops, **kwargs_with_ttl)
         ])
-        try:
-            brs = self.client.batch_write(batch_records)
-        except e.ClientError as exc:
-            assert exc.msg == "meta[\"ttl\"] is deprecated and will be removed in the next client major release"
+        brs = self.client.batch_write(batch_records)
 
         # assert brs.result == 0
         for br in brs.batch_records:
@@ -699,7 +753,7 @@ class TestConfigTTL:
 
     @pytest.mark.parametrize("policy_name", ["write"])
     def test_query_client_default_ttl(self, config_ttl_setup):
-        # Tell scan to use client config's write policy ttl
+        # Tell query to use client config's write policy ttl
         query = self.client.query("test", "demo")
         query.ttl = aerospike.TTL_CLIENT_DEFAULT
         ops = [

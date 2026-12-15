@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,7 @@
 #include "client.h"
 #include "policy.h"
 #include "conversions.h"
+#include "discovery.h"
 #include "exceptions.h"
 #include "tls_config.h"
 #include "policy_config.h"
@@ -50,7 +51,6 @@ enum {
     INIT_INVALID_ADRR_ERR,
     INIT_SERIALIZE_ERR,
     INIT_DESERIALIZE_ERR,
-    INIT_COMPRESSION_ERR,
     INIT_POLICY_PARAM_ERR,
     INIT_INVALID_AUTHMODE_ERR,
     INIT_USER_TOO_LONG_ERR,
@@ -211,29 +211,6 @@ PyDoc_STRVAR(udf_get_doc, "udf_get(module[, language[, policy]]) -> str\n\
 \n\
 Return the content of a UDF module which is registered with the cluster.");
 
-PyDoc_STRVAR(index_integer_create_doc,
-             "index_integer_create(ns, set, bin, index_name[, policy])\n\
-\n\
-Create an integer index with index_name on the bin in the specified ns, set.");
-
-PyDoc_STRVAR(index_string_create_doc,
-             "index_string_create(ns, set, bin, index_name[, policy])\n\
-\n\
-Create a string index with index_name on the bin in the specified ns, set.");
-
-PyDoc_STRVAR(index_blob_create_doc,
-             "index_blob_create(ns, set, bin, index_name[, policy])\n\
-\n\
-Create a blob index with index_name on the bin in the specified ns, set.");
-
-PyDoc_STRVAR(
-    index_cdt_create_doc,
-    "index_cdt_create(ns, set, bin,  index_type, index_datatype, index_name, ctx, [, policy])\n\
-\n\
-Create an cdt index named index_name for list, map keys or map values (as defined by index_type) and for \
-numeric, string or GeoJSON values (as defined by index_datatype) \
-on records of the specified ns, set whose bin is a list or map.");
-
 PyDoc_STRVAR(get_cdtctx_base64_doc,
              "get_cdtctx_base64(compiled_cdtctx: list) -> str\n\
 \n\
@@ -263,11 +240,6 @@ PyDoc_STRVAR(
 \n\
 Create an index named index_name for numeric, string or GeoJSON values (as defined by index_datatype) \
 on records of the specified ns, set whose bin is a map. The index will include the values of the map.");
-
-PyDoc_STRVAR(index_geo2dsphere_create_doc,
-             "index_geo2dsphere_create(ns, set, bin, index_name[, policy])\n\
-\n\
-Create a geospatial 2D spherical index with index_name on the bin in the specified ns, set.");
 
 PyDoc_STRVAR(batch_write_doc, "batch_write(batch_records, policy) -> None\n\
 \n\
@@ -468,14 +440,6 @@ static PyMethodDef AerospikeClient_Type_Methods[] = {
 
     // SECONDARY INDEX OPERATONS
 
-    {"index_integer_create", (PyCFunction)AerospikeClient_Index_Integer_Create,
-     METH_VARARGS | METH_KEYWORDS, index_integer_create_doc},
-    {"index_string_create", (PyCFunction)AerospikeClient_Index_String_Create,
-     METH_VARARGS | METH_KEYWORDS, index_string_create_doc},
-    {"index_blob_create", (PyCFunction)AerospikeClient_Index_Blob_Create,
-     METH_VARARGS | METH_KEYWORDS, index_blob_create_doc},
-    {"index_cdt_create", (PyCFunction)AerospikeClient_Index_Cdt_Create,
-     METH_VARARGS | METH_KEYWORDS, index_cdt_create_doc},
     {"index_expr_create", (PyCFunction)AerospikeClient_Index_Expr_Create,
      METH_VARARGS | METH_KEYWORDS, ""},
     {"get_cdtctx_base64", (PyCFunction)AerospikeClient_GetCDTCTXBase64,
@@ -496,10 +460,6 @@ static PyMethodDef AerospikeClient_Type_Methods[] = {
      METH_VARARGS | METH_KEYWORDS, index_map_values_create_doc},
     {"index_set_create", (PyCFunction)AerospikeClient_Index_Set_Create,
      METH_VARARGS | METH_KEYWORDS, NULL},
-
-    {"index_geo2dsphere_create",
-     (PyCFunction)AerospikeClient_Index_2dsphere_Create,
-     METH_VARARGS | METH_KEYWORDS, index_geo2dsphere_create_doc},
 
     // BATCH OPERATIONS
 
@@ -581,8 +541,6 @@ internal_error:
     return -1;
 }
 
-#define CLIENT_CONFIG_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE "client config"
-
 static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
                                      PyObject *kwds)
 {
@@ -599,6 +557,8 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
     self->as = NULL;
     self->send_bool_as = SEND_BOOL_AS_AS_BOOL;
     self->validate_keys = false;
+    self->ip_map = NULL;
+    self->ip_map_size = 0;
 
     as_config config;
     as_config_init(&config);
@@ -752,10 +712,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
     PyObject *py_hosts = PyDict_GetItemString(py_config, "hosts");
     if (py_hosts && PyList_Check(py_hosts)) {
         int size = (int)PyList_Size(py_hosts);
-        if (!size) {
-            error_code = INIT_EMPTY_HOSTS_ERR;
-            goto CONSTRUCTOR_ERROR;
-        }
         for (int i = 0; i < size; i++) {
             char *addr = NULL;
             char *tls_name = NULL;
@@ -826,7 +782,7 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
             }
         }
     }
-    else {
+    else if (py_hosts) {
         error_code = INIT_HOST_TYPE_ERR;
         goto CONSTRUCTOR_ERROR;
     }
@@ -939,6 +895,7 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
                 goto RAISE_EXCEPTION_WITH_AS_ERROR;
             }
         }
+
         //global defaults setting
         PyObject *py_key_policy = PyDict_GetItemString(py_policies, "key");
         if (py_key_policy && PyLong_Check(py_key_policy)) {
@@ -992,12 +949,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
             config.policies.scan.base.max_retries = long_max_retries;
             config.policies.remove.base.max_retries = long_max_retries;
             config.policies.batch.base.max_retries = long_max_retries;
-        }
-
-        PyObject *py_exists = PyDict_GetItemString(py_policies, "exists");
-        if (py_exists && PyLong_Check(py_exists)) {
-            long long_exists = PyLong_AsLong(py_exists);
-            config.policies.write.exists = long_exists;
         }
 
         PyObject *py_replica = PyDict_GetItemString(py_policies, "replica");
@@ -1217,20 +1168,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         }
     }
 
-    //compression_threshold
-    PyObject *py_compression_threshold =
-        PyDict_GetItemString(py_config, "compression_threshold");
-    if (py_compression_threshold && PyLong_Check(py_compression_threshold)) {
-        int compression_value = PyLong_AsLong(py_compression_threshold);
-        if (compression_value >= 0) {
-            config.policies.write.compression_threshold = compression_value;
-        }
-        else {
-            error_code = INIT_COMPRESSION_ERR;
-            goto CONSTRUCTOR_ERROR;
-        }
-    }
-
     PyObject *py_tend_interval =
         PyDict_GetItemString(py_config, "tend_interval");
     if (py_tend_interval && PyLong_Check(py_tend_interval)) {
@@ -1277,6 +1214,79 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
     if (set_use_services_alternate(&config, py_config) != INIT_SUCCESS) {
         error_code = INIT_POLICY_PARAM_ERR;
         goto CONSTRUCTOR_ERROR;
+    }
+
+    PyObject *py_ip_map = NULL;
+    retval = PyDict_GetItemStringRef(py_config, "ip_map", &py_ip_map);
+    if (retval == -1) {
+        goto RAISE_EXCEPTION_WITHOUT_AS_ERROR;
+    }
+    else if (retval == 1) {
+        as_status status =
+            as_addr_map_new_from_pyobject(&constructor_err, py_ip_map, "ip_map",
+                                          &config.ip_map, &config.ip_map_size);
+        Py_DECREF(py_ip_map);
+        if (status != AEROSPIKE_OK) {
+            goto RAISE_EXCEPTION_WITH_AS_ERROR;
+        }
+    }
+
+    bool has_registered_providers = false;
+    PyObject *py_discovery = NULL;
+    retval = PyDict_GetItemStringRef(py_config, "discovery", &py_discovery);
+    if (retval == -1) {
+        goto RAISE_EXCEPTION_WITHOUT_AS_ERROR;
+    }
+    else if (retval == 1) {
+        as_status status = as_discovery_config_init_from_pyobject(
+            &constructor_err, &config, py_discovery, validate_keys,
+            &has_registered_providers);
+        Py_DECREF(py_discovery);
+        if (status != AEROSPIKE_OK) {
+            goto RAISE_EXCEPTION_WITH_AS_ERROR;
+        }
+    }
+
+    // Must run after ip_map is set
+    PyObject *py_translation = NULL;
+    retval = PyDict_GetItemStringRef(py_config, "translation", &py_translation);
+    if (retval == -1) {
+        goto RAISE_EXCEPTION_WITHOUT_AS_ERROR;
+    }
+    else if (retval == 1) {
+        as_status status = as_translation_config_init_from_pyobject(
+            &constructor_err, &config, py_translation, validate_keys);
+        Py_DECREF(py_translation);
+        if (status != AEROSPIKE_OK) {
+            goto RAISE_EXCEPTION_WITH_AS_ERROR;
+        }
+    }
+
+    // A seed provider can supply every seed, and so can one that the config
+    // file selects from the registered providers. aerospike_connect() fails
+    // if the file selects none.
+    bool has_hosts = config.hosts && config.hosts->size > 0;
+    if (!has_hosts && !config.discovery.provider_registered &&
+        !has_registered_providers) {
+        if (py_hosts) {
+            error_code = INIT_EMPTY_HOSTS_ERR;
+        }
+        else {
+            error_code = INIT_HOST_TYPE_ERR;
+        }
+        goto CONSTRUCTOR_ERROR;
+    }
+
+    // Shared connections are looked up by their configured seeds, so a client
+    // could share a cluster that discovers or translates addresses differently
+    if (self->use_shared_connection &&
+        (config.discovery.provider_registered ||
+         config.translation.provider_registered)) {
+        as_error_update(&constructor_err, AEROSPIKE_ERR_PARAM,
+                        "use_shared_connection cannot be used with a "
+                        "discovery.provider or translation.provider other than "
+                        "\"static\" or \"static-map\"");
+        goto RAISE_EXCEPTION_WITH_AS_ERROR;
     }
 
     PyObject *py_max_socket_idle = NULL;
@@ -1333,6 +1343,8 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         as_config_set_user(&config, username, password);
     }
 
+    self->ip_map = config.ip_map;
+    self->ip_map_size = config.ip_map_size;
     self->as = aerospike_new(&config);
 
     if (AerospikeClientConnect(self) == -1) {
@@ -1393,11 +1405,6 @@ CONSTRUCTOR_ERROR:
                         "Deserializer must be callable");
         break;
     }
-    case INIT_COMPRESSION_ERR: {
-        as_error_update(&constructor_err, AEROSPIKE_ERR_PARAM,
-                        "Compression value must not be negative");
-        break;
-    }
     case INIT_POLICY_PARAM_ERR: {
         as_error_update(&constructor_err, AEROSPIKE_ERR_PARAM,
                         "Invalid Policy setting value");
@@ -1440,7 +1447,12 @@ CONSTRUCTOR_ERROR:
 RAISE_EXCEPTION_WITH_AS_ERROR:
     raise_exception(&constructor_err);
 RAISE_EXCEPTION_WITHOUT_AS_ERROR:
+    destroy_ip_map(&config.ip_map, &config.ip_map_size);
+    // as_config.h: Python releases the GIL around aerospike_destroy(), and
+    // as_config_destroy() ends the registrations the same way
+    Py_BEGIN_ALLOW_THREADS
     as_config_destroy(&config);
+    Py_END_ALLOW_THREADS
     return -1;
 }
 
@@ -1551,7 +1563,11 @@ static void AerospikeClient_Type_Dealloc(PyObject *self)
     // It is safe to destroy the aerospike structure
     if (client->as) {
         if (!client->has_connected) {
+            destroy_ip_map(&client->ip_map, &client->ip_map_size);
+            // as_config.h: Python releases the GIL around aerospike_destroy()
+            Py_BEGIN_ALLOW_THREADS
             aerospike_destroy(client->as);
+            Py_END_ALLOW_THREADS
         }
         else {
 
@@ -1577,9 +1593,16 @@ static void AerospikeClient_Type_Dealloc(PyObject *self)
             }
             else {
                 if (client->is_conn_16) {
+                    // A seed provider refresh may be waiting for the GIL
+                    Py_BEGIN_ALLOW_THREADS
                     aerospike_close(client->as, &err);
+                    Py_END_ALLOW_THREADS
                 }
+                destroy_ip_map(&client->ip_map, &client->ip_map_size);
+                // as_config.h: Python releases the GIL around aerospike_destroy()
+                Py_BEGIN_ALLOW_THREADS
                 aerospike_destroy(client->as);
+                Py_END_ALLOW_THREADS
             }
         }
     }

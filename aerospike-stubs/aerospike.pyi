@@ -1,3 +1,4 @@
+from enum import IntEnum
 from typing import Any, Callable, Union, final, Literal, Optional, Final
 
 from aerospike_helpers.batch.records import BatchRecords
@@ -21,6 +22,7 @@ AS_BYTES_RUBY: Literal[10]
 AS_BYTES_STRING: Literal[3]
 AS_BYTES_TYPE_MAX: Literal[24]
 AS_BYTES_UNDEF: Literal[0]
+AS_BYTES_VECTOR: Literal[16]
 AUTH_EXTERNAL: Literal[1]
 AUTH_EXTERNAL_INSECURE: Literal[2]
 AUTH_INTERNAL: Literal[0]
@@ -61,9 +63,8 @@ HLL_WRITE_NO_FAIL: Literal[4]
 HLL_WRITE_UPDATE_ONLY: Literal[2]
 INDEX_BLOB: Literal[3]
 INDEX_GEO2DSPHERE: Literal[2]
-INDEX_NUMERIC: Literal[1]
 INDEX_STRING: Literal[0]
-INDEX_INTEGER: Literal[4]
+INDEX_INTEGER: Literal[1]
 INDEX_TYPE_DEFAULT: Literal[0]
 INDEX_TYPE_LIST: Literal[1]
 INDEX_TYPE_MAPKEYS: Literal[2]
@@ -84,6 +85,7 @@ LIST_RETURN_REVERSE_INDEX: Literal[2]
 LIST_RETURN_REVERSE_RANK: Literal[4]
 LIST_RETURN_VALUE: Literal[7]
 LIST_SORT_DEFAULT: Literal[0]
+LIST_SORT_DESCENDING: Literal[1]
 LIST_SORT_DROP_DUPLICATES: Literal[2]
 LIST_UNORDERED: Literal[0]
 LIST_WRITE_DEFAULT: Literal[0]
@@ -268,10 +270,12 @@ POLICY_REPLICA_SEQUENCE: Literal[2]
 POLICY_REPLICA_RANDOM: Literal[4]
 POLICY_RETRY_NONE: Literal[0]
 POLICY_RETRY_ONCE: Literal[1]
+PRIV_BACKUP_ADMIN: Literal[5]
 PRIV_DATA_ADMIN: Literal[2]
 PRIV_READ: Literal[10]
 PRIV_READ_WRITE: Literal[11]
 PRIV_READ_WRITE_UDF: Literal[12]
+PRIV_RESTORE_ADMIN: Literal[6]
 PRIV_SINDEX_ADMIN: Literal[4]
 PRIV_SYS_ADMIN: Literal[1]
 PRIV_TRUNCATE: Literal[14]
@@ -294,6 +298,10 @@ UDF_TYPE_LUA: Literal[0]
 QUERY_DURATION_LONG: Literal[0]
 QUERY_DURATION_SHORT: Literal[1]
 QUERY_DURATION_LONG_RELAX_AP: Literal[2]
+
+class QueryOrderByFlags(IntEnum):
+    DEFAULT = 0
+    CASE_INSENSITIVE = 1
 
 COMMIT_OK: Literal[0]
 COMMIT_ALREADY_COMMITTED: Literal[1]
@@ -452,12 +460,6 @@ class Client:
     def get_policies(self) -> dict: ...
     def increment(self, key: tuple, bin: str, offset: int, meta: dict = ..., policy: dict = ...) -> None: ...
 
-    # Index creation for root-level bin values
-    def index_geo2dsphere_create(self, ns: str, set: str, bin: str, name: str, policy: dict = ...) -> None: ...
-    def index_integer_create(self, ns: str, set: str, bin: str, name: str, policy: dict = ...) -> None: ...
-    def index_string_create(self, ns: str, set: str, bin: str, name: str, policy: dict = ...) -> None: ...
-    def index_blob_create(self, ns: str, set: str, bin: str, name: str, policy: dict = ...) -> None: ...
-
     # We cannot use aerospike_helpers's TypeExpression type because mypy's stubtest will complain
     def index_single_value_create(self, ns: str, set: str, bin: str, index_datatype: int, name: str, policy: dict = ..., ctx: Optional[list] = ...) -> None: ...
     def index_list_create(self, ns: str, set: str, bin: str, index_datatype: int, name: str, policy: dict = ..., ctx: Optional[list] = ...) -> None: ...
@@ -465,7 +467,6 @@ class Client:
     def index_map_values_create(self, ns: str, set: str, bin: str, index_datatype: int, name: str, policy: dict = ..., ctx: Optional[list] = ...) -> None: ...
     def index_set_create(self, ns: str, set: str, name: str, policy: dict = ...) -> None: ...
 
-    def index_cdt_create(self, ns: str, set: str, bin: str, index_type: int, index_datatype: int, name: str, ctx: list, policy: dict = ...) -> int: ...
     def index_expr_create(self, ns: str, set: str, index_type: int, index_datatype: int, expressions: list, name: str, policy: dict = ...) -> None: ...
 
     def index_remove(self, ns, name: str, policy: dict = ...) -> None: ...
@@ -483,7 +484,7 @@ class Client:
     def put(self, key: tuple, bins: dict, meta: dict = ..., policy: dict = ..., serializer = ...) -> None: ...
     def query(self, namespace: str, set: Optional[str] = None) -> Query: ...
     def query_apply(self, ns: str, set: str, predicate: tuple, module: str, function: str, args: list = ..., policy: dict = ...) -> int: ...
-    def remove(self, key: tuple, meta: dict = ..., policy: dict = ...) -> None: ...
+    def remove(self, key: tuple, policy: dict = ...) -> None: ...
     def remove_bin(self, key: tuple, list: list, meta: dict = ..., policy: dict = ...) -> None: ...
     def scan(self, namespace: str, set: Optional[str] = None) -> Scan: ...
     def scan_apply(self, ns: str, set: str, module: str, function: str, args: list = ..., policy: dict = ..., options: dict = ...) -> int: ...
@@ -512,9 +513,20 @@ class KeyOrderedDict(dict):
     def __init__(self, *args, **kwargs) -> None: ...
 
 class Query:
+    class BinDataType(IntEnum):
+        INTEGER = 1
+        DOUBLE = 2
+        STRING = 3
+        BYTES = 4
+
+    class Order(IntEnum):
+        ASC = 0
+        DESC = 1
+
     max_records: int
     records_per_second: int
     ttl: int
+    top_k: int
     def __init__(self, *args, **kwargs) -> None: ...
     def add_ops(self, ops: list) -> None: ...
     def apply(self, module: str, function: str, arguments: list = ...) -> Any: ...
@@ -522,10 +534,24 @@ class Query:
     def foreach(self, callback: Callable, policy: dict = ..., options: dict = ...) -> None: ...
     def get_partitions_status(self) -> tuple: ...
     def is_done(self) -> bool: ...
+    def order_by(
+        self,
+        bin: str,
+        type: Query.BinDataType,
+        direction: Query.Order,
+        flags: QueryOrderByFlags = ...,
+    ) -> Query: ...
     def paginate(self) -> None: ...
     def results(self, policy: dict = ..., options: dict = ...) -> list: ...
     # TODO: this isn't an infinite list of bins
     def select(self, *args, **kwargs) -> None: ...
+    def then_order_by(
+        self,
+        bin: str,
+        type: Query.BinDataType,
+        direction: Query.Order,
+        flags: QueryOrderByFlags = ...,
+    ) -> Query: ...
     def where(self, predicate: tuple, ctx: list = ...) -> None: ...
     # We cannot use aerospike_helpers's TypeExpression type because mypy's stubtest will complain
     def where_with_expr(self, expr, predicate: tuple) -> Query: ...
