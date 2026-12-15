@@ -39,7 +39,9 @@ env:
   # pull_request event doesn't support inputs
   # Our JFrog docker repo doesn't automatically update the latest tag, so we can't use it (it currently points to an old nightly build)
   # 8.1 tag is also currently pointing to a dev 8.0 server build as of this writing...
-  SERVER_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.server-tag || '8.1.2.1' }}
+  SERVER_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.server-tag || '8.2.1.0' }}
+  # Community edition images are no longer published starting with server 8.2.1, so pin CE tests to the last CE release
+  CE_SERVER_TAG: '8.2.0.2'
   PLATFORM_TAG: linux_x86_64
   COVERAGE_REPORT_ARTIFACT_NAME: coverage-report
 
@@ -49,6 +51,7 @@ jobs:
     outputs:
       lowest-supported-python-version: ${{ env.LOWEST_SUPPORTED_PY_VERSION }}
       server-tag: ${{ env.SERVER_TAG }}
+      ce-server-tag: ${{ env.CE_SERVER_TAG }}
       platform-tag: ${{ env.PLATFORM_TAG }}
     runs-on: ubuntu-22.04
     steps:
@@ -283,7 +286,7 @@ jobs:
         num-nodes: 1
         oidc-provider: ${{ vars.OIDC_PROVIDER_NAME }}
         oidc-audience: ${{ vars.OIDC_AUDIENCE }}
-        server-tag: ${{ matrix.test == 'code-examples' && '8.2.0.0-20260908214755' || needs.get-env-vars.outputs.server-tag }}
+        server-tag: ${{ matrix.test == 'ee-code-examples' && needs.get-env-vars.outputs.server-tag || needs.get-env-vars.outputs.ce-server-tag }}
         server-container-repo: database-docker-virtual/aerospike-server${{ matrix.test == 'ee-code-examples' && '-enterprise' || '' }}
         tools-tag: 13.0.2_1
         config-file: ${{ (matrix.test == 'doctest' || matrix.test == 'ce-code-examples') && './.github/workflows/aerospike-ce.conf' || '' }}
@@ -367,7 +370,7 @@ jobs:
     with:
       runner-os-json-string: '"${{ needs.build.outputs.runner-os-used-for-build }}"'
       python-version: ${{ matrix.py-version }}
-      server-tag: ${{ needs.get-env-vars.outputs.server-tag }}
+      server-tag: ${{ needs.get-env-vars.outputs.ce-server-tag }}
       test-ce: true
     secrets: inherit
 
@@ -451,7 +454,7 @@ jobs:
         oidc-provider: ${{ vars.OIDC_PROVIDER_NAME }}
         oidc-audience: ${{ vars.OIDC_AUDIENCE }}
         features-content: ${{ secrets.FEATURES_CONTENT }}
-        server-tag: ${{ needs.get-env-vars.outputs.server-tag }}
+        server-tag: ${{ startsWith(matrix.test-script-args, './test-user-agent-e2e.bash true') && needs.get-env-vars.outputs.server-tag || needs.get-env-vars.outputs.ce-server-tag }}
         tools-tag: 13.0.2_1
         server-container-repo: database-docker-virtual/aerospike-server${{ startsWith(matrix.test-script-args, './test-user-agent-e2e.bash true') && '-enterprise' || '' }}
 
