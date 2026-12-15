@@ -53,7 +53,7 @@ SSL_LIB_PATH = os.getenv('SSL_LIB_PATH')
 # otherwise use Homebrew's unversioned openssl headers on macOS, which can be a newer OpenSSL than the library.
 SSL_INCLUDE_PATH = os.getenv('SSL_INCLUDE_PATH')
 # Same as SSL_INCLUDE_PATH, but for libyaml's headers, which the C client's makefiles otherwise take from
-# /usr/local/include on macOS
+# Homebrew's include directory on macOS
 YAML_INCLUDE_PATH = os.getenv('YAML_INCLUDE_PATH')
 # COVERAGE environment variable only meant for CI/CD workflow to generate C coverage data
 # Not for developers to use, unless you know what the workflow is doing!
