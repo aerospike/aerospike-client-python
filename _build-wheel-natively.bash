@@ -59,14 +59,15 @@ if [[ $os =~ Darwin* ]]; then
     export _PYTHON_HOST_PLATFORM="macosx-${MACOSX_DEPLOYMENT_TARGET}-${arch}"
     export ARCHFLAGS="-arch $arch"
 
-    if [[ $arch == "arm64" ]]; then
-        # Ensure that linker can find brew packages
-        # On mac arm64, packages installed via brew are not in the linker's default library path
-        for library in "${libraries[@]}"; do
-          LIBRARY_PATH="${LIBRARY_PATH}:$(brew --prefix "$library")/lib"
-        done
-        export LIBRARY_PATH="$LIBRARY_PATH"
-    else
+    # Ensure that linker can find brew packages
+    # On mac arm64, packages installed via brew are not in the linker's default library path.
+    # On mac x86_64, openssl@3 is keg-only, so it is not symlinked into /usr/local/lib either.
+    for library in "${libraries[@]}"; do
+      LIBRARY_PATH="${LIBRARY_PATH}:$(brew --prefix "$library")/lib"
+    done
+    export LIBRARY_PATH="$LIBRARY_PATH"
+
+    if [[ $arch == "x86_64" ]]; then
         # This fixes an issue where there is not enough room in the wheel's shared library to replace the rpath
         # Just do it for all Python versions (even those that don't require more room) for futureproofing
         export LDFLAGS='-headerpad_max_install_names'
