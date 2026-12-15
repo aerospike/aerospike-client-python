@@ -253,7 +253,7 @@ jobs:
       build
     ]
     env:
-      SPHINX_MINIMUM_SUPPORTED_PYTHON_VERSION: 3.12
+      SPHINX_MINIMUM_SUPPORTED_PYTHON_VERSION: 3.13
     runs-on: ${{ needs.build.outputs.runner-os-used-for-build }}
     steps:
     - name: Harden the runner (Audit all outbound calls)
