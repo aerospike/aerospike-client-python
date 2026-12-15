@@ -386,14 +386,16 @@ class TestScanApply(object):
 
     def test_select_bins_then_add_ops_raises_param_error(self, scan_obj):
         scan_obj.select(NON_EXISTENT_BIN_NAME)
+        scan_obj.add_ops(WRITE_OPS)
         with pytest.raises(exception.ParamError) as excinfo:
-            scan_obj.add_ops(WRITE_OPS)
+            scan_obj.execute_background()
         assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def test_add_ops_then_select_bins_raises_param_error(self, scan_obj):
         scan_obj.add_ops(WRITE_OPS)
+        scan_obj.select(NON_EXISTENT_BIN_NAME)
         with pytest.raises(exception.ParamError) as excinfo:
-            scan_obj.select(NON_EXISTENT_BIN_NAME)
+            scan_obj.execute_background()
         assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def test_add_ops_then_apply(self, scan_obj):
