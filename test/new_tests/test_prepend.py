@@ -201,7 +201,7 @@ class TestPrepend:
 
     def test_pos_prepend_key_with_none_set_name(self):
         """
-        Invoke get_many with none set name
+        Invoke prepend with no set name.
         """
         key = ("test", None, 1)
         policy = {}

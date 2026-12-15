@@ -31,16 +31,8 @@
 AerospikeScan *AerospikeScan_Add_Ops(AerospikeScan *self, PyObject *args,
                                      PyObject *kwds)
 {
-    if (self->scan.select.size) {
-        // If select() was called on this Scan object before.
-
-        int retval = PyErr_WarnFormat(
-            PyExc_DeprecationWarning, STACK_LEVEL,
-            SELECT_AND_ADD_OPS_ARE_MUTUALLY_EXCLUSIVE_MESSAGE, "Scan");
-        if (retval == -1) {
-            return NULL;
-        }
-    }
+    as_error err;
+    as_error_init(&err);
 
     // Python function arguments.
     PyObject *py_ops = NULL;
@@ -59,9 +51,6 @@ AerospikeScan *AerospikeScan_Add_Ops(AerospikeScan *self, PyObject *args,
     as_static_pool static_pool;
     memset(&static_pool, 0, sizeof(static_pool));
     self->static_pool = &static_pool;
-
-    as_error err;
-    as_error_init(&err);
 
     if (!self || !self->client->as) {
         as_error_update(&err, AEROSPIKE_ERR_PARAM, "Invalid scan object.");
