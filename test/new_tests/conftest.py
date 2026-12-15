@@ -276,8 +276,12 @@ def poll_until_role_doesnt_exist(role_name: str, client: aerospike.Client):
     assert_eventually_equal(client, lambda: role_exists(client, role_name), False)
 
 def poll_until_user_exists(username: str, client: aerospike.Client, roles: list[str]):
-    # The server returns a user's roles sorted by name.
-    assert_eventually_equal(client, lambda: client.admin_query_user_info(user=username)["roles"], sorted(roles))
+    def fetch_sorted_roles() -> list[str]:
+        user_info = client.admin_query_user_info(user=username)
+        return sorted(user_info["roles"])
+
+    expected_roles = sorted(roles)
+    assert_eventually_equal(client, fetch_sorted_roles, expected_roles)
 
 def poll_until_user_doesnt_exist(username: str, client: aerospike.Client):
     assert_eventually_equal(client, lambda: user_exists(client, username), False)
