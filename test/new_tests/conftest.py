@@ -269,6 +269,9 @@ def invalid_key(request):
 # aerospike.set_log_level(aerospike.LOG_LEVEL_DEBUG)
 # aerospike.set_log_handler(None)
 
+# The server applies security changes (users, roles) asynchronously, since they are SMD operations,
+# so an admin command can return before every node has the change.
+
 def poll_until_role_exists(role_name: str, client: aerospike.Client):
     assert_eventually_equal(client, lambda: role_exists(client, role_name), True)
 
@@ -295,11 +298,7 @@ def admin_create_role_and_poll(client: aerospike.Client, role: str, *args, **kwa
 
 def admin_create_user_and_poll(client: aerospike.Client, username: str, password: str, roles: list, *args, **kwargs):
     retval = client.admin_create_user(username, password, roles, *args, **kwargs)
-
-    # The server creates a user and adds roles to it asynchronously, since security is a type of smd operation
-    # So client.admin_create_user() can return before every node has the user and its roles
     poll_until_user_exists(username, client, roles)
-
     return retval
 
 def admin_drop_user_and_poll(client: aerospike.Client, username: str, *args, **kwargs):
