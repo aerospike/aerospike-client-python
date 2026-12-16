@@ -128,6 +128,9 @@ def touch() -> dict[str, int]:
     :meth:`aerospike.Client.operate` or
     :meth:`aerospike.Client.operate_ordered`.
 
+    For a background query or scan, see the ``ttl`` field of :class:`aerospike.Query` or
+    :py:attr:`aerospike.Scan.ttl` instead.
+
     Returns:
         A dictionary to be passed to operate or operate_ordered.
     """
