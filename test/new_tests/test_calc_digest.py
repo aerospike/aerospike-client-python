@@ -4,6 +4,7 @@ import pytest
 from .test_base_class import TestBaseClass
 
 import aerospike
+from aerospike_helpers import Vector
 
 
 class TestCalcDigest(object):
@@ -40,7 +41,21 @@ class TestCalcDigest(object):
         client.remove(key)
         client.close()
 
+    def test_bytes_key_matches_record_digest_and_partition(self, as_connection, put_data):
+        key = ("test", "digest_bytes", b"delivery")
+        put_data(as_connection, key, {"value": 1})
+        returned_key, _, _ = as_connection.get(key)
+
+        assert aerospike.calc_digest(*key) == returned_key[3]
+        assert as_connection.get_key_partition_id(*key) == as_connection.get_key_partition_id(
+            "test", "digest_bytes", "delivery"
+        )
+
     # Negative Tests
+    def test_get_key_partition_id_rejects_vector_key(self, as_connection):
+        with pytest.raises(aerospike.exception.ParamError, match="Key is invalid"):
+            as_connection.get_key_partition_id("test", "demo", Vector.of_float32([1.0]))
+
     def test_neg_calc_digest_with_no_parameter(self):
         """
         Invoke calc_digest() without any mandatory parameters.
@@ -69,6 +84,7 @@ class TestCalcDigest(object):
             ("test", "demo", [1, 2, 3], "Key is invalid"),  # Key is a list
             ("test", "set", {"a": 1, "b": 2}, "Key is invalid"),  # Key is a map
             ("test", "demo", None, "Key is invalid"),  # Key is None
+            ("test", "demo", Vector.of_float32([1.0]), "Key is invalid"),
         ],
     )
     def test_neg_calc_digest_with_invalid_parameters(self, ns, set, key, err_msg):

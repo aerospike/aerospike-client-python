@@ -76,6 +76,17 @@ def test_validate_digest_str(pk, expected):
     assert convert_bytestr_to_str(hex_digest) == expected
 
 
+@pytest.mark.parametrize(
+    "pk, expected",
+    [
+        (b"a\x00b", "320289bf5bb91f6c74ae1586203dcc629466a8c1"),
+        (b"\xff", "b308f1685bd9dd3de5585d0000992558a387c9ca"),
+    ],
+)
+def test_validate_digest_bytes_as_string_keys(pk, expected):
+    assert aerospike.calc_digest(NAMESPACE, SET, pk).hex() == expected
+
+
 """
 Some clients seem to allow computation with a 0 length bytearray,
 Python does not, so we omit it

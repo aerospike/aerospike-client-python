@@ -54,8 +54,7 @@ static PyObject *Aerospike_Calc_Digest_Invoke(PyObject *py_ns, PyObject *py_set,
         return NULL;
     }
 
-    if (!PyUnicode_Check(py_key) && !PyLong_Check(py_key) &&
-        !PyByteArray_Check(py_key)) {
+    if (!is_digest_key_type(py_key)) {
         PyErr_SetString(PyExc_TypeError, "Key is invalid");
         return NULL;
     }
