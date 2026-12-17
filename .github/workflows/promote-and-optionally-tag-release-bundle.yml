@@ -23,6 +23,19 @@ on:
       jfrog-project:
         type: string
         required: true
+      # https://github.com/aerospike/shared-workflows/blob/v5.2.0/.github/workflows/promote-release-bundle/README.md#supersede
+      supersede:
+        type: boolean
+        required: false
+        default: false
+      supersede-reason:
+        type: string
+        required: false
+        default: ''
+      gh-environment:
+        type: string
+        required: false
+        default: ''
 
 jobs:
   tag-release-bundle:
@@ -66,6 +79,9 @@ jobs:
       oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
       oidc-audience: ${{ vars.OIDC_AUDIENCE }}
       runs-on: ubuntu-24.04
+      supersede: ${{ inputs.supersede }}
+      supersede-reason: ${{ inputs.supersede-reason }}
+      gh-environment: ${{ inputs.gh-environment }}
     permissions:
       attestations: write
       contents: read

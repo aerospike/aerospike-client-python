@@ -10,6 +10,11 @@ on:
       latest_tag:
         required: true
         type: string
+      # Set when an earlier bundle of next_release_version exists, whose artifacts may hold the same paths at TEST
+      supersede:
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   reupload-artifacts-as-one-artifact-in-github:
@@ -111,6 +116,10 @@ jobs:
       release-bundle-version: ${{ needs.create-release-bundle.outputs.bundle-version }}
       release-bundle-tag: ${{ inputs.latest_tag }}
       new-environment: TEST
+      supersede: ${{ inputs.supersede }}
+      supersede-reason: Rebuild of ${{ inputs.next_release_version }} from ${{ inputs.latest_tag }}
+      # Its required reviewers approve replacing the earlier bundle at TEST
+      gh-environment: ${{ inputs.supersede && 'promote-test' || '' }}
     permissions:
       attestations: write
       contents: read
