@@ -162,10 +162,8 @@ jobs:
       jfrog_build_id: ${{ needs.get-this-jfrog-build-info.outputs.jfrog_build_id }}
       next_release_version: ${{ needs.get-this-jfrog-build-info.outputs.next-release-version }}
       latest_tag: ${{ needs.get-this-jfrog-build-info.outputs.latest-tag }}
-      # The newest bundle is this release version, either unrevisioned (<version>) or a revision (<version>-<run_id>-<run_attempt>)
+      # The newest bundle is a revision (<version>-<run_id>-<run_attempt>) of this release version
       supersede: ${{
         needs.get-last-release-bundle-info.outputs.found-release-bundle == 'true'
-        && (
-          needs.get-last-release-bundle-info.outputs.release-bundle-version == needs.get-this-jfrog-build-info.outputs.next-release-version
-          || startsWith(needs.get-last-release-bundle-info.outputs.release-bundle-version, format('{0}-', needs.get-this-jfrog-build-info.outputs.next-release-version))
-        ) }}
+        && startsWith(needs.get-last-release-bundle-info.outputs.release-bundle-version, format('{0}-', needs.get-this-jfrog-build-info.outputs.next-release-version))
+        }}
