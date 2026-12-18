@@ -37,7 +37,7 @@ Repository map::
     VERSION, BUILD.md, AGENTS.md, test/standalone/README.md, benchmarks/README.rst
 
 Canonical reference application: no Python SubMilliPost in this repo yet; ``examples/client/`` is single-call only.
-Precedence when sources disagree: ``doc/for-ai-agents.rst``.
+Precedence when sources disagree: `doc/for-ai-agents.rst <https://aerospike-python-client.readthedocs.io/en/latest/for-ai-agents.html#precedence-when-sources-disagree>`__.
 
 Known traps:
 
@@ -47,7 +47,7 @@ Known traps:
 * Do not hand-roll batch fan-out; a node sub-batch of size 1 already degrades to the single-record path.
 * Nested CDT removal is ``modify_by_path`` with ``RemoveResult().compile()``, not a separate method.
 
-Verifying generated code: ``doc/for-ai-agents.rst``.
+Verifying generated code: `doc/for-ai-agents.rst <https://aerospike-python-client.readthedocs.io/en/latest/for-ai-agents.html#verifying-generated-code>`__.
 Aerospike agent skills: https://github.com/aerospike/agent-skills (data modeling; this repo is the Python API).
 
 Compatibility
