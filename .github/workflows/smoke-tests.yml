@@ -35,7 +35,7 @@ on:
         required: true
 
 env:
-  LOWEST_SUPPORTED_PY_VERSION: '3.10'
+  LOWEST_SUPPORTED_PY_VERSION: '3.11'
   # pull_request event doesn't support inputs
   # Our JFrog docker repo doesn't automatically update the latest tag, so we can't use it (it currently points to an old nightly build)
   # 8.1 tag is also currently pointing to a dev 8.0 server build as of this writing...
@@ -78,9 +78,13 @@ jobs:
         fetch-depth: 0
 
     - run: |
+        # The system Python on Ubuntu 22.04 is 3.10, which is not supported
+        sudo add-apt-repository -y ppa:deadsnakes/ppa
         sudo apt-get update
-        sudo apt-get install -y python3-dbg
-        PYTHON_BINARY=python3-dbg
+        sudo apt-get install -y "python${LOWEST_SUPPORTED_PY_VERSION}-dbg" "python${LOWEST_SUPPORTED_PY_VERSION}-dev" "python${LOWEST_SUPPORTED_PY_VERSION}-venv"
+        # deadsnakes Python does not include pip, so create a venv to get one
+        "python${LOWEST_SUPPORTED_PY_VERSION}-dbg" -m venv "$RUNNER_TEMP/venv-dbg"
+        PYTHON_BINARY="$RUNNER_TEMP/venv-dbg/bin/python"
         echo PYTHON_BINARY="$PYTHON_BINARY" >> "$GITHUB_ENV"
 
         "$PYTHON_BINARY" -m pip install build -c requirements.txt
