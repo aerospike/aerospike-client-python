@@ -813,6 +813,140 @@ class TestMetrics:
         finally:
             other.close()
 
+    # Exporters registered with add_metrics_exporter() stay on the cluster until it closes, so these tests use their
+    # own connections instead of as_connection.
+    def test_add_metrics_exporter_survives_disable_and_reenable(self) -> None:
+        exported: list[MetricsSnapshot] = []
+
+        class RecordingExporter:
+            def export(self, snapshot: MetricsSnapshot) -> None:
+                exported.append(snapshot)
+
+        client = TestBaseClass.get_new_connection()
+        try:
+            client.add_metrics_exporter(RecordingExporter())
+            # The policy has no exporters of its own
+            policy = MetricsPolicy(report_dir="", interval=1)
+            client.enable_metrics(policy=policy)
+            assert wait_for(lambda: len(exported) > 0)
+            client.disable_metrics()
+
+            calls_after_disable = len(exported)
+            time.sleep(1.5)
+            assert len(exported) == calls_after_disable
+
+            client.enable_metrics(policy=policy)
+            assert wait_for(lambda: len(exported) > calls_after_disable)
+            client.disable_metrics()
+        finally:
+            client.close()
+
+    def test_add_metrics_exporter_while_enabled(self) -> None:
+        exported: list[MetricsSnapshot] = []
+
+        class RecordingExporter:
+            def export(self, snapshot: MetricsSnapshot) -> None:
+                exported.append(snapshot)
+
+        client = TestBaseClass.get_new_connection()
+        try:
+            client.enable_metrics(policy=MetricsPolicy(report_dir="", interval=1))
+            client.add_metrics_exporter(exporter=RecordingExporter())
+            assert wait_for(lambda: len(exported) > 0)
+            assert isinstance(exported[0], MetricsSnapshot)
+            client.disable_metrics()
+        finally:
+            client.close()
+
+    def test_add_metrics_exporter_follows_policy_exporters(self) -> None:
+        calls: list[str] = []
+
+        class RecordingExporter:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def export(self, snapshot: MetricsSnapshot) -> None:
+                calls.append(self.name)
+
+        client = TestBaseClass.get_new_connection()
+        try:
+            client.add_metrics_exporter(RecordingExporter("registered"))
+            policy = MetricsPolicy(report_dir="", interval=1)
+            policy.add_exporter(RecordingExporter("policy"))
+            client.enable_metrics(policy=policy)
+            assert wait_for(lambda: len(calls) >= 2)
+            client.disable_metrics()
+        finally:
+            client.close()
+
+        assert calls[:2] == ["policy", "registered"]
+
+    def test_add_metrics_exporter_keeps_exporter_until_close(self) -> None:
+        class NoopExporter:
+            def export(self, snapshot: MetricsSnapshot) -> None:
+                pass
+
+        exporter = NoopExporter()
+        exporter_ref = weakref.ref(exporter)
+        client = TestBaseClass.get_new_connection()
+        try:
+            client.add_metrics_exporter(exporter)
+            del exporter
+            gc.collect()
+            assert exporter_ref() is not None
+        finally:
+            client.close()
+        gc.collect()
+        assert exporter_ref() is None
+
+    def test_add_metrics_exporter_shared_connection_keeps_exporter_until_last_close(self) -> None:
+        exported: list[MetricsSnapshot] = []
+
+        class RecordingExporter:
+            def export(self, snapshot: MetricsSnapshot) -> None:
+                exported.append(snapshot)
+
+        exporter = RecordingExporter()
+        exporter_ref = weakref.ref(exporter)
+        registrar = TestBaseClass.get_new_connection({"use_shared_connection": True})
+        other = TestBaseClass.get_new_connection({"use_shared_connection": True})
+        try:
+            registrar.add_metrics_exporter(exporter)
+            registrar.close()
+            del registrar, exporter
+            gc.collect()
+            assert exporter_ref() is not None
+
+            other.enable_metrics(policy=MetricsPolicy(report_dir="", interval=1))
+            assert wait_for(lambda: len(exported) > 0)
+            other.disable_metrics()
+        finally:
+            other.close()
+        gc.collect()
+        assert exporter_ref() is None
+
+    @pytest.mark.parametrize(
+        "exporter, message",
+        [
+            (object(), "exporter must have an export method"),
+            (type("NotCallableExporter", (), {"export": 1})(), "exporter.export must be callable"),
+        ],
+    )
+    def test_add_metrics_exporter_invalid_exporter(self, exporter: object, message: str) -> None:
+        with pytest.raises(e.ParamError) as excinfo:
+            self.as_connection.add_metrics_exporter(exporter)
+        assert excinfo.value.msg == message
+
+    def test_add_metrics_exporter_requires_connection(self) -> None:
+        class NoopExporter:
+            def export(self, snapshot: MetricsSnapshot) -> None:
+                pass
+
+        client = TestBaseClass.get_new_connection()
+        client.close()
+        with pytest.raises(e.ClusterError):
+            client.add_metrics_exporter(NoopExporter())
+
     def test_latency_unit_must_be_a_known_value(self):
         policy = MetricsPolicy(latency_unit=2)
         with pytest.raises(e.ParamError) as excinfo:

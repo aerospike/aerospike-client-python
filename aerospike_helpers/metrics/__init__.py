@@ -428,12 +428,14 @@ class MetricsPolicy:
             If set, those callbacks are used and ``report_dir`` does not also install the file exporter.
             Prefer :meth:`add_exporter`.
         exporters (list): Exporters that receive each metrics snapshot. Append with :meth:`add_exporter`.
-            The application owns the exporters. When this list is empty, listeners are not set, and
-            ``report_dir`` is non-empty, enabling metrics installs the built-in learn-metrics file exporter.
+            The application owns the exporters. When this list is empty, no exporter was registered with
+            :meth:`aerospike.Client.add_metrics_exporter`, listeners are not set, and ``report_dir`` is
+            non-empty, enabling metrics installs the built-in learn-metrics file exporter.
             When dynamic configuration sets ``metrics.exporter``, ``custom`` calls these exporters, ``file``
             uses the built-in file exporter instead, and ``none`` calls no exporter.
         report_dir (str): Directory for the built-in learn-metrics file exporter.
-            A non-empty path installs that exporter when no exporter has been added and
+            A non-empty path installs that exporter when no exporter has been added here or with
+            :meth:`aerospike.Client.add_metrics_exporter` and
             ``metrics_listeners`` is not set. An empty string installs nothing. Collection can still run
             with no exporter. The default ``"."`` writes log files in the current directory.
             Dynamic configuration ``metrics.report_dir`` replaces this value. ``metrics.exporter: file``

@@ -627,23 +627,45 @@ void py_metrics_exporters_destroy(PyMetricsExporter **exporters)
     free(exporters);
 }
 
+// The AerospikeGlobalHosts that owns this client's shared cluster, or NULL if
+// the client owns its cluster.
+static AerospikeGlobalHosts *shared_metrics_owner(AerospikeClient *self)
+{
+    if (!self->use_shared_connection) {
+        return NULL;
+    }
+    char *alias_to_search = return_search_string(self->as);
+    PyObject *py_global_host =
+        PyDict_GetItemString(py_global_hosts, alias_to_search);
+    PyMem_Free(alias_to_search);
+    AerospikeGlobalHosts *global_host = (AerospikeGlobalHosts *)py_global_host;
+    // Only if this client points to the shared aerospike object
+    if (global_host && global_host->as == self->as) {
+        return global_host;
+    }
+    return NULL;
+}
+
 // Where the exporters installed by enable_metrics() are kept. See
 // aerospike_client_release_active_metrics_exporters() in metrics.h.
 static PyMetricsExporter ***active_metrics_exporters_ref(AerospikeClient *self)
 {
-    if (self->use_shared_connection) {
-        char *alias_to_search = return_search_string(self->as);
-        PyObject *py_global_host =
-            PyDict_GetItemString(py_global_hosts, alias_to_search);
-        PyMem_Free(alias_to_search);
-        AerospikeGlobalHosts *global_host =
-            (AerospikeGlobalHosts *)py_global_host;
-        // Only if this client points to the shared aerospike object
-        if (global_host && global_host->as == self->as) {
-            return &global_host->active_metrics_exporters;
-        }
+    AerospikeGlobalHosts *global_host = shared_metrics_owner(self);
+    if (global_host) {
+        return &global_host->active_metrics_exporters;
     }
     return &self->active_metrics_exporters;
+}
+
+// Where the exporters registered by add_metrics_exporter() are kept
+static PyMetricsExporter ***
+registered_metrics_exporters_ref(AerospikeClient *self)
+{
+    AerospikeGlobalHosts *global_host = shared_metrics_owner(self);
+    if (global_host) {
+        return &global_host->registered_metrics_exporters;
+    }
+    return &self->registered_metrics_exporters;
 }
 
 void aerospike_client_release_active_metrics_exporters(AerospikeClient *self)
@@ -654,6 +676,51 @@ void aerospike_client_release_active_metrics_exporters(AerospikeClient *self)
     PyMetricsExporter ***active_exporters = active_metrics_exporters_ref(self);
     py_metrics_exporters_destroy(*active_exporters);
     *active_exporters = NULL;
+}
+
+void aerospike_client_release_registered_metrics_exporters(
+    AerospikeClient *self)
+{
+    if (!self) {
+        return;
+    }
+    PyMetricsExporter ***registered_exporters =
+        registered_metrics_exporters_ref(self);
+    py_metrics_exporters_destroy(*registered_exporters);
+    *registered_exporters = NULL;
+}
+
+// Populates err if py_exporter has no callable export(). name is how the
+// error message refers to py_exporter.
+static as_status check_py_metrics_exporter(as_error *err, PyObject *py_exporter,
+                                           const char *name)
+{
+    PyObject *py_export = PyObject_GetAttrString(py_exporter, "export");
+    if (!py_export) {
+        return as_error_update(err, AEROSPIKE_ERR_PARAM,
+                               "%s must have an export method", name);
+    }
+    int is_callable = PyCallable_Check(py_export);
+    Py_DECREF(py_export);
+    if (!is_callable) {
+        return as_error_update(err, AEROSPIKE_ERR_PARAM,
+                               "%s.export must be callable", name);
+    }
+    return AEROSPIKE_OK;
+}
+
+// Returns a new wrapper that holds a reference to py_exporter, or NULL if it
+// could not be allocated
+static PyMetricsExporter *py_metrics_exporter_new(PyObject *py_exporter)
+{
+    PyMetricsExporter *wrapper = calloc(1, sizeof(PyMetricsExporter));
+    if (!wrapper) {
+        return NULL;
+    }
+    wrapper->base.export_fn = call_py_metrics_exporter;
+    wrapper->py_exporter = py_exporter;
+    Py_INCREF(py_exporter);
+    return wrapper;
 }
 
 void as_metrics_policy_destroy_py_exporters(as_metrics_policy *metrics_policy)
@@ -698,35 +765,23 @@ as_metrics_policy_add_exporters_from_pyobject(as_error *err,
     // Check every exporter before allocating anything for them
     for (Py_ssize_t i = 0; i < count; i++) {
         PyObject *py_exporter = PyList_GET_ITEM(py_exporters, i);
-        PyObject *py_export = PyObject_GetAttrString(py_exporter, "export");
-        if (!py_export) {
+        char name[64];
+        snprintf(name, sizeof(name), "MetricsPolicy.exporters[%zd]", i);
+        if (check_py_metrics_exporter(err, py_exporter, name) != AEROSPIKE_OK) {
             Py_DECREF(py_exporters);
-            return as_error_update(
-                err, AEROSPIKE_ERR_PARAM,
-                "MetricsPolicy.exporters[%zd] must have an export method", i);
-        }
-        int is_callable = PyCallable_Check(py_export);
-        Py_DECREF(py_export);
-        if (!is_callable) {
-            Py_DECREF(py_exporters);
-            return as_error_update(
-                err, AEROSPIKE_ERR_PARAM,
-                "MetricsPolicy.exporters[%zd].export must be callable", i);
+            return err->code;
         }
     }
 
     for (Py_ssize_t i = 0; i < count; i++) {
         PyObject *py_exporter = PyList_GET_ITEM(py_exporters, i);
-        PyMetricsExporter *wrapper = calloc(1, sizeof(PyMetricsExporter));
+        PyMetricsExporter *wrapper = py_metrics_exporter_new(py_exporter);
         if (!wrapper) {
             as_metrics_policy_destroy_py_exporters(metrics_policy);
             Py_DECREF(py_exporters);
             return as_error_update(err, AEROSPIKE_ERR_CLIENT,
                                    "Failed to allocate metrics exporter");
         }
-        wrapper->base.export_fn = call_py_metrics_exporter;
-        wrapper->py_exporter = py_exporter;
-        Py_INCREF(py_exporter);
         as_metrics_policy_add_exporter(metrics_policy, &wrapper->base);
     }
 
@@ -929,6 +984,84 @@ PyObject *AerospikeClient_GetMetricsSnapshot(AerospikeClient *self)
         return NULL;
     }
     return py_snapshot;
+}
+
+PyObject *AerospikeClient_AddMetricsExporter(AerospikeClient *self,
+                                             PyObject *args, PyObject *kwds)
+{
+    as_error err;
+    as_error_init(&err);
+
+    PyObject *py_exporter = NULL;
+    static char *kwlist[] = {"exporter", NULL};
+
+    if (!PyArg_ParseTupleAndKeywords(args, kwds, "O:add_metrics_exporter",
+                                     kwlist, &py_exporter)) {
+        return NULL;
+    }
+
+    if (!self || !self->as) {
+        as_error_update(&err, AEROSPIKE_ERR_PARAM, "Invalid aerospike object");
+        goto CLEANUP;
+    }
+
+    if (!self->is_conn_16) {
+        as_error_update(&err, AEROSPIKE_ERR_CLUSTER,
+                        "No connection to aerospike cluster");
+        goto CLEANUP;
+    }
+
+    if (check_py_metrics_exporter(&err, py_exporter, "exporter") !=
+        AEROSPIKE_OK) {
+        goto CLEANUP;
+    }
+
+    // Grow the array before registering, so that a registered exporter is
+    // always kept alive until the cluster is closed
+    PyMetricsExporter ***registered_exporters =
+        registered_metrics_exporters_ref(self);
+    size_t count = 0;
+    while (*registered_exporters && (*registered_exporters)[count]) {
+        count++;
+    }
+    PyMetricsExporter **grown = realloc(
+        *registered_exporters, (count + 2) * sizeof(PyMetricsExporter *));
+    if (!grown) {
+        as_error_update(&err, AEROSPIKE_ERR_CLIENT,
+                        "Failed to allocate metrics exporters");
+        goto CLEANUP;
+    }
+    grown[count] = NULL;
+    *registered_exporters = grown;
+
+    PyMetricsExporter *wrapper = py_metrics_exporter_new(py_exporter);
+    if (!wrapper) {
+        as_error_update(&err, AEROSPIKE_ERR_CLIENT,
+                        "Failed to allocate metrics exporter");
+        goto CLEANUP;
+    }
+
+    // Registering while metrics are on joins the metrics thread, which may be
+    // waiting for the GIL to call an exporter
+    Py_BEGIN_ALLOW_THREADS
+    aerospike_add_metrics_exporter(self->as, &err, &wrapper->base);
+    Py_END_ALLOW_THREADS
+
+    if (err.code != AEROSPIKE_OK) {
+        // The C client did not register it
+        Py_DECREF(wrapper->py_exporter);
+        free(wrapper);
+        goto CLEANUP;
+    }
+    grown[count] = wrapper;
+    grown[count + 1] = NULL;
+
+CLEANUP:
+    if (err.code != AEROSPIKE_OK) {
+        raise_exception(&err);
+        return NULL;
+    }
+    Py_RETURN_NONE;
 }
 
 // Regular metrics

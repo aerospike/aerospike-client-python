@@ -314,6 +314,8 @@ static PyMethodDef AerospikeClient_Type_Methods[] = {
      METH_NOARGS, NULL},
     {"get_metrics_snapshot", (PyCFunction)AerospikeClient_GetMetricsSnapshot,
      METH_NOARGS, NULL},
+    {"add_metrics_exporter", (PyCFunction)AerospikeClient_AddMetricsExporter,
+     METH_VARARGS | METH_KEYWORDS, NULL},
 
     // ADMIN OPERATIONS
 
@@ -561,6 +563,8 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
     self->validate_keys = false;
     self->ip_map = NULL;
     self->ip_map_size = 0;
+    self->active_metrics_exporters = NULL;
+    self->registered_metrics_exporters = NULL;
 
     as_config config;
     as_config_init(&config);
@@ -1614,6 +1618,7 @@ static void AerospikeClient_Type_Dealloc(PyObject *self)
         }
     }
     py_metrics_exporters_destroy(client->active_metrics_exporters);
+    py_metrics_exporters_destroy(client->registered_metrics_exporters);
     self->ob_type->tp_free((PyObject *)self);
 }
 
