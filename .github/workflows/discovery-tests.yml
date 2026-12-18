@@ -34,7 +34,7 @@ on:
 
 env:
   # The version of the jobs that run on one version. Keep in step with python-versions in the build job
-  PYTHON_VERSION: '3.10'
+  PYTHON_VERSION: '3.11'
   PLATFORM_TAG: manylinux_x86_64
   WHEEL_DIR: wheel
 
@@ -82,7 +82,7 @@ jobs:
     uses: ./.github/workflows/build-and-optionally-test-wheels-on-one-platform.yml
     with:
       # PYTHON_VERSION, and the versions of the l0 matrix
-      python-versions: '["3.10", "3.15"]'
+      python-versions: '["3.11", "3.15"]'
       platform-tag: manylinux_x86_64
     secrets: inherit
 
