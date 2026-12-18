@@ -104,6 +104,7 @@ AerospikeGlobalHosts *AerospikeGobalHosts_New(aerospike *as)
     self->shm_key = as->config.shm_key;
     self->ref_cnt = 1;
     self->active_metrics_exporters = NULL;
+    self->registered_metrics_exporters = NULL;
     Py_INCREF((PyObject *)self);
     return self;
 }

@@ -25,6 +25,8 @@ PyObject *AerospikeClient_EnableMetrics(AerospikeClient *self, PyObject *args,
                                         PyObject *kwds);
 PyObject *AerospikeClient_DisableMetrics(AerospikeClient *self, PyObject *args);
 PyObject *AerospikeClient_GetMetricsSnapshot(AerospikeClient *self);
+PyObject *AerospikeClient_AddMetricsExporter(AerospikeClient *self,
+                                             PyObject *args, PyObject *kwds);
 
 PyObject *AerospikeClient_GetStats(AerospikeClient *self);
 
@@ -70,3 +72,11 @@ void py_metrics_exporters_destroy(PyMetricsExporter **exporters);
  * and otherwise the client.
  */
 void aerospike_client_release_active_metrics_exporters(AerospikeClient *self);
+
+/*
+ * Release the exporters registered by add_metrics_exporter(). Call only after
+ * the cluster that calls them is closed. Same owner as
+ * aerospike_client_release_active_metrics_exporters().
+ */
+void aerospike_client_release_registered_metrics_exporters(
+    AerospikeClient *self);

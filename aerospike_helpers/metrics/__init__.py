@@ -121,7 +121,7 @@ class ClusterStats:
 class LatencySnapshot:
     """One latency histogram copied into a metrics snapshot.
 
-    Values are cumulative since metrics were enabled and use the histogram unit in
+    Values are cumulative since metrics were last turned on and use the histogram unit in
     :attr:`MetricsSnapshot.latency_unit`. Each sample is truncated to that unit, so a sample shorter than
     one unit is recorded as 0. Bucket order for the default shape is ``<= 1 ms``,
     ``> 1 ms``, ``> 2 ms``, ``> 4 ms``, ``> 8 ms``, ``> 16 ms``, ``> 32 ms``.
@@ -146,19 +146,20 @@ class NamespaceSnapshot:
     without the split.
 
     Attributes:
-        name (str): Namespace name. Empty for commands without a namespace, such as batch commands.
-        errors (int): Command errors since the node was initialized. Counted on each failed attempt of a
+        name (str): Namespace name. Empty for a node's part of a batch that has keys in more than one
+            namespace.
+        errors (int): Command errors since metrics were last turned on. Counted on each failed attempt of a
             sampled command. Timeouts, key busy, record too big, and device overload are not included.
-        client_timeouts (int): Client timeouts (connect, socket, or total) since the node was initialized.
+        client_timeouts (int): Client timeouts (connect, socket, or total) since metrics were last turned on.
             Counted on each client timeout attempt of a sampled command.
             Not included in ``errors`` or ``server_timeouts``.
-        server_timeouts (int): Server timeouts since the node was initialized. Counted on each server
+        server_timeouts (int): Server timeouts since metrics were last turned on. Counted on each server
             timeout attempt of a sampled command. Not included in ``errors`` or ``client_timeouts``.
-        key_busy (int): Key busy errors since the node was initialized. Counted on each key busy attempt
+        key_busy (int): Key busy errors since metrics were last turned on. Counted on each key busy attempt
             of a sampled command. Not included in ``errors``.
-        record_too_big (int): Record too big errors since the node was initialized. Counted on each record
+        record_too_big (int): Record too big errors since metrics were last turned on. Counted on each record
             too big attempt of a sampled command. Not included in ``errors``.
-        device_overload (int): Device overload errors since the node was initialized. Counted on each
+        device_overload (int): Device overload errors since metrics were last turned on. Counted on each
             device overload attempt of a sampled command. Not included in ``errors``.
         bytes_in (int): Bytes received from the server for this namespace by sampled commands. Added only
             when the command or batch sub-batch succeeds, so a failed attempt adds no bytes. A query or scan
@@ -212,7 +213,9 @@ class MetricsSnapshot:
     """Point-in-time metrics snapshot passed to each exporter.
 
     The object is a copy. It remains valid after ``export`` returns. Counters and histogram
-    buckets are cumulative. Gauges are the values at snapshot time.
+    buckets are cumulative since metrics were last turned on, so they restart each time
+    :meth:`~aerospike.Client.enable_metrics` turns metrics on after they were off. Gauges are the values at
+    snapshot time.
 
     Enabling metrics does not turn on usage metrics. Set :attr:`MetricsPolicy.usage_enabled` for
     ``api_blocking``, ``api_deferred``, and ``api_background``. See
@@ -232,7 +235,8 @@ class MetricsSnapshot:
             client user name, or ``not-set`` without one.
         labels (dict[str, str]): Static labels from the metrics policy.
         recover_queue_size (int): Sync sockets currently in timeout recovery.
-        invalid_node_count (int): Peers that failed node validation. Cumulative since the cluster was created.
+        invalid_node_count (int): Seeds and peers that failed to connect or failed node validation.
+            Cumulative since metrics were last turned on.
         validation_open_failures (int): Pre-node connect failures, including TLS and
             authentication. Cumulative. Zero unless operational metrics are enabled.
         validation_tls_handshake_failures (int): Pre-node TLS handshake failures. Also
@@ -241,13 +245,13 @@ class MetricsSnapshot:
         validation_auth_failures (int): Pre-node authentication failures. Also included
             in ``validation_open_failures``. Cumulative. Zero unless operational metrics are enabled.
         delay_queue_timeout_count (int): Commands that timed out in the delay queue. Cumulative since
-            the cluster started.
-        command_count (int): User calls chosen by the operational sampler. Cumulative since the cluster
-            started. Increments only while operational metrics are enabled.
-        retry_count (int): Retries of sampled commands since the cluster started. There can be multiple
-            retries for one command. Increments only while operational metrics are enabled.
-        api_blocking (int): Public synchronous API calls. Cumulative. Increments only
-            while metrics and usage are enabled.
+            metrics were last turned on.
+        command_count (int): User calls chosen by the operational sampler. Cumulative since metrics were
+            last turned on. Increments only while operational metrics are enabled.
+        retry_count (int): Retries of sampled commands since metrics were last turned on. There can be
+            multiple retries for one command. Increments only while operational metrics are enabled.
+        api_blocking (int): Public synchronous data command calls: single-record, batch, scan, and query
+            commands. Cumulative. Increments only while metrics and usage are enabled.
         api_deferred (int): Public asynchronous API calls. Cumulative. This client does
             not run asynchronous commands, so this stays at zero.
         api_background (int): Public background scan and query API calls. Cumulative.
@@ -290,6 +294,12 @@ class MetricsExporter(Protocol):
     Any object with an ``export`` method can be registered. Inheriting from this protocol is optional.
     One exporter raising an exception does not skip the others. After 3 consecutive failures the client
     suspends that exporter and offers it a snapshot every 10th export interval until one export succeeds.
+
+    ``export`` is called on the client's metrics thread, never on the thread that called
+    :meth:`~aerospike.Client.enable_metrics`, and it holds the GIL while it runs. The metrics thread waits
+    for ``export`` to return before the next export, so an exporter that blocks delays later exports.
+    An exporter that sends snapshots over the network should give up within 10 seconds and raise, so the
+    client counts the export as failed.
     """
 
     def export(self, snapshot: MetricsSnapshot) -> None:
@@ -308,16 +318,17 @@ class MetricsPolicy:
 
     Attributes:
         exporters (list): Exporters that receive each metrics snapshot. Append with :meth:`add_exporter`.
-            The application owns the exporters. When this list is empty and ``report_dir`` is non-empty,
-            enabling metrics installs the built-in learn-metrics file exporter.
+            The application owns the exporters. When this list is empty, no exporter was registered with
+            :meth:`aerospike.Client.add_metrics_exporter`, and ``report_dir`` is non-empty, enabling metrics
+            installs the built-in learn-metrics file exporter.
             When dynamic configuration sets ``metrics.exporter``, ``custom`` calls these exporters, ``file``
             uses the built-in file exporter instead, and ``none`` calls no exporter.
         report_dir (str): Directory for the built-in learn-metrics file exporter.
-            A non-empty path installs that exporter when no exporter has been added. An empty string
-            installs nothing. Collection can still run with no exporter. The default ``"."`` writes log files in
-            the current directory. Dynamic configuration ``metrics.report_dir`` replaces this value.
-            ``metrics.exporter: file`` with no ``metrics.report_dir`` installs the file exporter, using ``"."``
-            when this is empty.
+            A non-empty path installs that exporter when no exporter has been added here or with
+            :meth:`aerospike.Client.add_metrics_exporter`. An empty string installs nothing. Collection can
+            still run with no exporter. The default ``"."`` writes log files in the current directory. Dynamic
+            configuration ``metrics.report_dir`` replaces this value. ``metrics.exporter: file`` with no
+            ``metrics.report_dir`` installs the file exporter, using ``"."`` when this is empty.
         report_size_limit (int): Metrics file size soft limit in bytes for the learn-metrics file exporter.
             When report_size_limit is reached or exceeded, the current metrics file is closed and a new
             metrics file is created with a new timestamp. If report_size_limit is zero, the metrics file

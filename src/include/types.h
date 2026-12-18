@@ -61,6 +61,9 @@ typedef struct {
     // NULL-terminated array of the exporters passed to enable_metrics() on this
     // shared cluster, or NULL. See aerospike_client_release_active_metrics_exporters().
     PyMetricsExporter **active_metrics_exporters;
+    // NULL-terminated array of the exporters passed to add_metrics_exporter() on
+    // this shared cluster, or NULL. They stay in use until the cluster is closed.
+    PyMetricsExporter **registered_metrics_exporters;
 } AerospikeGlobalHosts;
 
 typedef struct {
@@ -90,6 +93,12 @@ typedef struct {
      * AerospikeGlobalHosts. See aerospike_client_release_active_metrics_exporters().
      */
     PyMetricsExporter **active_metrics_exporters;
+    /*
+     * NULL-terminated array of the exporters passed to add_metrics_exporter(),
+     * or NULL. They stay in use until the cluster is closed. Not used for a
+     * shared connection, which has them in its AerospikeGlobalHosts.
+     */
+    PyMetricsExporter **registered_metrics_exporters;
     // The ip_map the constructor allocated. A config file can point as->config.ip_map at a
     // copy that aerospike_destroy() frees, so only this one is freed by the client.
     as_addr_map *ip_map;

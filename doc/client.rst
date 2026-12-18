@@ -1688,8 +1688,13 @@ Metrics
 
         Enable periodic metrics collection and the export timer.
 
+        With ``use_shared_connection``, metrics belong to the shared cluster: enabling or disabling them on
+        one client affects every client that shares it, and the exporters passed here stay in use after this
+        client is closed until metrics are disabled or the last client closes.
+
         The metrics thread builds a snapshot and calls ``export(snapshot)`` on each exporter
-        registered with :meth:`~aerospike_helpers.metrics.MetricsPolicy.add_exporter`.
+        registered with :meth:`~aerospike_helpers.metrics.MetricsPolicy.add_exporter`, then on each exporter
+        registered with :meth:`add_metrics_exporter`.
         When no exporter is registered and :attr:`~aerospike_helpers.metrics.MetricsPolicy.report_dir`
         is non-empty, the built-in learn-metrics file exporter is installed. An empty
         :attr:`~aerospike_helpers.metrics.MetricsPolicy.report_dir` installs nothing.
@@ -1713,15 +1718,17 @@ Metrics
 
     .. method:: disable_metrics()
 
-        Disable extended periodic cluster and node latency metrics.
+        Disable metrics collection and periodic export.
 
         Collection and periodic export stop. Exporters added with
-        :meth:`~aerospike_helpers.metrics.MetricsPolicy.add_exporter` are not called again. The file exporter
+        :meth:`~aerospike_helpers.metrics.MetricsPolicy.add_exporter` or :meth:`add_metrics_exporter` are not
+        called again until metrics are enabled again. The file exporter
         installed from :attr:`~aerospike_helpers.metrics.MetricsPolicy.report_dir` writes a final line and closes
         its file.
-        Exporters are not closed and stay registered on their
-        :class:`~aerospike_helpers.metrics.MetricsPolicy`. Pass that policy to :meth:`enable_metrics`
-        to resume.
+        Exporters are not closed. Those added with :meth:`~aerospike_helpers.metrics.MetricsPolicy.add_exporter`
+        stay registered on their :class:`~aerospike_helpers.metrics.MetricsPolicy`. Pass that policy to
+        :meth:`enable_metrics` to resume. Those added with :meth:`add_metrics_exporter` stay registered on the
+        client.
 
         :raises: :exc:`~aerospike.exception.AerospikeError` or one of its subclasses.
 
@@ -1736,6 +1743,31 @@ Metrics
 
         :return: an instance of :py:class:`~aerospike_helpers.metrics.MetricsSnapshot`
         :raises: :exc:`~aerospike.exception.AerospikeError` or one of its subclasses.
+
+    .. method:: add_metrics_exporter(exporter: aerospike_helpers.metrics.MetricsExporter)
+
+        Register an exporter on the client, independent of :meth:`enable_metrics`.
+
+        The exporter stays registered across :meth:`enable_metrics`, :meth:`disable_metrics` and dynamic
+        configuration changes until the client is closed. Use this when dynamic configuration turns metrics on,
+        so the application never calls :meth:`enable_metrics`.
+
+        Whenever exporters added with :meth:`~aerospike_helpers.metrics.MetricsPolicy.add_exporter` would be
+        called, exporters registered here are called after them, in registration order. If dynamic
+        configuration sets ``metrics.exporter`` to ``file`` or ``none``, they are not called. Registering
+        while metrics are on restarts periodic export to include the exporter, without a final export and
+        without restarting the counters.
+
+        With ``use_shared_connection``, the exporter belongs to the shared cluster and stays in use until the
+        last client that shares it closes.
+
+        :param exporter: An object with an ``export(snapshot)`` method. See
+            :class:`~aerospike_helpers.metrics.MetricsExporter`.
+
+        :raises: :exc:`~aerospike.exception.ParamError` if ``exporter`` has no callable ``export`` method.
+        :raises: :exc:`~aerospike.exception.ClusterError` if the client is not connected.
+        :raises: :exc:`~aerospike.exception.AerospikeError` or one of its subclasses. The exporter is not
+            registered.
 
 Scan and Query Constructors
 ---------------------------

@@ -93,6 +93,7 @@ PyObject *AerospikeClient_Close(AerospikeClient *self, PyObject *args,
     }
     if (closed_cluster && err.code == AEROSPIKE_OK) {
         aerospike_client_release_active_metrics_exporters(self);
+        aerospike_client_release_registered_metrics_exporters(self);
     }
     self->is_conn_16 = false;
 
@@ -162,6 +163,9 @@ void close_aerospike_object(aerospike *as, as_error *err, char *alias_to_search,
         PyMetricsExporter **active_exporters =
             ((AerospikeGlobalHosts *)py_persistent_item)
                 ->active_metrics_exporters;
+        PyMetricsExporter **registered_exporters =
+            ((AerospikeGlobalHosts *)py_persistent_item)
+                ->registered_metrics_exporters;
         PyDict_DelItemString(py_global_hosts, alias_to_search);
         AerospikeGlobalHosts_Del(py_persistent_item);
         Py_BEGIN_ALLOW_THREADS
@@ -170,6 +174,7 @@ void close_aerospike_object(aerospike *as, as_error *err, char *alias_to_search,
         // The closed cluster no longer calls them
         if (err->code == AEROSPIKE_OK) {
             py_metrics_exporters_destroy(active_exporters);
+            py_metrics_exporters_destroy(registered_exporters);
         }
     }
     else {
