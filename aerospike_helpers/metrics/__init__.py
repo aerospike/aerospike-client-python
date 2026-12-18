@@ -195,7 +195,8 @@ class LatencySnapshot:
     """One latency histogram copied into a metrics snapshot.
 
     Values are cumulative since metrics were enabled and use the histogram unit in
-    :attr:`MetricsSnapshot.latency_unit`. Bucket order for the default shape is ``<= 1 ms``,
+    :attr:`MetricsSnapshot.latency_unit`. Each sample is truncated to that unit, so a sample shorter than
+    one unit is recorded as 0. Bucket order for the default shape is ``<= 1 ms``,
     ``> 1 ms``, ``> 2 ms``, ``> 4 ms``, ``> 8 ms``, ``> 16 ms``, ``> 32 ms``.
 
     Attributes:
@@ -295,7 +296,7 @@ class MetricsSnapshot:
         metrics_enabled (bool): True when periodic metrics were enabled while this snapshot was built.
         operational_metrics_enabled (bool): True when latency, namespace error and byte counters, CPU,
             and memory in this snapshot were collected.
-        usage_metrics_enabled (bool): True when feature.api usage counters in this snapshot were collected.
+        usage_metrics_enabled (bool): True when ``feature.api`` usage counters in this snapshot were collected.
             The learn-metrics file does not write them.
         cluster_name (str): Cluster name. Empty when the cluster has no name.
         client_type (str): Client language. ``python`` for this client.
@@ -359,7 +360,7 @@ class MetricsSnapshot:
 class MetricsExporter(Protocol):
     """Receives one metrics snapshot per export interval.
 
-    Any object with an ``export`` method can be registered. Subclassing this protocol is optional.
+    Any object with an ``export`` method can be registered. Inheriting from this protocol is optional.
     One exporter raising an exception does not skip the others. After 3 consecutive failures the client
     suspends that exporter and offers it a snapshot every 10th export interval until one export succeeds.
     """
@@ -510,7 +511,7 @@ class MetricsPolicy:
         self.sampler_range = sampler_range
         self.sampler_threshold = sampler_threshold
         self.labels = labels
-        self.exporters = []
+        self.exporters: list[MetricsExporter] = []
         if exporters:
             for exporter in exporters:
                 self.add_exporter(exporter)
