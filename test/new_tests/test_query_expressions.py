@@ -7,6 +7,7 @@ from aerospike_helpers.string_helpers import RegexFlags
 from aerospike import exception as e
 
 import aerospike
+from .test_base_class import TestBaseClass
 
 
 def seconds_to_nanos(num):
@@ -209,6 +210,9 @@ class TestQueryExpressions(object):
         assert_each_record_bins(results, lambda b: b["positive_i"] > 10 and b["positive_i"] < 20)
 
     def test_string_regex(self):
+        if (TestBaseClass.major_ver, TestBaseClass.minor_ver) < (8, 2):
+            pytest.skip("RegexCompare requires server 8.2 or later")
+
         expr = exp.RegexCompare(
             pattern=".*O.*",
             bin=exp.StrBin("name"),

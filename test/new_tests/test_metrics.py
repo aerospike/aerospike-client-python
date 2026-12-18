@@ -826,8 +826,8 @@ class TestMetrics:
         if latency.count == 0:
             assert latency.sum == latency.min == latency.max == 0
             return
-        # Samples round up to at least one unit.
-        assert 1 <= latency.min <= latency.max
+        # Samples are truncated to the histogram unit, so a sample shorter than one unit records 0.
+        assert 0 <= latency.min <= latency.max
         assert latency.count * latency.min <= latency.sum <= latency.count * latency.max
 
     def test_latency_snapshot_summary(self):
