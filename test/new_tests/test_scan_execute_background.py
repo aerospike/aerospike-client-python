@@ -6,7 +6,7 @@ import aerospike
 from aerospike import exception, predicates
 from aerospike_helpers.operations import operations, map_operations
 from aerospike_helpers import expressions as exp
-from .conftest import wait_for_job_completion, TEST_NS, TEST_SET, BASIC_READ_BIN_OPS, READ_AND_WRITE_OPS, WRITE_OPS, NON_EXISTENT_BIN_NAME, BIN_NAME
+from .conftest import wait_for_job_completion, verify_record_ttl, TEST_NS, TEST_SET, BASIC_READ_BIN_OPS, READ_AND_WRITE_OPS, WRITE_OPS, NON_EXISTENT_BIN_NAME, BIN_NAME
 
 TEST_NS = "test"
 TEST_SET = "background_scan1"
@@ -70,6 +70,38 @@ class TestScanApply(object):
         scan.apply(TEST_UDF_MODULE, TEST_UDF_FUNCTION, [test_bin])
         res = scan.execute_background()
         assert isinstance(res, (int, long))
+
+    @pytest.mark.parametrize(
+        "scan_ttl, policy_ttl, expected_ttl",
+        [
+            pytest.param(aerospike.TTL_CLIENT_DEFAULT, 5000, 5000, id="client_default_uses_policy_ttl"),
+            # The records keep the TTL they had before the background scan
+            pytest.param(aerospike.TTL_DONT_UPDATE, None, 3000, id="dont_update_keeps_ttl"),
+            pytest.param(6000, None, 6000, id="scan_ttl"),
+            # The scan policy ttl is ignored unless Scan.ttl is TTL_CLIENT_DEFAULT
+            pytest.param(6000, 5000, 6000, id="scan_ttl_overrides_policy_ttl"),
+        ]
+    )
+    def test_background_with_ttl(self, scan_ttl: int, policy_ttl: int | None, expected_ttl: int):
+        """
+        Ensure that a background scan with operations sets the TTL from Scan.ttl, and uses the ttl of the
+        scan policy passed to execute_background() only when Scan.ttl is TTL_CLIENT_DEFAULT.
+        This is how to set the TTL of a background scan since operations.touch() no longer takes a ttl.
+        """
+        keys: list[tuple[str, str, int]] = [(TEST_NS, TEST_SET2, i) for i in range(10)]
+        for key in keys:
+            self.as_connection.touch(key, val=3000)
+
+        scan = self.as_connection.scan(TEST_NS, TEST_SET2)
+        scan.ttl = scan_ttl
+        scan.add_ops([operations.touch()])
+        kwargs: dict[str, dict[str, int]] = {"policy": {"ttl": policy_ttl}} if policy_ttl is not None else {}
+        job_id = scan.execute_background(**kwargs)
+
+        wait_for_job_completion(self.as_connection, job_id, job_module=aerospike.JOB_SCAN, time_limit_secs=5)
+
+        for key in keys:
+            verify_record_ttl(self.as_connection, key, expected_ttl=expected_ttl)
 
     def test_background_execute_no_predicate(self):
         """
@@ -354,14 +386,16 @@ class TestScanApply(object):
 
     def test_select_bins_then_add_ops_raises_param_error(self, scan_obj):
         scan_obj.select(NON_EXISTENT_BIN_NAME)
+        scan_obj.add_ops(WRITE_OPS)
         with pytest.raises(exception.ParamError) as excinfo:
-            scan_obj.add_ops(WRITE_OPS)
+            scan_obj.execute_background()
         assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def test_add_ops_then_select_bins_raises_param_error(self, scan_obj):
         scan_obj.add_ops(WRITE_OPS)
+        scan_obj.select(NON_EXISTENT_BIN_NAME)
         with pytest.raises(exception.ParamError) as excinfo:
-            scan_obj.select(NON_EXISTENT_BIN_NAME)
+            scan_obj.execute_background()
         assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def test_add_ops_then_apply(self, scan_obj):

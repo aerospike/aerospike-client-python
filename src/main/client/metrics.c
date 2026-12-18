@@ -880,8 +880,9 @@ PyObject *AerospikeClient_DisableMetrics(AerospikeClient *self, PyObject *args)
         as_error_reset(&err);
     }
     else if (!client_metrics_enabled(self)) {
-        // Disable already pushed the final snapshot. Command-level exporters
-        // are no longer referenced. Config exporters stay for a later connect.
+        // Disable stopped the periodic export and does not call exporters
+        // again. Command-level exporters are no longer referenced. Config
+        // exporters stay for a later connect.
         aerospike_client_release_active_metrics_exporters(self);
     }
 

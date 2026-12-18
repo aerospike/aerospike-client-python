@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import math
+import platform
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -850,6 +851,14 @@ class TestQueryTopKBytesWithVectorAndHll:
         assert [type(value) for value in values] == [bytes] * len(self.BLOBS)
 
 
+@pytest.mark.skipif(
+    platform.system() == "Windows",
+    reason="On Windows, a socket timeout of 1 ms can last as long as a timer tick of about 16 ms, and a node can "
+    "answer these queries in less than that, so they do not always time out.",
+)
+# A socket timeout only counts while the client waits for a reply. Under valgrind the client can take longer to start
+# waiting than a node takes to answer, so the reply is already there and the query does not time out.
+@pytest.mark.usefixtures("skip_if_running_under_valgrind")
 class TestQueryTopKTimeout:
     SET_NAME = "demo-top-k-timeout"
     RECORD_COUNT = 20000

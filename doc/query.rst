@@ -95,7 +95,11 @@ Fields
 
     ttl (:class:`int`)
         The time-to-live (expiration) of the record in seconds. If set to :data:`aerospike.TTL_CLIENT_DEFAULT`, use the
-        client's default write policy ttl.
+        ``ttl`` of the write policy passed to :meth:`~aerospike.Query.execute_background`, which defaults to the
+        client's default write policy ttl. Otherwise, that policy's ``ttl`` is ignored.
+
+        To set the TTL of a background query without changing any bins, add
+        :meth:`aerospike_helpers.operations.operations.touch` with :meth:`~aerospike.Query.add_ops` and set this field.
 
         See :ref:`TTL_CONSTANTS` for more possible special values.
 
@@ -226,8 +230,9 @@ Assume this boilerplate code is run before all examples below:
 
         If a selected bin does not exist in a record, it will not appear in the *bins* portion of that record tuple.
 
-        This method cannot be used after :meth:`Query.add_ops` was called on the
-        same query object. Doing so raises :py:exc:`~aerospike.exception.ParamError`.
+        This method cannot be used together with :meth:`~aerospike.Query.add_ops` on the same :class:`~aerospike.Query`
+        object. Executing the query as either a foreground or background query will raise a
+        :exc:`~aerospike.exception.ParamError` if both have been set.
 
     .. method:: where(predicate[, ctx])
 
@@ -657,8 +662,9 @@ Assume this boilerplate code is run before all examples below:
 
         Add a list of operations to the query.
 
-        This method cannot be used after :meth:`~Query.select` was called on the
-        same query object. Doing so raises :exc:`~aerospike.exception.ParamError`.
+        This method cannot be used together with :meth:`~aerospike.Query.select` on the same :class:`~aerospike.Query`
+        object. Executing the query as either a foreground or background query will raise a
+        :exc:`~aerospike.exception.ParamError` if both have been set.
 
         For background queries, only write operations are allowed.
         For foreground queries, only read operations are allowed.
@@ -683,6 +689,10 @@ Assume this boilerplate code is run before all examples below:
         A UDF or a list of write operations must have been added to the query with :meth:`Query.apply` or :meth:`Query.add_ops` respectively.
 
         :param dict policy: optional :ref:`aerospike_write_policies`.
+
+        .. seealso::
+            The ``ttl`` field of :class:`~aerospike.Query` for the TTL of the records written by the query,
+            and when the ``ttl`` of ``policy`` is used.
 
         :return: a job ID that can be used with :meth:`~aerospike.Client.job_info` to track the status of the :py:data:`aerospike.JOB_QUERY` , as it runs in the background.
 

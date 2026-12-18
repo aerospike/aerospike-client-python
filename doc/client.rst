@@ -1020,6 +1020,14 @@ User Defined Functions
         :return: a job ID that can be used with :meth:`job_info` to check the status of the :py:data:`aerospike.JOB_SCAN`.
         :raises: a subclass of :exc:`~aerospike.exception.AerospikeError`.
 
+        .. admonition:: Known issue
+            :class: warning
+
+            Records written by the UDF get the namespace default TTL. The ``ttl`` of ``policy`` is ignored.
+            To set the TTL, use :meth:`Query.apply() <aerospike.Query.apply>` with the ``ttl`` field of
+            :class:`~aerospike.Query`, or :meth:`Scan.apply() <aerospike.Scan.apply>` with
+            :py:attr:`Scan.ttl <aerospike.Scan.ttl>`, and run it with ``execute_background()``.
+
     .. method:: query_apply(ns, set, predicate, module, function[, args[, policy: dict]]) -> int
 
         Initiate a query and apply a record UDF to each record matched by the query.
@@ -1036,6 +1044,14 @@ User Defined Functions
         :rtype: :class:`int`
         :return: a job ID that can be used with :meth:`job_info` to check the status of the :py:data:`aerospike.JOB_QUERY`.
         :raises: a subclass of :exc:`~aerospike.exception.AerospikeError`.
+
+        .. admonition:: Known issue
+            :class: warning
+
+            Records written by the UDF get the namespace default TTL. The ``ttl`` of ``policy`` is ignored.
+            To set the TTL, use :meth:`Query.apply() <aerospike.Query.apply>` with the ``ttl`` field of
+            :class:`~aerospike.Query`, and run it with :meth:`Query.execute_background()
+            <aerospike.Query.execute_background>`.
 
     .. method:: job_info(job_id, module[, policy: dict]) -> dict
 
@@ -1701,7 +1717,10 @@ Metrics
 
         Disable extended periodic cluster and node latency metrics.
 
-        Each exporter receives a final snapshot, then collection and periodic export stop.
+        Collection and periodic export stop. Exporters added with
+        :meth:`~aerospike_helpers.metrics.MetricsPolicy.add_exporter` are not called again. The file exporter
+        installed from :attr:`~aerospike_helpers.metrics.MetricsPolicy.report_dir` writes a final line and closes
+        its file.
         Exporters are not closed and stay registered on their
         :class:`~aerospike_helpers.metrics.MetricsPolicy`. Pass that policy to :meth:`enable_metrics`
         to resume.
@@ -2626,6 +2645,9 @@ Info Policies
 
         * **timeout** (:class:`int`)
             | Read timeout in milliseconds
+            |
+            | If ``timeout`` is ``0``, there is no time limit, except that opening a new connection to a node
+              without TLS is limited to 2000 milliseconds. A connection that uses TLS has no connect time limit.
             |
             | Default: ``1000``
 

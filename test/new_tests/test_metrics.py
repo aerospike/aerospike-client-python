@@ -20,7 +20,7 @@ import glob
 import os
 import threading
 import time
-from typing import Optional
+from typing import Callable, Optional
 import re
 import weakref
 import aerospike
@@ -35,6 +35,15 @@ snapshot_triggered = False
 # Cluster objects returned from callbacks
 cluster_from_disable_listener: Optional[Cluster] = None
 cluster_from_snapshot_listener: Optional[Cluster] = None
+
+
+def wait_for(condition: Callable[[], bool], timeout: float = 5.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.1)
+    return condition()
 
 
 def get_namespace_metrics(cluster: Cluster, ns: str) -> list[NamespaceMetrics]:
@@ -716,22 +725,20 @@ class TestMetrics:
         assert "fail" in calls
         assert "ok" in calls
 
-    def test_exporter_exception_is_not_left_pending_for_disable_metrics(self) -> None:
-        # disable_metrics() runs the final export on the calling thread. If the exception raised by the exporter
-        # stayed pending, disable_metrics() would fail with a SystemError.
+    def test_disable_metrics_does_not_call_exporters(self) -> None:
+        # disable_metrics() only stops the periodic export. Exporters added to the policy get no final snapshot.
         exported: list[MetricsSnapshot] = []
 
-        class RaisingExporter:
+        class RecordingExporter:
             def export(self, snapshot: MetricsSnapshot) -> None:
                 exported.append(snapshot)
-                raise RuntimeError("exporter failed")
 
         policy = MetricsPolicy(report_dir="", interval=60)
-        policy.add_exporter(RaisingExporter())
+        policy.add_exporter(RecordingExporter())
         self.as_connection.enable_metrics(policy)
         self.as_connection.disable_metrics()
 
-        assert exported
+        assert exported == []
 
     def test_shared_connection_keeps_config_exporters_after_creating_client_is_deleted(self) -> None:
         # The shared aerospike object keeps the config of the client that created it, including its exporters.
@@ -744,7 +751,7 @@ class TestMetrics:
 
         exporter = RecordingExporter()
         exporter_ref = weakref.ref(exporter)
-        policy = MetricsPolicy(report_dir="", interval=60)
+        policy = MetricsPolicy(report_dir="", interval=1)
         policy.add_exporter(exporter)
         policies = TestBaseClass.get_policies_info()
         policies["metrics"] = policy
@@ -762,8 +769,8 @@ class TestMetrics:
 
             sharer.connect()
             sharer.enable_metrics()
+            assert wait_for(lambda: len(exported) > 0)
             sharer.disable_metrics()
-            assert exported
         finally:
             sharer.close()
 
@@ -781,7 +788,7 @@ class TestMetrics:
 
         exporter = RecordingExporter()
         exporter_ref = weakref.ref(exporter)
-        policy = MetricsPolicy(report_dir="", interval=60)
+        policy = MetricsPolicy(report_dir="", interval=1)
         policy.add_exporter(exporter)
 
         installer = TestBaseClass.get_new_connection({"use_shared_connection": True})
@@ -793,10 +800,12 @@ class TestMetrics:
             del exporter, policy
             gc.collect()
             assert exporter_ref() is not None
+            # The cluster still calls the exporter after the client that installed it is deleted
+            exported.clear()
+            assert wait_for(lambda: len(exported) > 0)
 
             if end_with == "disable_metrics":
                 other.disable_metrics()
-                assert exported
             else:
                 other.close()
             gc.collect()
@@ -1137,7 +1146,7 @@ class TestMetrics:
                 calls.append(snapshot.metrics_enabled)
 
         exporter = RecordingExporter()
-        policy = MetricsPolicy(report_dir="", interval=3600)
+        policy = MetricsPolicy(report_dir="", interval=1)
         policy.add_exporter(exporter)
         self.as_connection.enable_metrics(policy)
         self.as_connection.disable_metrics()
@@ -1145,8 +1154,10 @@ class TestMetrics:
         calls_after_disable = len(calls)
 
         self.as_connection.enable_metrics(policy)
-        self.as_connection.disable_metrics()
-        assert len(calls) == calls_after_disable + 1
+        try:
+            assert wait_for(lambda: len(calls) > calls_after_disable)
+        finally:
+            self.as_connection.disable_metrics()
 
     def test_empty_report_dir_skips_file_exporter(self):
         policy = MetricsPolicy(report_dir="", interval=1)
