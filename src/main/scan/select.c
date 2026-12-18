@@ -35,13 +35,6 @@ AerospikeScan *AerospikeScan_Select(AerospikeScan *self, PyObject *args,
     as_error err;
     as_error_init(&err);
 
-    // If add_ops() was called on this Scan object before.
-    if (as_operations_defined(self->scan.ops)) {
-        as_error_update(&err, AEROSPIKE_ERR_PARAM,
-                        SELECT_AND_ADD_OPS_ARE_MUTUALLY_EXCLUSIVE_MESSAGE);
-        goto CLEANUP;
-    }
-
     char *bin = NULL;
     PyObject *py_ustr = NULL;
 

@@ -866,8 +866,9 @@ class TestGeneralPlanIntegration:
         for i in range(5):
             self._put(user_key=i, bins={"n": i, "other": "x"})
         query = self._query([operations.read("n")])
+        query.select("other")
         with pytest.raises(e.ParamError) as excinfo:
-            query.select("other")
+            query.results()
         assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def _ranked(
