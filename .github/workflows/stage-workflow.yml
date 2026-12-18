@@ -2,6 +2,8 @@ run-name: Stage workflow
 name: Stage workflow
 
 permissions:
+  # See promote-and-optionally-tag-release-bundle.yml
+  attestations: write
   contents: write
   id-token: write
   statuses: write
@@ -135,6 +137,7 @@ jobs:
   # It's easier to just add this manual check once to a reusable workflow that wraps around all the subsequent jobs
   reupload-gh-artifacts-as-jfrog-release-bundle-and-promote-to-test:
     needs: [
+      get-last-release-bundle-info,
       compare-last-release-bundle-rev-with-latest-stage-tag,
       get-this-jfrog-build-info,
       build-artifacts,
@@ -159,3 +162,8 @@ jobs:
       jfrog_build_id: ${{ needs.get-this-jfrog-build-info.outputs.jfrog_build_id }}
       next_release_version: ${{ needs.get-this-jfrog-build-info.outputs.next-release-version }}
       latest_tag: ${{ needs.get-this-jfrog-build-info.outputs.latest-tag }}
+      # The newest bundle is a revision (<version>-<run_id>-<run_attempt>) of this release version
+      supersede: ${{
+        needs.get-last-release-bundle-info.outputs.found-release-bundle == 'true'
+        && startsWith(needs.get-last-release-bundle-info.outputs.release-bundle-version, format('{0}-', needs.get-this-jfrog-build-info.outputs.next-release-version))
+        }}

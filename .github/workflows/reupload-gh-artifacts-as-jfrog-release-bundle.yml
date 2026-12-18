@@ -10,6 +10,11 @@ on:
       latest_tag:
         required: true
         type: string
+      # Set when an earlier bundle of next_release_version exists, whose artifacts may hold the same paths at TEST
+      supersede:
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   reupload-artifacts-as-one-artifact-in-github:
@@ -21,7 +26,7 @@ jobs:
     outputs:
       artifact-name: ${{ env.ARTIFACT_NAME }}
     steps:
-    - uses: aerospike/shared-workflows/.github/actions/collect-build-artifacts@df68d17cd7b577287b56cbbca5621a5cea0bf803
+    - uses: aerospike/shared-workflows/.github/actions/collect-build-artifacts@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
       with:
         # This is the default name, but setting here explicitly in case updating this composite action causes artifact name
         # to change unexpectedly.
@@ -67,7 +72,7 @@ jobs:
     needs: [
       reupload-artifacts-as-one-artifact-in-github
     ]
-    uses: aerospike/shared-workflows/.github/workflows/reusable_deploy-artifacts.yaml@49381314f7afd64afb580b77bab8ac263040c27e
+    uses: aerospike/shared-workflows/.github/workflows/reusable_deploy-artifacts.yaml@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
     with:
       jf-project: ${{ vars.JFROG_PROJECT_FOR_CLIENT_TEAM }}
       jf-build-name: ${{ vars.JFROG_BUILD_NAME }}
@@ -76,7 +81,6 @@ jobs:
       jf-build-id: ${{ inputs.jfrog_build_id }}
       jf-metadata-build-id: ${{ inputs.jfrog_build_id }}-buildinfo
       version: ${{ inputs.next_release_version }}
-      gh-workflows-ref: 49381314f7afd64afb580b77bab8ac263040c27e
       dry-run: false
     permissions:
       contents: read
@@ -87,15 +91,15 @@ jobs:
     needs: [
       upload-artifacts-to-jfrog
     ]
-    uses: aerospike/shared-workflows/.github/workflows/reusable_create-release-bundle.yaml@df68d17cd7b577287b56cbbca5621a5cea0bf803
+    uses: aerospike/shared-workflows/.github/workflows/reusable_create-release-bundle.yaml@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
     with:
       jf-project: ${{ vars.JFROG_PROJECT_FOR_CLIENT_TEAM }}
       jf-build-names: |
         ${{ vars.JFROG_BUILD_NAME }}:${{ inputs.jfrog_build_id }}
       jf-bundle-name: ${{ vars.JFROG_RELEASE_BUNDLE_NAME }}
-      # JFrog release bundle version
       version: ${{ inputs.next_release_version }}
-      gh-workflows-ref: df68d17cd7b577287b56cbbca5621a5cea0bf803 # Should match the version in your 'uses:' line
+      # Lets a rerun for the same version create a new bundle: https://github.com/aerospike/shared-workflows/blob/v5.2.0/.github/workflows/create-release-bundle/README.md#bundle-revisions
+      jf-bundle-revision: auto
     permissions:
       contents: read
       id-token: write
@@ -109,8 +113,14 @@ jobs:
     with:
       jfrog-project: ${{ vars.JFROG_PROJECT_FOR_CLIENT_TEAM }}
       release-bundle-name: ${{ vars.JFROG_RELEASE_BUNDLE_NAME }}
-      release-bundle-version: ${{ inputs.next_release_version }}
+      release-bundle-version: ${{ needs.create-release-bundle.outputs.bundle-version }}
       release-bundle-tag: ${{ inputs.latest_tag }}
       new-environment: TEST
+      supersede: ${{ inputs.supersede }}
+      supersede-reason: Rebuild of ${{ inputs.next_release_version }} from ${{ inputs.latest_tag }}
+      # Its required reviewers approve replacing the earlier bundle at TEST
+      gh-environment: ${{ inputs.supersede && 'promote-test' || '' }}
     permissions:
+      attestations: write
+      contents: read
       id-token: write
