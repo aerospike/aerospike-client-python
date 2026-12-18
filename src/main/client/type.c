@@ -51,7 +51,6 @@ enum {
     INIT_INVALID_ADRR_ERR,
     INIT_SERIALIZE_ERR,
     INIT_DESERIALIZE_ERR,
-    INIT_COMPRESSION_ERR,
     INIT_POLICY_PARAM_ERR,
     INIT_INVALID_AUTHMODE_ERR,
     INIT_USER_TOO_LONG_ERR,
@@ -212,29 +211,6 @@ PyDoc_STRVAR(udf_get_doc, "udf_get(module[, language[, policy]]) -> str\n\
 \n\
 Return the content of a UDF module which is registered with the cluster.");
 
-PyDoc_STRVAR(index_integer_create_doc,
-             "index_integer_create(ns, set, bin, index_name[, policy])\n\
-\n\
-Create an integer index with index_name on the bin in the specified ns, set.");
-
-PyDoc_STRVAR(index_string_create_doc,
-             "index_string_create(ns, set, bin, index_name[, policy])\n\
-\n\
-Create a string index with index_name on the bin in the specified ns, set.");
-
-PyDoc_STRVAR(index_blob_create_doc,
-             "index_blob_create(ns, set, bin, index_name[, policy])\n\
-\n\
-Create a blob index with index_name on the bin in the specified ns, set.");
-
-PyDoc_STRVAR(
-    index_cdt_create_doc,
-    "index_cdt_create(ns, set, bin,  index_type, index_datatype, index_name, ctx, [, policy])\n\
-\n\
-Create an cdt index named index_name for list, map keys or map values (as defined by index_type) and for \
-numeric, string or GeoJSON values (as defined by index_datatype) \
-on records of the specified ns, set whose bin is a list or map.");
-
 PyDoc_STRVAR(get_cdtctx_base64_doc,
              "get_cdtctx_base64(compiled_cdtctx: list) -> str\n\
 \n\
@@ -264,11 +240,6 @@ PyDoc_STRVAR(
 \n\
 Create an index named index_name for numeric, string or GeoJSON values (as defined by index_datatype) \
 on records of the specified ns, set whose bin is a map. The index will include the values of the map.");
-
-PyDoc_STRVAR(index_geo2dsphere_create_doc,
-             "index_geo2dsphere_create(ns, set, bin, index_name[, policy])\n\
-\n\
-Create a geospatial 2D spherical index with index_name on the bin in the specified ns, set.");
 
 PyDoc_STRVAR(batch_write_doc, "batch_write(batch_records, policy) -> None\n\
 \n\
@@ -469,14 +440,6 @@ static PyMethodDef AerospikeClient_Type_Methods[] = {
 
     // SECONDARY INDEX OPERATONS
 
-    {"index_integer_create", (PyCFunction)AerospikeClient_Index_Integer_Create,
-     METH_VARARGS | METH_KEYWORDS, index_integer_create_doc},
-    {"index_string_create", (PyCFunction)AerospikeClient_Index_String_Create,
-     METH_VARARGS | METH_KEYWORDS, index_string_create_doc},
-    {"index_blob_create", (PyCFunction)AerospikeClient_Index_Blob_Create,
-     METH_VARARGS | METH_KEYWORDS, index_blob_create_doc},
-    {"index_cdt_create", (PyCFunction)AerospikeClient_Index_Cdt_Create,
-     METH_VARARGS | METH_KEYWORDS, index_cdt_create_doc},
     {"index_expr_create", (PyCFunction)AerospikeClient_Index_Expr_Create,
      METH_VARARGS | METH_KEYWORDS, ""},
     {"get_cdtctx_base64", (PyCFunction)AerospikeClient_GetCDTCTXBase64,
@@ -497,10 +460,6 @@ static PyMethodDef AerospikeClient_Type_Methods[] = {
      METH_VARARGS | METH_KEYWORDS, index_map_values_create_doc},
     {"index_set_create", (PyCFunction)AerospikeClient_Index_Set_Create,
      METH_VARARGS | METH_KEYWORDS, NULL},
-
-    {"index_geo2dsphere_create",
-     (PyCFunction)AerospikeClient_Index_2dsphere_Create,
-     METH_VARARGS | METH_KEYWORDS, index_geo2dsphere_create_doc},
 
     // BATCH OPERATIONS
 
@@ -936,6 +895,7 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
                 goto RAISE_EXCEPTION_WITH_AS_ERROR;
             }
         }
+
         //global defaults setting
         PyObject *py_key_policy = PyDict_GetItemString(py_policies, "key");
         if (py_key_policy && PyLong_Check(py_key_policy)) {
@@ -989,12 +949,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
             config.policies.scan.base.max_retries = long_max_retries;
             config.policies.remove.base.max_retries = long_max_retries;
             config.policies.batch.base.max_retries = long_max_retries;
-        }
-
-        PyObject *py_exists = PyDict_GetItemString(py_policies, "exists");
-        if (py_exists && PyLong_Check(py_exists)) {
-            long long_exists = PyLong_AsLong(py_exists);
-            config.policies.write.exists = long_exists;
         }
 
         PyObject *py_replica = PyDict_GetItemString(py_policies, "replica");
@@ -1211,20 +1165,6 @@ static int AerospikeClient_Type_Init(AerospikeClient *self, PyObject *args,
         if (send_bool_as_temp >= SEND_BOOL_AS_INTEGER &&
             send_bool_as_temp <= SEND_BOOL_AS_AS_BOOL) {
             self->send_bool_as = send_bool_as_temp;
-        }
-    }
-
-    //compression_threshold
-    PyObject *py_compression_threshold =
-        PyDict_GetItemString(py_config, "compression_threshold");
-    if (py_compression_threshold && PyLong_Check(py_compression_threshold)) {
-        int compression_value = PyLong_AsLong(py_compression_threshold);
-        if (compression_value >= 0) {
-            config.policies.write.compression_threshold = compression_value;
-        }
-        else {
-            error_code = INIT_COMPRESSION_ERR;
-            goto CONSTRUCTOR_ERROR;
         }
     }
 
@@ -1463,11 +1403,6 @@ CONSTRUCTOR_ERROR:
     case INIT_DESERIALIZE_ERR: {
         as_error_update(&constructor_err, AEROSPIKE_ERR_PARAM,
                         "Deserializer must be callable");
-        break;
-    }
-    case INIT_COMPRESSION_ERR: {
-        as_error_update(&constructor_err, AEROSPIKE_ERR_PARAM,
-                        "Compression value must not be negative");
         break;
     }
     case INIT_POLICY_PARAM_ERR: {

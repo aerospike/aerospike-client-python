@@ -28,15 +28,50 @@ arch=$(uname -m)
 if [[ $os =~ Darwin* ]]; then
     # It is not documented in Github that openssl 3 / libyaml is installed in their macos images
     # so we install it here to be safe
-    libraries=('libyaml' 'openssl@3')
-    for library in "${libraries[@]}"; do
-        brew install "$library"
-    done
-
-    # Compile against the headers of the openssl that delocate bundles, not Homebrew's unversioned openssl
-    # Otherwise the wheel can reference symbols that the bundled libcrypto doesn't have
     export SSL_INCLUDE_PATH
-    SSL_INCLUDE_PATH="$(brew --prefix openssl@3)/include"
+    if [[ $arch == "x86_64" ]]; then
+        export YAML_INCLUDE_PATH
+        # Homebrew no longer publishes bottles for macOS on Intel, so it builds openssl@3 and libyaml's build tools
+        # from source. MacPorts still publishes prebuilt archives for it.
+        macos_major_version="$(sw_vers -productVersion | cut -d"." -f 1)"
+        if [[ $macos_major_version != "15" ]]; then
+            echo "The MacPorts installer below is for macOS 15, but this runner has macOS $macos_major_version" >&2
+            exit 1
+        fi
+        macports_version=2.12.7
+        macports_release_url="https://github.com/macports/macports-base/releases/download/v${macports_version}"
+        macports_pkg="MacPorts-${macports_version}-15-Sequoia.pkg"
+        # From MacPorts-<version>.chk.txt in the release
+        macports_pkg_sha256=87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63
+        macports_pkg_dir="$(mktemp -d)"
+        curl -fsSL --retry 3 -o "$macports_pkg_dir/$macports_pkg" "$macports_release_url/$macports_pkg"
+        echo "$macports_pkg_sha256  $macports_pkg_dir/$macports_pkg" | shasum -a 256 -c -
+        sudo installer -pkg "$macports_pkg_dir/$macports_pkg" -target /
+        # The installer always uses this prefix
+        macports_prefix=/opt/local
+
+        sudo "$macports_prefix/bin/port" -N selfupdate
+        # -b only installs prebuilt archives, so this fails instead of building from source
+        sudo "$macports_prefix/bin/port" -N -b install openssl3 libyaml
+
+        # openssl3 installs into its own directory. We don't install the openssl port, which links it into
+        # the MacPorts prefix, because that port installs whichever OpenSSL major version MacPorts defaults to.
+        macports_openssl_dir="$macports_prefix/libexec/openssl3"
+        SSL_INCLUDE_PATH="$macports_openssl_dir/include"
+        # libyaml (and openssl3's zlib dependency) install directly into the MacPorts prefix
+        macports_libyaml_dir="$macports_prefix"
+        # Otherwise the C client gets yaml.h from the runner's preinstalled Homebrew libyaml
+        YAML_INCLUDE_PATH="$macports_libyaml_dir/include"
+    else
+        libraries=('libyaml' 'openssl@3')
+        for library in "${libraries[@]}"; do
+            brew install "$library"
+        done
+
+        # Compile against the headers of the openssl that delocate bundles, not Homebrew's unversioned openssl
+        # Otherwise the wheel can reference symbols that the bundled libcrypto doesn't have
+        SSL_INCLUDE_PATH="$(brew --prefix openssl@3)/include"
+    fi
 
     # Set minimum macos version required to install wheel
     #
@@ -67,9 +102,13 @@ if [[ $os =~ Darwin* ]]; then
         done
         export LIBRARY_PATH="$LIBRARY_PATH"
     else
-        # This fixes an issue where there is not enough room in the wheel's shared library to replace the rpath
+        # setup.py passes -L/usr/local/opt/openssl/lib and -L/usr/local/lib, which have the runner's preinstalled
+        # Homebrew libraries. LDFLAGS comes before them in the link command, so the MacPorts libraries are linked instead.
+        #
+        # -headerpad_max_install_names fixes an issue where there is not enough room in the wheel's shared library
+        # to replace the rpath
         # Just do it for all Python versions (even those that don't require more room) for futureproofing
-        export LDFLAGS='-headerpad_max_install_names'
+        export LDFLAGS="-L$macports_openssl_dir/lib -L$macports_libyaml_dir/lib -headerpad_max_install_names"
     fi
 elif [[ $os =~ Linux* && $arch == "x86_64" ]]; then
     # manylinux_2_28 x64 image doesn't search in this directory for shared libraries
