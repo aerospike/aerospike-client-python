@@ -23,7 +23,7 @@ What to read, by task (task → read first → authoritative for):
 * Expressions, path expressions — ``aerospike_helpers/expressions/``, ``doc/aerospike_helpers.expressions.rst`` — expression set
 * Batch — ``doc/client.rst`` ``batch_*`` methods, then ``aerospike_helpers/batch/`` — behavior
 * Queries, secondary indexes — ``examples/client/query*.py``, ``doc/query.rst`` — behavior
-* Transactions — ``doc/transaction.rst`` to start a transaction, then ``doc/client.rst`` ``abort`` and ``commit`` methods  — semantics
+* Transactions — ``doc/transaction.rst`` to start a transaction, then ``doc/client.rst`` ``abort`` and ``commit`` methods — semantics
 * Errors — ``doc/exception.rst``, ``aerospike-stubs/exception.pyi`` — exception hierarchy
 
 Repository map::
@@ -40,6 +40,7 @@ Canonical reference application: no Python SubMilliPost in this repo yet; ``exam
 Precedence when sources disagree: ``doc/for-ai-agents.rst``.
 
 Known traps:
+
 * Ops are helpers in ``aerospike_helpers.operations``, passed to ``client.operate()`` — no ``client.list_append()``.
 * Set ``{"key": aerospike.POLICY_KEY_SEND}`` when the user key matters (default is digest-only).
 * Do not loop ``get``/``exists``/``operate``/``remove``; use ``batch_read``/``batch_operate``/``batch_write``/``batch_remove``.

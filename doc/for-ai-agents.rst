@@ -83,6 +83,8 @@ The known traps live in the **AI coding agent entry point** in the root
 * ``batch_read`` projects bins with the ``bins`` argument;
   ``client.select()`` is the single-record form;
   ``Query.select()`` / ``Scan.select()`` project bins on a query or scan.
+* Do not combine ``select()`` and ``add_ops()`` on the same query or scan:
+  running it raises ``aerospike.exception.ParamError``.
 * Nested CDT removal: pass ``RemoveResult().compile()`` as the modifying
   expression to ``aerospike_helpers.operations.operations.modify_by_path``
   (or ``ModifyByPath``). The path-modify flags do not delete.
