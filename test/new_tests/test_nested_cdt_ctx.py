@@ -1861,6 +1861,7 @@ class TestCTXOperations(object):
             (aerospike.LIST_SORT_DEFAULT, [0], [[2, 4, 5], [1, 4, 2, 3], [[2, 2, 2]]]),
             (aerospike.LIST_SORT_DROP_DUPLICATES, [2, 0], [[4, 2, 5], [1, 4, 2, 3], [[2]]]),
             (aerospike.LIST_SORT_DEFAULT, [1], [[4, 2, 5], [1, 2, 3, 4], [[2, 2, 2]]]),
+            (aerospike.LIST_SORT_DESCENDING, [1], [[4, 2, 5], [4, 3, 2, 1], [[2, 2, 2]]]),
         ],
     )
     def test_ctx_list_sort(self, sort_flags, list_indexes, expected):

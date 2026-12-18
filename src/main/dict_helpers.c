@@ -1,11 +1,11 @@
 #include <Python.h>
 
-#include "cdt_operation_utils.h"
 #include "client.h"
 #include "conversions.h"
+#include "dict_helpers.h"
 #include "exceptions.h"
 #include "policy.h"
-#include "conversions.h"
+#include "pythoncapi_compat.h"
 
 as_status get_bool_from_pyargs(as_error *err, char *key, PyObject *op_dict,
                                bool *boolean)
@@ -203,8 +203,7 @@ as_status get_uint64_t(as_error *err, const char *key, PyObject *op_dict,
 static inline as_status
 get_bound_int_from_py_dict(as_error *err, PyObject *py_dict, const char *key,
                            int *int_pointer, int min_bound, int max_bound,
-                           bool is_optional, bool warn_if_out_of_bounds,
-                           bool *found_ref)
+                           bool is_optional, bool *found_ref)
 {
     int64_t int64 = -1;
     bool found = false;
@@ -229,18 +228,9 @@ get_bound_int_from_py_dict(as_error *err, PyObject *py_dict, const char *key,
     }
 
     if (int64 < min_bound || int64 > max_bound) {
-        int warning_failed = 0;
-        if (warn_if_out_of_bounds) {
-            warning_failed = PyErr_WarnFormat(
-                PyExc_DeprecationWarning, STACK_LEVEL, OUT_OF_BOUNDS_MESSAGE,
-                key, min_bound, max_bound, int64);
-        }
-
-        if (warn_if_out_of_bounds == false || warning_failed) {
-            as_error_update(err, AEROSPIKE_ERR_PARAM, OUT_OF_BOUNDS_MESSAGE,
-                            key, min_bound, max_bound, int64);
-            return err->code;
-        }
+        as_error_update(err, AEROSPIKE_ERR_PARAM, OUT_OF_BOUNDS_MESSAGE, key,
+                        min_bound, max_bound, int64);
+        return err->code;
     }
 
     if (found_ref) {
@@ -263,15 +253,73 @@ as_status get_enum_from_py_dict(
     bool *int_was_found)
 {
     return get_bound_int_from_py_dict(err, py_dict, key, int_pointer, min_bound,
-                                      max_bound, is_optional, true, int_was_found);
+                                      max_bound, is_optional, int_was_found);
 }
 
 as_status get_int_from_py_dict(as_error *err, PyObject *py_dict, const char *key, int *int_pointer, bool is_optional, bool *int_was_found)
 {
     return get_bound_int_from_py_dict(err, py_dict, key, int_pointer, INT_MIN,
-                                      INT_MAX, is_optional, false, int_was_found);
+                                      INT_MAX, is_optional, int_was_found);
 }
 // clang-format on
+
+int get_pyobject_from_py_dict(as_error *err, PyObject *py_dict, const char *key,
+                              const char *option_name, PyObject **py_value)
+{
+    int retval = PyDict_GetItemStringRef(py_dict, key, py_value);
+    if (retval == -1) {
+        as_error_update_from_raised_exc(err, AEROSPIKE_ERR_CLIENT, option_name);
+        return -1;
+    }
+    if (retval == 1 && Py_IsNone(*py_value)) {
+        Py_DECREF(*py_value);
+        *py_value = NULL;
+        return 0;
+    }
+    return retval;
+}
+
+as_status get_uint32_from_py_dict(as_error *err, PyObject *py_dict,
+                                  const char *key, const char *option_name,
+                                  uint32_t *value)
+{
+    PyObject *py_value = NULL;
+    int retval =
+        get_pyobject_from_py_dict(err, py_dict, key, option_name, &py_value);
+    if (retval != 1) {
+        return err->code;
+    }
+
+    uint32_t number = convert_pyobject_to_uint32_t(py_value);
+    Py_DECREF(py_value);
+    if (PyErr_Occurred()) {
+        return as_error_update_from_raised_exc(err, AEROSPIKE_ERR_PARAM,
+                                               option_name);
+    }
+    *value = number;
+    return AEROSPIKE_OK;
+}
+
+as_status get_uint16_from_py_dict(as_error *err, PyObject *py_dict,
+                                  const char *key, const char *option_name,
+                                  uint16_t *value)
+{
+    PyObject *py_value = NULL;
+    int retval =
+        get_pyobject_from_py_dict(err, py_dict, key, option_name, &py_value);
+    if (retval != 1) {
+        return err->code;
+    }
+
+    uint16_t number = convert_pyobject_to_uint16_t(py_value);
+    Py_DECREF(py_value);
+    if (PyErr_Occurred()) {
+        return as_error_update_from_raised_exc(err, AEROSPIKE_ERR_PARAM,
+                                               option_name);
+    }
+    *value = number;
+    return AEROSPIKE_OK;
+}
 
 as_status get_list_return_type(as_error *err, PyObject *op_dict,
                                int *return_type)

@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,12 +15,9 @@
  ******************************************************************************/
 
 #include <Python.h>
-#include <pthread.h>
-#include <stdbool.h>
 
 #include <aerospike/aerospike_query.h>
 #include <aerospike/as_error.h>
-#include <aerospike/as_scan.h>
 
 #include "client.h"
 #include "conversions.h"
