@@ -1688,6 +1688,10 @@ Metrics
 
         Enable periodic metrics collection and the export timer.
 
+        With ``use_shared_connection``, metrics belong to the shared cluster: enabling or disabling them on
+        one client affects every client that shares it, and the exporters passed here stay in use after this
+        client is closed until metrics are disabled or the last client closes.
+
         The metrics thread builds a snapshot and calls ``export(snapshot)`` on each exporter
         registered with :meth:`~aerospike_helpers.metrics.MetricsPolicy.add_exporter`.
         When no exporter is registered and :attr:`~aerospike_helpers.metrics.MetricsPolicy.report_dir`
@@ -1715,7 +1719,7 @@ Metrics
 
     .. method:: disable_metrics()
 
-        Disable extended periodic cluster and node latency metrics.
+        Disable metrics collection and periodic export.
 
         Collection and periodic export stop. Exporters added with
         :meth:`~aerospike_helpers.metrics.MetricsPolicy.add_exporter` are not called again. The file exporter
