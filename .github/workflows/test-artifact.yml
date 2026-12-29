@@ -233,6 +233,14 @@ jobs:
         echo "DOCKER_HOST=$DOCKER_HOST" >> "$GITHUB_ENV"
       shell: bash -ex {0}
 
+    # The server setup action needs buildx, which isn't installed on GitHub's Windows runners
+    - if: ${{ inputs.run-integration-tests && runner.os == 'Windows' }}
+      name: 'Windows: install buildx'
+      uses: step-security/setup-buildx-action@e50058a0fcd8d1a7d626c905502d010a468bf238 # v4.4.1
+      with:
+        # Only install the plugin instead of also creating a builder
+        driver: docker
+
     - if: ${{ inputs.run-integration-tests }}
       id: run-server
       uses: ./.github/actions/setup-server-and-tests
