@@ -217,8 +217,8 @@ jobs:
       run: |
         # Installing the package may have already started a daemon that only listens on the Unix socket
         service docker stop || true
-        # Windows forwards localhost to ports that are open in WSL2
-        setsid nohup dockerd -H unix:///var/run/docker.sock -H tcp://127.0.0.1:2375 > /var/log/dockerd.log 2>&1 &
+        # Only this runner can reach WSL2's network, so TLS isn't needed
+        setsid nohup dockerd -H unix:///var/run/docker.sock -H tcp://0.0.0.0:2375 --tls=false > /var/log/dockerd.log 2>&1 &
         if ! timeout 60 bash -c 'until docker info > /dev/null 2>&1; do sleep 1; done'; then
           cat /var/log/dockerd.log
           exit 1
@@ -228,7 +228,10 @@ jobs:
     - if: ${{ inputs.run-integration-tests && runner.os == 'Windows' }}
       name: 'Windows: connect to Docker daemon in WSL2'
       run: |
-        export DOCKER_HOST=tcp://127.0.0.1:2375
+        # Don't connect through localhost. WSL2's localhost relay doesn't support half-closed connections, so the output
+        # of docker run and docker exec gets lost: https://github.com/microsoft/WSL/pull/41458
+        wsl_ip=$(wsl hostname -I | cut -d ' ' -f 1)
+        export DOCKER_HOST="tcp://$wsl_ip:2375"
         docker version
         echo "DOCKER_HOST=$DOCKER_HOST" >> "$GITHUB_ENV"
       shell: bash -ex {0}
