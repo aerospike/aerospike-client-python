@@ -204,6 +204,35 @@ jobs:
         fi
       shell: bash -ex {0}
 
+    # GitHub's Windows runners can only run Windows containers, so run the Docker daemon for the server in WSL2
+    - if: ${{ inputs.run-integration-tests && runner.os == 'Windows' }}
+      name: 'Windows: set up WSL2'
+      uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+      with:
+        distribution: Ubuntu-24.04
+        additional-packages: docker.io
+
+    - if: ${{ inputs.run-integration-tests && runner.os == 'Windows' }}
+      name: 'Windows: start Docker daemon in WSL2'
+      run: |
+        # Installing the package may have already started a daemon that only listens on the Unix socket
+        service docker stop || true
+        # Windows forwards localhost to ports that are open in WSL2
+        setsid nohup dockerd -H unix:///var/run/docker.sock -H tcp://127.0.0.1:2375 > /var/log/dockerd.log 2>&1 &
+        if ! timeout 60 bash -c 'until docker info > /dev/null 2>&1; do sleep 1; done'; then
+          cat /var/log/dockerd.log
+          exit 1
+        fi
+      shell: wsl-bash {0}
+
+    - if: ${{ inputs.run-integration-tests && runner.os == 'Windows' }}
+      name: 'Windows: connect to Docker daemon in WSL2'
+      run: |
+        export DOCKER_HOST=tcp://127.0.0.1:2375
+        docker version
+        echo "DOCKER_HOST=$DOCKER_HOST" >> "$GITHUB_ENV"
+      shell: bash -ex {0}
+
     - if: ${{ inputs.run-integration-tests }}
       id: run-server
       uses: ./.github/actions/setup-server-and-tests
