@@ -241,6 +241,18 @@ jobs:
         # Only install the plugin instead of also creating a builder
         driver: docker
 
+    # TODO: remove once setup-aerospike-server's generate-tls-certs.sh passes Windows paths to openssl
+    # The script passes Git Bash's /tmp paths to a native openssl, which looks for them in \tmp on the current drive
+    - if: ${{ inputs.run-integration-tests && runner.os == 'Windows' }}
+      name: "Windows: let native programs use Git Bash's /tmp"
+      run: |
+        git_bash_tmp=$(cygpath -w /tmp)
+        cmd /c mklink /J '\tmp' "$git_bash_tmp"
+      shell: bash -ex {0}
+      env:
+        # Prevents /c and /J from being expanded since they start with /
+        MSYS_NO_PATHCONV: 1
+
     - if: ${{ inputs.run-integration-tests }}
       id: run-server
       uses: ./.github/actions/setup-server-and-tests
