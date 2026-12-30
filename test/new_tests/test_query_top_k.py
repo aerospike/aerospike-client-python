@@ -851,6 +851,8 @@ class TestQueryTopKBytesWithVectorAndHll:
         assert [type(value) for value in values] == [bytes] * len(self.BLOBS)
 
 
+# TODO: CLIENT-6279 Remove this skip once the C client waits for a response with a finer resolution than the
+# Windows timer tick.
 @pytest.mark.skipif(
     platform.system() == "Windows",
     reason="On Windows, a socket timeout of 1 ms can last as long as a timer tick of about 16 ms, and a node can "
