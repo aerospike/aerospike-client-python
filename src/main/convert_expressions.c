@@ -234,7 +234,7 @@ static as_status get_expr_size(int *size_to_alloc, int *intermediate_exprs_size,
         [GE] = EXP_SZ(as_exp_cmp_ge(NIL, NIL)),
         [LT] = EXP_SZ(as_exp_cmp_lt(NIL, NIL)),
         [LE] = EXP_SZ(as_exp_cmp_le(NIL, NIL)),
-        [CMP_REGEX] = EXP_SZ(as_exp_cmp_regex(0, "", NIL)),
+        [CMP_REGEX] = EXP_SZ(as_exp_cmp_regex(0, NULL, NIL)),
         [CMP_GEO] = EXP_SZ(as_exp_cmp_geo(NIL, NIL)),
         [AND] = EXP_SZ(as_exp_and(NIL)),
         [OR] = EXP_SZ(as_exp_or(NIL)),
@@ -689,10 +689,6 @@ get_exp_val_from_pyval(AerospikeClient *self, as_static_pool *static_pool,
     return err->code;
 }
 
-#define CMP_REGEX_DEPRECATION                                                  \
-    "CmpRegex expression is deprecated. Please use string expression "         \
-    "RegexCompare instead."
-
 /*
 * add_expr_macros
 * Converts each intermediate_expr struct in intermediate_expr_vector to as_exp_entries and copies them to expressions.
@@ -822,11 +818,16 @@ add_expr_macros(AerospikeClient *self, as_static_pool *static_pool,
             APPEND_ARRAY(2, as_exp_cmp_le(NIL, NIL));
             break;
         case CMP_REGEX: {
-            int retval = PyErr_WarnEx(PyExc_DeprecationWarning,
-                                      CMP_REGEX_DEPRECATION, STACK_LEVEL);
-            if (retval == -1) {
-                return as_error_update(err, AEROSPIKE_ERR_CLIENT,
-                                       CMP_REGEX_DEPRECATION);
+            const char *warning_message =
+                "CmpRegex is deprecated. Use "
+                "aerospike_helpers.expressions.string.RegexCompare instead. "
+                "CmpRegex uses POSIX regex; RegexCompare uses ICU regex and "
+                "requires Aerospike Database 8.2+.";
+            int warning_result = PyErr_WarnEx(PyExc_DeprecationWarning,
+                                              warning_message, STACK_LEVEL);
+            if (warning_result < 0) {
+                return as_error_update_from_raised_exc(
+                    err, AEROSPIKE_ERR_CLIENT, "CmpRegex");
             }
 
             if (get_int64_t(err, REGEX_OPTIONS_KEY, temp_expr->pydict,
@@ -834,21 +835,37 @@ add_expr_macros(AerospikeClient *self, as_static_pool *static_pool,
                 return err->code;
             }
 
-            py_val_from_dict =
-                PyDict_GetItemString(temp_expr->pydict, AS_PY_VAL_KEY);
-            char *regex_str = NULL;
-            if (PyUnicode_Check(py_val_from_dict)) {
-                const char *utf8_encoding = PyUnicode_AsUTF8(py_val_from_dict);
-                regex_str = strdup(utf8_encoding);
-                temp_expr->val.val_string_p = regex_str;
-                temp_expr->val_flag = VAL_STRING_P_ACTIVE;
-            }
-            else {
-                return as_error_update(err, AEROSPIKE_ERR_PARAM,
-                                       "regex_str must be a string.");
+            PyObject *py_regex_str = NULL;
+            int dict_result =
+                get_pyobject_from_py_dict(err, temp_expr->pydict, AS_PY_VAL_KEY,
+                                          "regex_str", &py_regex_str);
+            if (dict_result != 1) {
+                if (dict_result == 0) {
+                    as_error_update(err, AEROSPIKE_ERR_PARAM,
+                                    "CmpRegex requires regex_str");
+                }
+                return err->code;
             }
 
-            APPEND_ARRAY(1, as_exp_cmp_regex(lval1, regex_str, NIL));
+            const char *regex_str = convert_pyobject_to_str(py_regex_str);
+            if (regex_str == NULL) {
+                Py_DECREF(py_regex_str);
+                return as_error_update_from_raised_exc(err, AEROSPIKE_ERR_PARAM,
+                                                       "regex_str");
+            }
+
+            char *regex_str_copy = strdup(regex_str);
+            Py_DECREF(py_regex_str);
+            if (regex_str_copy == NULL) {
+                return as_error_update(
+                    err, AEROSPIKE_ERR_CLIENT,
+                    "Unable to allocate memory for regex_str");
+            }
+
+            temp_expr->val.val_string_p = regex_str_copy;
+            temp_expr->val_flag = VAL_STRING_P_ACTIVE;
+            APPEND_ARRAY(
+                1, as_exp_cmp_regex(lval1, temp_expr->val.val_string_p, NIL));
             break;
         }
         case CMP_GEO:

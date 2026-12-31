@@ -239,6 +239,78 @@ class TestNewListOperationsHelpers(object):
         result = get_list_result_from_operation(self.as_connection, self.test_key, operation, self.test_bin)
         assert len(result) == 4 and set(result) == set([5, 8, 9, 10])
 
+    @pytest.mark.parametrize(
+        "operation_name, operation_kwargs",
+        [
+            (
+                "list_get_by_index_range",
+                {"bin_name": "list", "index": 2, "return_type": aerospike.LIST_RETURN_EXISTS},
+            ),
+            (
+                "list_get_by_index_range",
+                {
+                    "bin_name": "list",
+                    "index": 0,
+                    "return_type": aerospike.LIST_RETURN_EXISTS,
+                    "count": 3,
+                    "inverted": True,
+                },
+            ),
+            (
+                "list_get_by_rank_range",
+                {"bin_name": "list", "rank": 2, "return_type": aerospike.LIST_RETURN_EXISTS},
+            ),
+            (
+                "list_get_by_value",
+                {"bin_name": "list", "value": 7, "return_type": aerospike.LIST_RETURN_EXISTS},
+            ),
+            (
+                "list_get_by_value_list",
+                {
+                    "bin_name": "list",
+                    "value_list": [7, 5, 9],
+                    "return_type": aerospike.LIST_RETURN_EXISTS,
+                },
+            ),
+            (
+                "list_get_by_value_list",
+                {
+                    "bin_name": "list",
+                    "value_list": [7, 5, 9],
+                    "return_type": aerospike.LIST_RETURN_EXISTS,
+                    "inverted": True,
+                },
+            ),
+            (
+                "list_get_by_value_range",
+                {
+                    "bin_name": "list",
+                    "value_begin": 5,
+                    "value_end": 8,
+                    "return_type": aerospike.LIST_RETURN_EXISTS,
+                },
+            ),
+        ],
+    )
+    def test_list_return_exists(self, operation_name: str, operation_kwargs: dict):
+        operation_method = getattr(list_operations, operation_name)
+        operation = operation_method(**operation_kwargs)
+        result = get_list_result_from_operation(self.as_connection, self.test_key, operation, self.test_bin)
+        assert result is True
+
+    def test_list_return_exists_with_duplicates(self):
+        duplicate_key = "test", "list", "exists-duplicate"
+        self.keys.append(duplicate_key)
+        self.as_connection.put(duplicate_key, {self.test_bin: [0, 1, 0, 2, 0]})
+
+        operation = list_operations.list_get_by_value(
+            bin_name=self.test_bin,
+            value=0,
+            return_type=aerospike.LIST_RETURN_EXISTS,
+        )
+        result = get_list_result_from_operation(self.as_connection, duplicate_key, operation, self.test_bin)
+        assert result is True
+
     #  REMOVE Family of operations
     def test_remove_by_index(self):
         """

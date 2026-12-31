@@ -482,10 +482,14 @@ def test_setting_metrics_policy():
 
     config["policies"]["metrics"] = MetricsPolicy(latency_columns=BUCKET_COUNT)
     client = aerospike.client(config)
+    # A namespace is only in the log after a command has run in it
+    key = ("test", "demo", "test_setting_metrics_policy")
     try:
         client.enable_metrics()
+        client.put(key, {"bin": 1})
         time.sleep(2)
         client.disable_metrics()
+        client.remove(key)
 
         metrics_log_filenames = glob.glob(METRICS_LOG_FILES)
         try:
