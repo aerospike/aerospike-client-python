@@ -36,13 +36,6 @@ AerospikeQuery *AerospikeQuery_Select(AerospikeQuery *self, PyObject *args,
     as_error err;
     as_error_init(&err);
 
-    // If add_ops() was called on this Query object before.
-    if (as_operations_defined(self->query.ops)) {
-        as_error_update(&err, AEROSPIKE_ERR_PARAM,
-                        SELECT_AND_ADD_OPS_ARE_MUTUALLY_EXCLUSIVE_MESSAGE);
-        goto CLEANUP;
-    }
-
     int nbins = (int)PyTuple_Size(args);
     char *bin = NULL;
     PyObject *py_ubin = NULL;

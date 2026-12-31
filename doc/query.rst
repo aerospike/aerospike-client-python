@@ -230,8 +230,9 @@ Assume this boilerplate code is run before all examples below:
 
         If a selected bin does not exist in a record, it will not appear in the *bins* portion of that record tuple.
 
-        This method cannot be used after :meth:`Query.add_ops` was called on the
-        same query object. Doing so raises :py:exc:`~aerospike.exception.ParamError`.
+        This method cannot be used together with :meth:`~aerospike.Query.add_ops` on the same :class:`~aerospike.Query`
+        object. Executing the query as either a foreground or background query will raise a
+        :exc:`~aerospike.exception.ParamError` if both have been set.
 
     .. method:: where(predicate[, ctx])
 
@@ -661,8 +662,9 @@ Assume this boilerplate code is run before all examples below:
 
         Add a list of operations to the query.
 
-        This method cannot be used after :meth:`~Query.select` was called on the
-        same query object. Doing so raises :exc:`~aerospike.exception.ParamError`.
+        This method cannot be used together with :meth:`~aerospike.Query.select` on the same :class:`~aerospike.Query`
+        object. Executing the query as either a foreground or background query will raise a
+        :exc:`~aerospike.exception.ParamError` if both have been set.
 
         For background queries, only write operations are allowed.
         For foreground queries, only read operations are allowed.

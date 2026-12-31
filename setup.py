@@ -52,6 +52,9 @@ SSL_LIB_PATH = os.getenv('SSL_LIB_PATH')
 # OpenSSL headers for the C client build that match the OpenSSL library that is linked. The C client's makefiles
 # otherwise use Homebrew's unversioned openssl headers on macOS, which can be a newer OpenSSL than the library.
 SSL_INCLUDE_PATH = os.getenv('SSL_INCLUDE_PATH')
+# Same as SSL_INCLUDE_PATH, but for libyaml's headers, which the C client's makefiles otherwise take from
+# Homebrew's include directory on macOS
+YAML_INCLUDE_PATH = os.getenv('YAML_INCLUDE_PATH')
 # COVERAGE environment variable only meant for CI/CD workflow to generate C coverage data
 # Not for developers to use, unless you know what the workflow is doing!
 COVERAGE = os.getenv('COVERAGE')
@@ -247,6 +250,8 @@ class CClientBuild(build):
             c_client_cflags = []
             if SSL_INCLUDE_PATH:
                 c_client_cflags.append(f"-I{SSL_INCLUDE_PATH}")
+            if YAML_INCLUDE_PATH:
+                c_client_cflags.append(f"-I{YAML_INCLUDE_PATH}")
             if SANITIZER:
                 c_client_cflags.extend(sanitizer_cflags)
                 ldflags = " ".join(sanitizer_ldflags)

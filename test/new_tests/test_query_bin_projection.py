@@ -91,16 +91,32 @@ class TestQueryBinProjection:
 
     # The following 2 test cases should work for any server version. Not just 8.1.2
 
-    def test_select_bins_then_add_ops_raises_param_error(self, query):
+    @pytest.mark.parametrize(
+        "api_method, args",
+        [
+            ("results", []),
+            ("foreach", [noop_callback])
+        ]
+    )
+    def test_select_bins_then_add_ops_raises_param_error(self, query, api_method, args):
         query.select(NON_EXISTENT_BIN_NAME)
-        with pytest.raises(e.ParamError) as excinfo:
-            query.add_ops(BASIC_READ_BIN_OPS)
-        assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
-
-    def test_add_ops_then_select_bins_raises_param_error(self, query):
         query.add_ops(BASIC_READ_BIN_OPS)
         with pytest.raises(e.ParamError) as excinfo:
-            query.select(NON_EXISTENT_BIN_NAME)
+            getattr(query, api_method)(*args)
+        assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
+
+    @pytest.mark.parametrize(
+        "api_method, args",
+        [
+            ("results", []),
+            ("foreach", [noop_callback])
+        ]
+    )
+    def test_add_ops_then_select_bins_raises_param_error(self, query, api_method, args):
+        query.add_ops(BASIC_READ_BIN_OPS)
+        query.select(NON_EXISTENT_BIN_NAME)
+        with pytest.raises(e.ParamError) as excinfo:
+            getattr(query, api_method)(*args)
         assert excinfo.value.msg == "Operations and bin names are mutually exclusive."
 
     def test_add_ops_invalid_args(self, query):
