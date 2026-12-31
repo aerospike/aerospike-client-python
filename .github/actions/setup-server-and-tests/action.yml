@@ -35,7 +35,7 @@ runs:
   using: "composite"
   steps:
   # Start up server
-  - uses: aerospike/shared-workflows/.github/actions/setup-aerospike-server@0c1e43e931d37ea3a2c698c0b704f86bb476bac9 # aerospike/shared-workflows#453
+  - uses: aerospike/shared-workflows/.github/actions/setup-aerospike-server@a9e38c3183bfe141c9448f8d65e7074a0d424e38 # aerospike/shared-workflows#453
     id: setup-as-server
     with:
       server-container-repo: database-docker-virtual/aerospike-server${{ inputs.server-edition == 'enterprise' && '-enterprise' || '' }}
