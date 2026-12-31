@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,14 +30,17 @@
 static PyObject *py_exc_module;
 
 #define SUBMODULE_NAME "exception"
+// TODO: define aerospike module name somewhere else
+#define FULLY_QUALIFIED_MODULE_NAME "aerospike." SUBMODULE_NAME
 
 //  Used to create a Python Exception class
 struct exception_def {
     // When adding the exception to the module, we only need the class name
     // Example: AerospikeError
     const char *class_name;
-    // When creating an exception, we need to specify the module name + class name
-    // Example: exception.AerospikeError
+    // Name passed to PyErr_NewException. This sets __module__, which must be
+    // aerospike.exception so stubtest reports classes missing from exception.pyi.
+    // Example: aerospike.exception.AerospikeError
     const char *fully_qualified_class_name;
     // If NULL, there is no base class
     const char *base_class_name;
@@ -49,8 +52,8 @@ struct exception_def {
 
 // Used to create instances of the above struct
 #define EXCEPTION_DEF(class_name, base_class_name, err_code, attrs)            \
-    {class_name, SUBMODULE_NAME "." class_name, base_class_name, err_code,     \
-     attrs}
+    {class_name, FULLY_QUALIFIED_MODULE_NAME "." class_name, base_class_name,  \
+     err_code, attrs}
 
 // Base exception names
 #define AEROSPIKE_ERR_EXCEPTION_NAME "AerospikeError"
@@ -116,6 +119,14 @@ struct exception_def exception_defs[] = {
                   AEROSPIKE_TXN_ALREADY_COMMITTED, NULL),
     EXCEPTION_DEF("TransactionAlreadyAborted", CLIENT_ERR_EXCEPTION_NAME,
                   AEROSPIKE_TXN_ALREADY_ABORTED, NULL),
+    EXCEPTION_DEF("TranslationMiss", CLIENT_ERR_EXCEPTION_NAME,
+                  AEROSPIKE_ERR_TRANSLATION_MISS, NULL),
+    EXCEPTION_DEF("TranslationCollision", CLIENT_ERR_EXCEPTION_NAME,
+                  AEROSPIKE_ERR_TRANSLATION_COLLISION, NULL),
+    EXCEPTION_DEF("SeedDiscoveryFailed", CLIENT_ERR_EXCEPTION_NAME,
+                  AEROSPIKE_ERR_SEED_DISCOVERY_FAILED, NULL),
+    EXCEPTION_DEF("AlternateAddressMissing", CLIENT_ERR_EXCEPTION_NAME,
+                  AEROSPIKE_ERR_ALTERNATE_ADDRESS_MISSING, NULL),
 
     // Server errors
     EXCEPTION_DEF("InvalidRequest", SERVER_ERR_EXCEPTION_NAME,
@@ -260,9 +271,6 @@ struct exception_def exception_defs[] = {
     EXCEPTION_DEF("QueryTimeout", QUERY_ERR_EXCEPTION_NAME,
                   AEROSPIKE_ERR_QUERY_TIMEOUT, NULL)};
 
-// TODO: define aerospike module name somewhere else
-#define FULLY_QUALIFIED_MODULE_NAME "aerospike." SUBMODULE_NAME
-
 // Returns NULL if an error occurred
 PyObject *AerospikeException_New(void)
 {
@@ -375,6 +383,42 @@ void remove_exception(as_error *err)
     }
 }
 
+as_status as_error_update_from_raised_exc(as_error *err, as_status code,
+                                          const char *prefix)
+{
+#if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 12
+    PyObject *py_exc = PyErr_GetRaisedException();
+#else
+    PyObject *py_exc_type = NULL;
+    PyObject *py_exc = NULL;
+    PyObject *py_exc_traceback = NULL;
+    PyErr_Fetch(&py_exc_type, &py_exc, &py_exc_traceback);
+    PyErr_NormalizeException(&py_exc_type, &py_exc, &py_exc_traceback);
+    Py_XDECREF(py_exc_type);
+    Py_XDECREF(py_exc_traceback);
+#endif
+
+    const char *type_name = "unknown error";
+    const char *message = NULL;
+    PyObject *py_message = NULL;
+    if (py_exc) {
+        type_name = Py_TYPE(py_exc)->tp_name;
+        py_message = PyObject_Str(py_exc);
+    }
+    if (py_message) {
+        message = PyUnicode_AsUTF8(py_message);
+    }
+    if (!message) {
+        PyErr_Clear();
+        message = "";
+    }
+
+    as_error_update(err, code, "%s: %s: %s", prefix, type_name, message);
+    Py_XDECREF(py_message);
+    Py_XDECREF(py_exc);
+    return err->code;
+}
+
 // TODO: idea. Use python dict to map error code to exception
 void raise_exception(as_error *err)
 {
@@ -472,36 +516,42 @@ void raise_exception_base(as_error *err, PyObject *py_as_key, PyObject *py_bin,
 
     Py_ssize_t tuple_size = PyTuple_Size(py_err_tuple);
     if (tuple_size == -1) {
-        goto CHAIN_PREV_EXC_AND_RETURN;
+        goto ERR_TUPLE_CLEANUP;
     }
 
     for (Py_ssize_t i = 0; i < tuple_size; i++) {
         // Here, we are assuming the number of attrs is the same as the number of tuple members
         PyObject *py_arg = PyTuple_GetItem(py_err_tuple, i);
         if (py_arg == NULL) {
-            goto CHAIN_PREV_EXC_AND_RETURN;
+            goto ERR_TUPLE_CLEANUP;
         }
         int retval = PyObject_SetAttrString(py_exc_class,
                                             aerospike_err_attrs[i], py_arg);
         if (retval == -1) {
-            goto CHAIN_PREV_EXC_AND_RETURN;
+            goto ERR_TUPLE_CLEANUP;
         }
     }
 
     PyObject *py_subcode = PyLong_FromUInt32(err->subcode);
     if (!py_subcode) {
-        goto CHAIN_PREV_EXC_AND_RETURN;
+        goto ERR_TUPLE_CLEANUP;
     }
 
     // Subcode is not included as last element in tuple
     int retval = PyObject_SetAttrString(
         py_exc_class, aerospike_err_attrs[tuple_size], py_subcode);
+    // PyObject_SetAttrString() does not steal a reference to the attribute value
+    Py_DECREF(py_subcode);
     if (retval == -1) {
-        goto CHAIN_PREV_EXC_AND_RETURN;
+        goto ERR_TUPLE_CLEANUP;
     }
 
     // Raise exception
     PyErr_SetObject(py_exc_class, py_err_tuple);
+
+ERR_TUPLE_CLEANUP:
+    // PyErr_SetObject() takes its own reference to the tuple, so we always release ours,
+    // including when an error occurred above after the tuple was created
     Py_DECREF(py_err_tuple);
 
 CHAIN_PREV_EXC_AND_RETURN:

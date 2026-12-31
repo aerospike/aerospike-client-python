@@ -348,8 +348,8 @@ class ListSort(_BaseExpr):
         """Args:
             ctx (TypeCTX): An optional list of nested CDT :mod:`cdt_ctx <aerospike_helpers.cdt_ctx>` context operation
                 objects.
-            order (int): Optional flags modifying the behavior of list_sort. This should be constructed by bitwise
-                or'ing together values from :ref:`aerospike_list_sort_flag`.
+            order (int): Optional flags modifying the behavior of list_sort. See :ref:`aerospike_list_sort_flag` for
+                the values that can be used.
             bin (TypeBinName): bin expression, such as :class:`~aerospike_helpers.expressions.base.ListBin` or
                 :class:`~aerospike_helpers.expressions.base.MapBin` if the list is nested.
 

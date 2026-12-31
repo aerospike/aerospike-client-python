@@ -36,7 +36,15 @@ def malloc_trim():
 
 
 def create_idx(client_a, namespace, setname, binname, indexname, ctx):
-    assert client_a.index_cdt_create(namespace, setname, binname, 0, 1, indexname, {"ctx": ctx}) == 0
+    result = client_a.index_single_value_create(
+        ns=namespace,
+        set=setname,
+        bin=binname,
+        index_datatype=aerospike.INDEX_STRING,
+        name=indexname,
+        ctx=ctx,
+    )
+    assert result == 0
 
 
 def drop_idx(client_a, ns, setname, indexname, policy=None):

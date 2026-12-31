@@ -1,0 +1,14 @@
+# shellcheck shell=bash disable=SC1091,SC2016,SC2034
+# AddressSanitizer variant of l5-aws.manifest for the l2-proxy harness.
+. "$(dirname "${BASH_SOURCE[0]}")/l5-aws.manifest"
+
+# GCC 11's libasan can crash at process startup under high ASLR. Link and run with GCC 14's libasan8
+# instead. Both packages must be present in the build container and committed client image.
+L5_SETUP="$L5_SETUP gcc14 libasan8"
+L5_BUILD="export CC=gcc14-gcc SANITIZER=1 && $L5_BUILD"
+# LeakSanitizer reports process-lifetime allocations from CPython, pytest and the extension's
+# static types, so it cannot distinguish an L2 leak without broad suppressions that would hide bugs.
+DISCOVERY_ASAN_OPTIONS='detect_stack_use_after_return=1:detect_leaks=0:halt_on_error=1'
+# L5_DRIVER imports the client before L2_RUN, so preload the sanitizer there too.
+L5_DRIVER='libasan_path="$(gcc14-gcc --print-file-name=libasan.so)"; if [ ! -f "$libasan_path" ]; then echo "ERROR: GCC 14 libasan not found at $libasan_path" >&2; exit 1; fi; export LD_PRELOAD="$libasan_path"; export ASAN_OPTIONS="$DISCOVERY_ASAN_OPTIONS"; .l5-venv/bin/python test/discovery/l5_driver.py --client-log debug'
+L2_RUN='DISCOVERY_ASAN=1 DISCOVERY_ASAN_CC=gcc14-gcc test/discovery/l2_run.sh'

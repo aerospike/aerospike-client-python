@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,16 +31,8 @@
 AerospikeQuery *AerospikeQuery_Add_Ops(AerospikeQuery *self, PyObject *args,
                                        PyObject *kwds)
 {
-    if (self->query.select.size) {
-        // If select() was called on this Query object before.
-
-        int retval = PyErr_WarnFormat(
-            PyExc_DeprecationWarning, STACK_LEVEL,
-            SELECT_AND_ADD_OPS_ARE_MUTUALLY_EXCLUSIVE_MESSAGE, "Query");
-        if (retval == -1) {
-            return NULL;
-        }
-    }
+    as_error err;
+    as_error_init(&err);
 
     // Python function arguments.
     PyObject *py_ops = NULL;
@@ -60,9 +52,6 @@ AerospikeQuery *AerospikeQuery_Add_Ops(AerospikeQuery *self, PyObject *args,
     memset(&static_pool, 0, sizeof(static_pool));
     self->static_pool = &static_pool;
 
-    as_error err;
-    as_error_init(&err);
-
     if (!self || !self->client->as) {
         as_error_update(&err, AEROSPIKE_ERR_PARAM, "Invalid query object.");
         goto CLEANUP;
@@ -76,6 +65,9 @@ AerospikeQuery *AerospikeQuery_Add_Ops(AerospikeQuery *self, PyObject *args,
 
     if (PyList_Check(py_ops)) {
         Py_ssize_t size = PyList_Size(py_ops);
+        if (validate_operations_count(&err, size) != AEROSPIKE_OK) {
+            goto CLEANUP;
+        }
         self->query.ops = as_operations_new((uint16_t)size);
         if (self->query.ops == NULL) {
             as_error_update(&err, AEROSPIKE_ERR_PARAM,

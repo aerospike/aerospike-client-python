@@ -121,7 +121,8 @@ static int query_where_add(as_query **query, as_predicate_type predicate,
                 py_ubin = NULL;
             }
         }
-        else if (in_datatype == AS_INDEX_NUMERIC) {
+        else if (in_datatype == AS_INDEX_INTEGER ||
+                 in_datatype == AS_INDEX_NUMERIC) {
             if (PyUnicode_Check(py_bin)) {
                 py_ubin = PyUnicode_AsUTF8String(py_bin);
                 bin = PyBytes_AsString(py_ubin);
@@ -171,7 +172,8 @@ static int query_where_add(as_query **query, as_predicate_type predicate,
         break;
     }
     case AS_PREDICATE_RANGE: {
-        if (in_datatype == AS_INDEX_NUMERIC) {
+        if (in_datatype == AS_INDEX_INTEGER ||
+            in_datatype == AS_INDEX_NUMERIC) {
             if (PyUnicode_Check(py_bin)) {
                 py_ubin = PyUnicode_AsUTF8String(py_bin);
                 bin = PyBytes_AsString(py_ubin);

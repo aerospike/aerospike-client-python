@@ -1,5 +1,5 @@
 ##########################################################################
-# Copyright 2013-2024 Aerospike, Inc.
+# Copyright 2013-2026 Aerospike, Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -64,13 +64,19 @@ class NamespaceMetrics:
     Latency histogram counts are cumulative and not reset on each metrics snapshot interval.
 
     Attributes:
-        ns (str): namespace
-        bytes_in (int): Bytes received from the server.
-        bytes_out (int): Bytes sent to the server.
+        ns (str): namespace. A batch is recorded under the namespace of its keys. If a node's part of a batch has
+            keys in more than one namespace, its latency, errors and timeouts are recorded under an empty string.
+        bytes_in (int): Bytes received from the server. Only commands that succeed add bytes. If a node's part of a
+            batch has keys in more than one namespace, its bytes are split between those namespaces in proportion to
+            the size of their rows.
+        bytes_out (int): Bytes sent to the server. Only commands that succeed add bytes. If a node's part of a
+            batch has keys in more than one namespace, its bytes are split between those namespaces in proportion to
+            the size of their rows.
         error_count (int): {}
         timeout_count (int): {}
         key_busy_count (int): {}
-        conn_latency (list[int])
+        conn_latency (list[int]): Deprecated. Connection latency is no longer recorded per namespace,
+            so every bucket is 0.
         write_latency (list[int])
         read_latency (list[int])
         batch_latency (list[int])

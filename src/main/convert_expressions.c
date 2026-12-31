@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2020 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include <aerospike/as_error.h>
 #include <aerospike/as_exp.h>
 #include <aerospike/as_vector.h>
+#include <aerospike/as_vector_value.h>
 #include <aerospike/as_geojson.h>
 #include <aerospike/as_msgpack_ext.h>
 
@@ -29,7 +30,7 @@
 #include "serializer.h"
 #include "exceptions.h"
 #include "policy.h"
-#include "cdt_operation_utils.h"
+#include "dict_helpers.h"
 #include "geo.h"
 #include "cdt_types.h"
 #include "key_ordered_dict.h"
@@ -78,6 +79,10 @@ enum expr_ops {
 
     MIN = 50,
     MAX = 51,
+
+    VECTOR_EUCLIDEAN_DIST = 52,
+    VECTOR_DOT_PRODUCT = 53,
+    VECTOR_COSINE_SIM = 54,
 
     META_DIGEST_MOD = 64,
     META_DEVICE_SIZE = 65,
@@ -454,6 +459,12 @@ static as_status get_expr_size(int *size_to_alloc, int *intermediate_exprs_size,
         [INT_RSCAN] = EXP_SZ(as_exp_int_rscan(NIL, NIL)),
         [MIN] = EXP_SZ(as_exp_min(NIL)),
         [MAX] = EXP_SZ(as_exp_max(NIL)),
+        [VECTOR_EUCLIDEAN_DIST] = EXP_SZ(as_exp_vector_dist(
+            AS_VECTOR_DISTANCE_EUCLIDEAN_SQUARED, NULL, 0, NIL)),
+        [VECTOR_DOT_PRODUCT] = EXP_SZ(
+            as_exp_vector_dist(AS_VECTOR_DISTANCE_DOT_PRODUCT, NULL, 0, NIL)),
+        [VECTOR_COSINE_SIM] = EXP_SZ(as_exp_vector_dist(
+            AS_VECTOR_DISTANCE_COSINE_SIMILARITY, NULL, 0, NIL)),
         [COND] = EXP_SZ(as_exp_cond(NIL)),
         [LET] = EXP_SZ(as_exp_let(NIL)),
         [DEF] = EXP_SZ(as_exp_def("", NIL)),
@@ -563,6 +574,18 @@ get_exp_val_from_pyval(AerospikeClient *self, as_static_pool *static_pool,
         as_exp_entry tmp_entry = as_exp_str(temp_expr->val.val_string_p);
         *new_entry = tmp_entry;
         Py_DECREF(py_ustr);
+    }
+    else if (is_pyobj_correct_as_helpers_type(py_obj, NULL, "Vector", false)) {
+        as_bytes *bytes = NULL;
+        GET_BYTES_POOL(bytes, static_pool, err);
+        if (err->code == AEROSPIKE_OK) {
+            uint8_t *buffer = (uint8_t *)PyBytes_AsString(py_obj);
+            uint32_t size = (uint32_t)PyBytes_Size(py_obj);
+            as_bytes_init_wrap(bytes, buffer, size, false);
+            bytes->type = AS_BYTES_VECTOR;
+            as_exp_entry tmp_entry = as_exp_val((as_val *)bytes);
+            *new_entry = tmp_entry;
+        }
     }
     else if (PyBytes_Check(py_obj)) {
         uint8_t *b = (uint8_t *)PyBytes_AsString(py_obj);
@@ -1726,6 +1749,21 @@ add_expr_macros(AerospikeClient *self, as_static_pool *static_pool,
             APPEND_ARRAY(
                 2,
                 as_exp_max(NIL)); // - 2 for va_args, AS_EXP_CODE_END_OF_VA_ARGS
+            break;
+        case VECTOR_EUCLIDEAN_DIST:
+            // - 2 for the query-vector bytes child + the vector-bin child.
+            APPEND_ARRAY(
+                2, as_exp_vector_dist(AS_VECTOR_DISTANCE_EUCLIDEAN_SQUARED,
+                                      NULL, 0, NIL));
+            break;
+        case VECTOR_DOT_PRODUCT:
+            APPEND_ARRAY(2, as_exp_vector_dist(AS_VECTOR_DISTANCE_DOT_PRODUCT,
+                                               NULL, 0, NIL));
+            break;
+        case VECTOR_COSINE_SIM:
+            APPEND_ARRAY(
+                2, as_exp_vector_dist(AS_VECTOR_DISTANCE_COSINE_SIMILARITY,
+                                      NULL, 0, NIL));
             break;
         case COND:
             APPEND_ARRAY(

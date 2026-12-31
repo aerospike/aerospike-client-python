@@ -1,0 +1,8 @@
+# Manifest for the aws-tags real AWS harness in aerospike-client-conformance (aws-real/README.md there). Each command
+# runs with bash on the runner (Amazon Linux 2023) from the repository root.
+# AWS_REAL_SETUP installs Python 3.11 and the build dependencies of the client, as the Amazon Linux 2023 container of
+# .github/workflows/test-artifact.yml does.
+AWS_REAL_SETUP='sudo dnf install -y -q gcc make git python3.11 python3.11-devel libyaml-devel openssl-devel glibc-devel zlib-devel autoconf automake libtool'
+AWS_REAL_BUILD='git submodule update --init --recursive && python3.11 -m venv .aws-real-venv && .aws-real-venv/bin/python3 -m pip install -q build && .aws-real-venv/bin/python3 -m build --wheel && .aws-real-venv/bin/python3 -m pip install -q dist/*.whl'
+# The harness appends the mode (latency, denied or join). See the probe for what each mode prints.
+AWS_REAL_PROBE='.aws-real-venv/bin/python3 test/discovery/aws_real_probe.py'

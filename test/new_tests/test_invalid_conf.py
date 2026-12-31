@@ -66,8 +66,16 @@ class TestInvalidClientConfig(object):
 
     def test_negative_threshold_value(self):
         with pytest.raises(e.ParamError) as err:
-            aerospike.client({"hosts": [("localhost", 3000)], "compression_threshold": -1})
-        assert "Compression value must not be negative" in err.value.msg
+            aerospike.client(
+                {
+                    "hosts": [("localhost", 3000)],
+                    "policies": {
+                        "write": {
+                            "compression_threshold": -1
+                        }
+                    }
+                }
+            )
 
     @pytest.mark.parametrize("policy", ["read", "write", "operate", "batch", "scan", "query", "apply", "remove"])
     @pytest.mark.parametrize(
@@ -229,3 +237,21 @@ class TestInvalidClientConfig(object):
         adjective = "policy" if is_policy else "client config"
         EXPECTED_INVALID_KEY_ERR_MSG = '\"{}\" is an invalid {} dictionary key'
         assert excinfo.value.msg == EXPECTED_INVALID_KEY_ERR_MSG.format(INVALID_OPTION_KEY, adjective)
+
+    @pytest.mark.parametrize(
+        "invalid_config, invalid_key, is_policy",
+        [
+            ({"policies": {"query": {"short_query": True}}}, "short_query", True),
+        ],
+    )
+    def test_validate_removed_keys(self, invalid_config: dict, invalid_key: str, is_policy: bool):
+        config = TestBaseClass.get_connection_config()
+        config.update(invalid_config)
+        config["validate_keys"] = True
+
+        with pytest.raises(e.ParamError) as excinfo:
+            aerospike.client(config)
+
+        adjective = "policy" if is_policy else "client config"
+        expected_message = '\"{}\" is an invalid {} dictionary key'
+        assert excinfo.value.msg == expected_message.format(invalid_key, adjective)

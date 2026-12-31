@@ -39,7 +39,7 @@ on:
         type: string
         description: Valid JSON list of Python tags to build the client for.
         required: false
-        default: '["3.10", "3.11", "3.12", "3.13", "3.14"]'
+        default: '["3.11", "3.12", "3.13", "3.14", "3.15"]'
       platform-tag:
         # One of these values:
         # - manylinux_x86_64
@@ -118,14 +118,14 @@ jobs:
         hashmap[linux_x86_64]="ubuntu-22.04"
         hashmap[manylinux_x86_64]="ubuntu-22.04"
         hashmap[manylinux_aarch64]="ubuntu-22.04-arm"
-        hashmap[macosx_x86_64]="macos-14-large"
-        hashmap[macosx_arm64]="macos-14"
+        hashmap[macosx_x86_64]="macos-15-large"
+        hashmap[macosx_arm64]="macos-15"
         hashmap[win_amd64]="windows-2022"
         echo "runner_os=${hashmap[$PLATFORM_TAG]}" >> "$GITHUB_OUTPUT"
 
         declare -A manylinux_digest
-        manylinux_digest[manylinux_x86_64]="ee086a7e0d988b829bebe6404125c682190ea336ab3aad17f0c90623b28e2708"
-        manylinux_digest[manylinux_aarch64]="183ccef2e4047f722b179d69dde14b99e05b7234724bf00aa31657ae695743f5"
+        manylinux_digest[manylinux_x86_64]="a526caca252a79e93ad5281a953c2196d6b3c60ea90f02fd55fac02de31725c1"
+        manylinux_digest[manylinux_aarch64]="93529f2893677d79dfcfdefe825ea8709f1b727d5a6c1cb4a1b03e7750c4bd9c"
         # This will not fail if map key is not found. Assuming only a blank string will be returned
         echo "manylinux_image_digest=${manylinux_digest[$PLATFORM_TAG]}" >> "$GITHUB_OUTPUT"
       # Bash >= 4 supports hashmaps
@@ -139,7 +139,7 @@ jobs:
       matrix:
         python-version: ${{ fromJson(inputs.python-versions) }}
       fail-fast: false
-    uses: aerospike/shared-workflows/.github/workflows/reusable_execute-build.yaml@1004088a1b5122b9b71a39b40f619f6b50e78d16
+    uses: aerospike/shared-workflows/.github/workflows/reusable_execute-build.yaml@2d5c25e61a55016516634c1c75e465d79ec699b4 # v5.2.0
     with:
       runs-on: ${{ needs.get-build-runner-os.outputs.runner-os }}
       jf-project: ${{ vars.JFROG_PROJECT_FOR_CLIENT_TEAM }}
@@ -147,9 +147,8 @@ jobs:
       jf-build-id: ${{ inputs.jf-build-id }}-buildinfo-${{ matrix.python-version }}-${{ inputs.platform-tag }}
       gh-artifact-name: ${{ vars.GH_ARTIFACT_NAME_PREFIX_FOR_BUILDS }}-${{ matrix.python-version }}-${{ inputs.platform-tag }}${{ contains(inputs.env-vars-for-building, 'SANITIZER') && '-sanitizer' || '' }}
       gh-artifact-directory: wheelhouse
-      gh-workflows-ref: 1004088a1b5122b9b71a39b40f619f6b50e78d16
-      oidc-provider-name: ${{ vars.OIDC_PROVIDER_NAME }}
-      oidc-audience: ${{ vars.OIDC_AUDIENCE }}
+      # Without this, every build in the matrix shows up as "execute-build" in the Actions UI
+      job-name: build ${{ matrix.python-version }} ${{ inputs.platform-tag }}
       build-script-path: ./build-wheel.bash
       # Same as default folder where source repo is cloned
       working-directory: local

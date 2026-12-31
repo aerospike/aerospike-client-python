@@ -5,54 +5,6 @@ from aerospike_helpers.operations import list_operations, operations
 
 import aerospike
 from aerospike import exception as e
-import warnings
-
-# OPERATIONS
-# aerospike.OPERATOR_WRITE
-# aerospike.OPERATOR_APPEND
-# aerospike.OPERATOR_PREPEND
-# aerospike.OPERATOR_INCR
-# aerospike.OPERATOR_READ
-# aerospike.OPERATOR_TOUCH
-# aerospike.OP_LIST_APPEND
-# aerospike.OP_LIST_APPEND_ITEMS
-# aerospike.OP_LIST_INSERT
-# aerospike.OP_LIST_INSERT_ITEMS
-# aerospike.OP_LIST_POP
-# aerospike.OP_LIST_POP_RANGE
-# aerospike.OP_LIST_REMOVE
-# aerospike.OP_LIST_REMOVE_RANGE
-# aerospike.OP_LIST_CLEAR
-# aerospike.OP_LIST_SET
-# aerospike.OP_LIST_GET
-# aerospike.OP_LIST_GET_RANGE
-# aerospike.OP_LIST_TRIM
-# aerospike.OP_LIST_SIZE
-# aerospike.OP_MAP_SET_POLICY
-# aerospike.OP_MAP_PUT
-# aerospike.OP_MAP_PUT_ITEMS
-# aerospike.OP_MAP_INCREMENT
-# aerospike.OP_MAP_DECREMENT
-# aerospike.OP_MAP_SIZE
-# aerospike.OP_MAP_CLEAR
-# aerospike.OP_MAP_REMOVE_BY_KEY
-# aerospike.OP_MAP_REMOVE_BY_KEY_LIST
-# aerospike.OP_MAP_REMOVE_BY_KEY_RANGE
-# aerospike.OP_MAP_REMOVE_BY_VALUE
-# aerospike.OP_MAP_REMOVE_BY_VALUE_LIST
-# aerospike.OP_MAP_REMOVE_BY_VALUE_RANGE
-# aerospike.OP_MAP_REMOVE_BY_INDEX
-# aerospike.OP_MAP_REMOVE_BY_INDEX_RANGE
-# aerospike.OP_MAP_REMOVE_BY_RANK
-# aerospike.OP_MAP_REMOVE_BY_RANK_RANGE
-# aerospike.OP_MAP_GET_BY_KEY
-# aerospike.OP_MAP_GET_BY_KEY_RANGE
-# aerospike.OP_MAP_GET_BY_VALUE
-# aerospike.OP_MAP_GET_BY_VALUE_RANGE
-# aerospike.OP_MAP_GET_BY_INDEX
-# aerospike.OP_MAP_GET_BY_INDEX_RANGE
-# aerospike.OP_MAP_GET_BY_RANK
-# aerospike.OP_MAP_GET_BY_RANK_RANGE
 
 
 class TestOperate(object):
@@ -214,7 +166,6 @@ class TestOperate(object):
         assert bins == expected
         self.as_connection.remove(key)
 
-
     @pytest.mark.parametrize(
         "key, llist, expected",
         [
@@ -315,16 +266,13 @@ class TestOperate(object):
             ("test", "demo", 1)
         ]
     )
-    def test_pos_operate_touch_operation_with_bin_and_value_combination(self, key):
+    def test_pos_operate_touch_operation_with_ttl_policy(self, key):
         """
-        Invoke operate() with touch value with bin and value combination.
+        Invoke operate() with a touch operation and a command TTL.
         """
 
-        with pytest.warns(DeprecationWarning):
-            ops = [
-                operations.touch(4000)
-            ]
-        self.as_connection.operate(key, ops)
+        ops = [operations.touch()]
+        self.as_connection.operate(key, ops, policy={"ttl": 4000})
 
         (key, meta) = self.as_connection.exists(key)
 
@@ -373,9 +321,9 @@ class TestOperate(object):
         _, _, bins = self.as_connection.get(key)
         assert bins == {"age": 1, "name": "name1"}
 
-    def test_pos_operate_touch_with_meta(self):
+    def test_pos_operate_touch_with_ttl_policy(self):
         """
-        Invoke operate() OPERATE_TOUCH using meta to pass in ttl.
+        Invoke operate() OPERATE_TOUCH using a policy to pass in ttl.
         """
         key = ("test", "demo", 1)
         policy = {"ttl": 1200}

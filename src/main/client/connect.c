@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2013-2021 Aerospike, Inc.
+ * Copyright 2013-2026 Aerospike, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,17 +45,14 @@ int AerospikeClientConnect(AerospikeClient *self)
     char *alias_to_search = NULL;
     bool free_alias_to_search = false;
 
-    if (!self || !self->as || !self->as->config.hosts ||
-        !self->as->config.hosts->size) {
-        as_error_update(&err, AEROSPIKE_ERR_PARAM,
-                        "Invalid aerospike object or hosts not configured");
+    if (!self || !self->as) {
+        as_error_update(&err, AEROSPIKE_ERR_PARAM, "Invalid aerospike object");
         goto CLEANUP;
     }
 
-    alias_to_search = return_search_string(self->as);
-    free_alias_to_search = true;
-
     if (self->use_shared_connection) {
+        alias_to_search = return_search_string(self->as);
+        free_alias_to_search = true;
         PyObject *py_persistent_item =
             PyDict_GetItemString(py_global_hosts, alias_to_search);
         if (py_persistent_item) {
@@ -63,18 +60,26 @@ int AerospikeClientConnect(AerospikeClient *self)
             //Destroy the initial aerospike object as it has to point to the one in
             //the persistent list now
             if (as != self->as) {
-                // If the client has previously connected
-                // Other clients may share its aerospike* pointer
-                // So it is not safe to destroy it
-                if (!self->has_connected) {
-                    aerospike_destroy(self->as);
-                }
+                aerospike *initial_as = self->as;
                 self->as = as;
                 self->as->config.shm_key =
                     ((AerospikeGlobalHosts *)py_persistent_item)->shm_key;
 
                 //Increase ref count of global host entry
                 ((AerospikeGlobalHosts *)py_persistent_item)->ref_cnt++;
+
+                // If the client has previously connected
+                // Other clients may share its aerospike* pointer
+                // So it is not safe to destroy it
+                if (!self->has_connected) {
+                    destroy_ip_map(&self->ip_map, &self->ip_map_size);
+                    // as_config.h: Python releases the GIL around
+                    // aerospike_destroy(). Another thread cannot close the
+                    // global host entry meanwhile, as it is counted above.
+                    Py_BEGIN_ALLOW_THREADS
+                    aerospike_destroy(initial_as);
+                    Py_END_ALLOW_THREADS
+                }
             }
             else {
                 // If there is a matching global host entry,
