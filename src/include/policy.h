@@ -396,12 +396,4 @@ int as_metrics_policy_set_using_pyobject(as_error *err,
                                          PyObject *py_metrics_policy,
                                          as_metrics_policy *metrics_policy);
 
-typedef struct {
-    // Use listener name for error messages
-    const char *listener_name;
-    PyObject *py_callback;
-} PyListenerData;
-
-void free_py_listener_data(PyListenerData *py_listener_data);
-
 #define POLICY_DICTIONARY_ADJECTIVE_FOR_ERROR_MESSAGE "policy"
